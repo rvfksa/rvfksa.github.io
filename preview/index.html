@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-070142">
+<meta name="rvf-build" content="20261129-072238">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33043,6 +33043,12 @@ window.__att = {
     }
     return out;
   },
+  // one person's punches for whole months: attPerson/{pin}_{YYYY-MM} (small documents; missing ones come back empty)
+  async personMonths(ids) {
+    const out = {};
+    await Promise.all(ids.map(async id => { const s = await getDoc(doc(fdb(), 'attPerson', id)); out[id] = s.exists() ? ((s.data() || {}).p || []) : []; }));
+    return out;
+  },
   async syncInfo() { const s = await getDoc(doc(fdb(), 'attDevices', '_biotimeSync')); return s.exists() ? s.data() : null; },
   async devStatus() { const s = await getDoc(doc(fdb(), 'attDevices', '_status')); return s.exists() ? s.data() : null; }
 };
@@ -33153,15 +33159,18 @@ const atRule = (d) => { try{ return getShiftRuleForDate(d); }catch(e){ return ma
 function atDefaults(){
   const r = atRule(atToday());
   return { from: '2026-11-26', graceLate: 10, graceEarly: 10, tts: [
-    { id: 'std', name: 'Everyone else', day: { start: r.day.start, end: r.day.end }, night: { start: r.night.start, end: r.night.end }, depts: [] },
-    { id: 'weave', name: 'Weaving floor', day: { start: '05:30', end: '17:30' }, night: { start: '17:30', end: '05:30' }, depts: ['RVF', 'SSTM'] }
+    { id: 'std', name: r.day.start + ' – ' + r.day.end, day: { start: r.day.start, end: r.day.end }, night: { start: r.night.start, end: r.night.end }, depts: [] },
+    { id: 'weave', name: '05:30 – 17:30', day: { start: '05:30', end: '17:30' }, night: { start: '17:30', end: '05:30' }, depts: ['RVF', 'SSTM'] },
+    { id: 'six', name: '06:00 – 18:00', day: { start: '06:00', end: '18:00' }, night: { start: '18:00', end: '06:00' }, depts: [] },
+    { id: 'office', name: 'Office 07:30 – 15:30', day: { start: '07:30', end: '15:30' }, night: { start: '19:30', end: '03:30' }, depts: [] }
   ] };
 }
 function atSet(){ const s = AT.set; return (s && Array.isArray(s.tts) && s.tts.length) ? Object.assign({ from: '2026-11-26' }, s) : atDefaults(); }
 // attendance is counted from this date (first day of the December 2026 salary month); earlier salary months are not counted
 const atFrom = () => atSet().from || '2026-11-26';
 function atTT(w){
-  const S = atSet(), d = String((w && w.dept) || '').trim().toUpperCase();
+  const S = atSet(), d = String((w && w.dept) || '').trim().toUpperCase(), own = w && w.u && w.u.profile && w.u.profile.attTT;
+  if(own){ const t = S.tts.find(x => x.id === own); if(t) return t; }
   return S.tts.find(t => (t.depts || []).some(x => String(x).trim().toUpperCase() === d)) || S.tts.find(t => !(t.depts || []).length) || S.tts[0];
 }
 // working-day helpers: Calendar holidays (Admin > Factory > Calendar), joining / exit date, vacations
@@ -33356,7 +33365,8 @@ function atProfileCheck(G){
     if(ok && ok === o.w.set) return;   // Admin said this shift is correct
     if(R.length === 3 && R.every(r => r.s !== o.w.set)) wrong.push({ w: o.w, now: R[2].s, since: R[0].date });
   });
-  return { wrong: wrong.sort(atById), none: none.sort(atById) };
+  const timing = Object.keys(G).map(k => G[k]).filter(o => o.w.u && !o.w.exited && o.list.length && !(o.w.u.profile && o.w.u.profile.attTT)).map(o => ({ w: o.w }));
+  return { wrong: wrong.sort(atById), none: none.sort(atById), timing: timing.sort(atById) };
 }
 function atPass(w, s){
   if(AT.dept && (w.dept || '') !== AT.dept) return false;
@@ -33464,17 +33474,31 @@ function atTile(k, n, l, cls, act){ return `<button class="hrTile lv-${cls}${AT.
 /* Profile says Day/Night but the last 3 shifts in a row were the other one: tell Admin to update the profile */
 function atCheckBox(){
   const r = atRange(), C = atProfileCheck(atPunchesByPerson(r[0], r[1]));
-  if(!C.wrong.length && !C.none.length) return '';
-  const ed = state.user && state.user.role === 'admin', open = !AT.misClosed, n = C.wrong.length + C.none.length;
+  if(!C.wrong.length && !C.none.length && !C.timing.length) return '';
+  const ed = state.user && state.user.role === 'admin', open = !AT.misClosed, n = C.wrong.length + C.none.length + C.timing.length;
   const btn = (w, s, main, from) => ed ? `<button type="button" class="atSetBtn${main ? ' main' : ''}" data-at="setshift" data-v="${atEsc(w.id)}" data-s="${s}" data-f="${atToday()}">${AT.setAsk === w.id + s ? 'Confirm ' + s + '?' : 'Set ' + s}</button>` : '';
-  let h = `<div class="atMis"><div class="atMisH"><b>Shift on profile: ${n} to check</b><button type="button" class="atMisX" data-at="togglemis">${open ? 'Hide list' : 'Show list'}</button></div>`;
+  let h = `<div class="atMis"><div class="atMisH"><b>Shift and timing: ${n} to check</b><button type="button" class="atMisX" data-at="togglemis">${open ? 'Hide list' : 'Show list'}</button></div>`;
   if(!open) return h + '</div>';
   h += `<div class="hrNote" style="margin:2px 0 8px;">Attendance uses the shift on each person's profile. If it is wrong, their In and Out show swapped. Press <b>Set</b> to change the profile shift from today (days before stay as they were), or <b>It's correct</b> to keep it. Nothing changes until you press.</div>`;
   if(C.wrong.length) h += `<div class="hrLabel">Punches look like the other shift <span class="atCount">${C.wrong.length}</span></div>`
     + C.wrong.map(x => `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; profile: ${x.w.set} &middot; last 3 shifts look like ${x.now} (since ${fmtDate(x.since)})</div></div>${btn(x.w, x.now, true, x.since)}${ed ? `<button type="button" class="atSetBtn" data-at="shiftok" data-v="${atEsc(x.w.id)}" title="Keep the profile shift; stop showing this person">It's correct</button>` : ''}</div>`).join('');
   if(C.none.length) h += `<div class="hrLabel">No shift on profile, counted as Day <span class="atCount">${C.none.length}</span></div>`
     + C.none.map(x => `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; no shift set</div></div>${btn(x.w, 'Day')}${btn(x.w, 'Night')}</div>`).join('');
+  if(C.timing.length){
+    const S = atSet();
+    h += `<div class="hrLabel">Timing not set, using the department timing <span class="atCount">${C.timing.length}</span></div>`
+      + C.timing.map(x => `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; now: ${atEsc(atTT(x.w).name)}</div></div>`
+        + (ed ? `<select class="atTimSel" data-v="${atEsc(x.w.id)}">${S.tts.map(t => `<option value="${atEsc(t.id)}"${t.id === atTT(x.w).id ? ' selected' : ''}>${atEsc(t.name)}</option>`).join('')}</select><button type="button" class="atSetBtn main" data-at="settiming" data-v="${atEsc(x.w.id)}">Save</button>` : '') + '</div>').join('');
+  }
   return h + '</div>';
+}
+// Admin: save a person's timing (Profile > General > Attendance Timing)
+async function atSetTiming(id, tt){
+  if(!(state.user && state.user.role === 'admin') || !atSet().tts.some(t => t.id === tt)) return;
+  const u = (state.users || []).find(x => String(x.loginId) === String(id)); if(!u) return;
+  try{ await window.__db.updateUser(u.loginId, { 'profile.attTT': tt }); u.profile = Object.assign({}, u.profile || {}, { attTT: tt }); AT._by = null; toast(`${u.name || id}: timing saved`); }
+  catch(e){ console.error(e); toast('Could not save. Please try again.'); }
+  atRender();
 }
 // Admin: write the shift on the profile (machine shift if he has one, and the profile shift)
 async function atSetShift(id, s, from){
@@ -33671,7 +33695,7 @@ function atAdmRender(){
   const pane = $('admin-attendance'), D = AT.admDraft; if(!pane || !D) return;
   const ed = state.user && state.user.role === 'admin', dis = ed ? '' : ' disabled', depts = atAdmDepts();
   const tIn = (i, k, f) => `<input type="time" class="atAdmT" data-atadm="time" data-i="${i}" data-k="${k}" data-f="${f}" value="${atEsc(D.tts[i][k][f])}"${dis}>`;
-  let h = `<div class="card hrBox atAdm"><div class="atAdmHead"><div><h2 style="margin:0;">Attendance</h2><div class="hrNote">Times used on the Attendance page to judge <b>Late</b> and <b>Left early</b>. Day or Night is found from each person's own punches, so people who change shift are followed by themselves.</div></div>${ed ? `<button type="button" class="btn btn-primary btn-sm atAdmSave" data-atadm="save"${AT.admDirty ? '' : ' disabled'}>Save</button>` : ''}</div>`;
+  let h = `<div class="card hrBox atAdm"><div class="atAdmHead"><div><h2 style="margin:0;">Attendance</h2><div class="hrNote">Times used on the Attendance page to judge <b>Late</b> and <b>Left early</b>. Day or Night comes from each person's profile. Each person uses the timetable set in <b>Profile &gt; General &gt; Attendance Timing</b>; if none is set, the timetable of their department below.</div></div>${ed ? `<button type="button" class="btn btn-primary btn-sm atAdmSave" data-atadm="save"${AT.admDirty ? '' : ' disabled'}>Save</button>` : ''}</div>`;
   h += '<div class="hrLabel">Timetables</div>';
   D.tts.forEach((t, i) => {
     const def = !(t.depts || []).length && i === D.tts.findIndex(x => !(x.depts || []).length);
@@ -33782,6 +33806,7 @@ document.addEventListener('click', async (e) => {
   else if(a === 'mprev' || a === 'mnext'){ const ref = a === 'mprev' ? atAdd(AT.cyc.from, -1) : atAdd(AT.cyc.to, 1); const c = computeSalaryCycle(new Date(ref + 'T12:00:00'), state.salaryCycleStartDay || 26); AT.cyc = { from: c.start, to: c.end }; await atLoadTab(false); }
   else if(a === 'xls') atXls();
   else if(a === 'shiftok'){ if(!(state.user && state.user.role === 'admin')) return; const id = t.dataset.v, u = (AT._by || atPeople())[id]; const H = AT.hist || (AT.hist = { h: {}, ok: {} }); H.ok = H.ok || {}; H.ok[id] = atProfShift(u); try{ await window.__db.saveConfigObject('attShifts', H); toast('Kept as ' + (H.ok[id] || 'Day')); }catch(e){ console.error(e); toast('Could not save. Please try again.'); } atRender(); }
+  else if(a === 'settiming'){ const sel = document.querySelector(`.atTimSel[data-v="${CSS.escape(t.dataset.v)}"]`); if(sel) await atSetTiming(t.dataset.v, sel.value); }
   else if(a === 'togglemis'){ AT.misClosed = !AT.misClosed; atRender(); }
   else if(a === 'setshift'){ const k = t.dataset.v + t.dataset.s; if(AT.setAsk === k) await atSetShift(t.dataset.v, t.dataset.s, t.dataset.f); else { AT.setAsk = k; atRender(); setTimeout(() => { if(AT.setAsk === k){ AT.setAsk = ''; atRender(); } }, 5000); } }
   else if(a === 'link' || a === 'linkin'){
@@ -33806,6 +33831,168 @@ document.addEventListener('change', async (e) => {
   else if(t.id === 'atDateIn' && t.value){ AT.day = t.value > atToday() ? atToday() : t.value; await atLoadTab(false); }
 });
 document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && AT.person) atClose(); });
+
+/* ============================================================
+   Profile > Attendance: each person's own attendance, by salary month.
+   Reads only: the person's month documents (attPerson, 1-2 small documents per salary month)
+   + 3 small settings documents once per visit. Nothing is kept in the browser after the page is closed.
+   ============================================================ */
+const AP = { id: '', cyc: null, docs: {}, cfgAt: 0, busy: 0 };
+const AP_FIRST = '2026-01-01';   // attendance is kept from January 2026
+async function apCfg(){
+  if(AP.cfgAt && Date.now() - AP.cfgAt < 10 * 60000) return;
+  const [map, set, hist] = await Promise.all([window.__db.getConfigObject('attIdMap', {}), window.__db.getConfigObject('attSettings', null), window.__db.getConfigObject('attShifts', null)]);
+  AT.map = map || {}; AT.set = set; AT.hist = (hist && hist.h) ? hist : AT.hist; AP.cfgAt = Date.now();
+}
+const apPerson = (u) => ({ pin: String(u.loginId), id: String(u.loginId), u, name: u.name || u.loginId, dept: u.department || '', type: (u.profile && u.profile.employmentType) || '', exited: isExitedEmployee(u), set: atProfShift(u) });
+const apCycOf = (d) => { const c = computeSalaryCycle(new Date(d + 'T12:00:00'), state.salaryCycleStartDay || 26); return { from: c.start, to: c.end }; };
+function apFirstDay(u){ const j = (u.profile && u.profile.joiningDate) || ''; return j > AP_FIRST ? j : AP_FIRST; }
+function apMonths(u){   // salary months from January 2026 (or joining) until now, newest first
+  const out = [], t = atToday(); let c = apCycOf(apFirstDay(u));
+  for(let n = 0; n < 60 && c.from <= t; n++){ out.unshift(c); c = apCycOf(atAdd(c.to, 1)); }
+  return out;
+}
+const apLabel = (c) => { const d = new Date(c.to + 'T12:00:00'); return d.toLocaleString('en-GB', { month: 'long' }) + ' ' + d.getFullYear(); };
+async function apLoad(u, c){
+  const t = atToday(), pins = [String(u.loginId)].filter(p => AT.map[p] == null || String(AT.map[p]) === String(u.loginId));
+  Object.keys(AT.map).forEach(p => { if(String(AT.map[p]) === String(u.loginId) && pins.indexOf(p) < 0) pins.push(p); });
+  const months = []; for(let d = atAdd(c.from, -1); d <= atAdd(c.to, 1); d = atAdd(d, 1)){ const m = d.slice(0, 7); if(months.indexOf(m) < 0) months.push(m); }
+  const need = [], ids = [];
+  pins.forEach(p => months.forEach(m => { const id = p + '_' + m, x = AP.docs[id]; ids.push(id);
+    if(!x || (m === t.slice(0, 7) && Date.now() - x.at > 60000)) need.push(id); }));   // the current month is re-read after a minute
+  if(need.length){ const got = await window.__att.personMonths(need); need.forEach(id => { AP.docs[id] = { at: Date.now(), p: got[id] || [] }; }); }
+  const list = [];
+  ids.forEach(id => { const m = id.slice(id.lastIndexOf('_') + 1); (AP.docs[id].p || []).forEach(x => { const a = String(x).split('|'), dt = a[0].split(' '), mm = atMin(dt[1]); if(mm != null) list.push({ d: m + '-' + dt[0], m: mm, dev: a[1] || '' }); }); });
+  return list;
+}
+let apLeaves = null;
+async function apOpen(){
+  const el = $('ptab-attendance'), u = profileCache && profileCache.user; if(!el || !u) return;
+  if(AP.id !== String(u.loginId)){ AP.id = String(u.loginId); AP.cyc = null; apLeaves = null; }
+  const months = apMonths(u); if(!AP.cyc) AP.cyc = months[0];
+  const tok = ++AP.busy;
+  if(!el.innerHTML || el.dataset.for !== AP.id) el.innerHTML = '<div class="hrEmpty">Loading attendance&hellip;</div>';
+  el.dataset.for = AP.id;
+  try{
+    await apCfg();
+    if(apLeaves === null){ try{ const L = await window.__db.listLeaveScope(u.loginId, false); apLeaves = (L || []).filter(x => String(x.employeeId) === String(u.loginId) && x.status === 'approved'); }catch(e){ apLeaves = []; } }
+    const list = await apLoad(u, AP.cyc);
+    if(tok !== AP.busy) return;
+    el.innerHTML = apView(u, months, list);
+  }catch(e){ console.error(e); if(tok === AP.busy) el.innerHTML = '<div class="hrEmpty">Could not load attendance. Please try again.</div>'; }
+}
+function apView(u, months, list){
+  const c = AP.cyc, t = atToday(), w = apPerson(u), S = atShifts({ w, list }), p = u.profile || {};
+  const first = apFirstDay(u), end = p.endDate || '', last = c.to < t ? c.to : t;
+  const vacOn = (d) => { const v = (profileCache.vacations || []).find(v => v.from && v.from <= d && d <= (v.to || v.from)); if(v) return 'Vacation';
+    const l = (apLeaves || []).find(x => x.from && x.from <= d && d <= (x.to || x.from)); return l ? (l.type || 'Leave') : ''; };
+  const rows = []; let pres = 0, abs = 0, late = 0, miss = 0, worked = 0, hol = 0, off = 0;
+  for(let d = last; d >= c.from; d = atAdd(d, -1)){
+    if(d < first || (end && d > end)) continue;
+    const r = S.days[d], h = atHol(d), v = vacOn(d);
+    if(r){ pres++; if(r.late) late++; if(r.missing) miss++; worked += r.worked || 0; if(h) hol++; rows.push({ d, r }); continue; }
+    if(h){ rows.push({ d, tag: (state.holidays || {})[d] || 'Holiday', cls: 'info' }); continue; }
+    if(v){ off++; rows.push({ d, tag: v, cls: 'info' }); continue; }
+    if(d === t){ const lsh = atShiftOn(w, d) || 'Day', rule = atTT(w)[lsh === 'Night' ? 'night' : 'day']; if(atNowMin() < atMin(rule.start) + 120) continue; }   // today: not absent before the shift has started
+    abs++; rows.push({ d, tag: 'Absent', cls: 'bad' });
+  }
+  const sel = months.map((m, i) => `<option value="${i}"${m.from === c.from ? ' selected' : ''}>${apLabel(m)}</option>`).join('');
+  const idx = months.findIndex(m => m.from === c.from);
+  const tile = (v, l, cls, ic) => `<div class="hrTile lv-${cls}"><span class="ic">${atSvg(ic, 17)}</span><span class="tx"><span class="n">${v}</span><span class="l">${l}</span></span></div>`;
+  const tt = atTT(w), sh = atShiftOn(w, t) || w.set || 'Day', hist = atShiftHistText(w.id);
+  let h = `<div class="apBar"><button type="button" class="iconBtn" data-ap="prev" title="Earlier month"${idx >= months.length - 1 ? ' disabled' : ''}>&lsaquo;</button>`
+    + `<select class="apSel" data-ap="month">${sel}</select><button type="button" class="iconBtn" data-ap="next" title="Later month"${idx <= 0 ? ' disabled' : ''}>&rsaquo;</button>`
+    + `<span class="apRange">${fmtDate(c.from)} &ndash; ${fmtDate(c.to)}</span><button type="button" class="iconBtn" data-ap="refresh" title="Refresh">&#8635;</button></div>`;
+  h += `<div class="apShift">${atShiftChip(sh)} <span>${atEsc(tt.name)}</span>${w.set ? '' : ' <span class="apDim">(shift not set on the profile, counted as Day)</span>'}</div>`;
+  if(hist) h += `<div class="apDim" style="margin:-4px 0 10px;">Shift changes: ${hist}</div>`;
+  h += `<div class="hrTiles apTiles">${tile(pres, 'Present', 'ok', 'ok')}${tile(abs, 'Absent', 'late', 'away')}${tile(late, 'Late', 'soon', 'late')}${tile(miss, 'Missing punch', 'late', 'miss')}${tile(atHM(worked), 'Worked', 'info', 'hrs')}</div>`;
+  if(!rows.length) return h + `<div class="hrEmpty">${c.to < first ? 'No attendance before ' + fmtDate(first) + '.' : 'Nothing in this month yet.'}</div>`;
+  h += '<div class="hrScroll"><table class="hrTbl apTbl"><thead><tr><th>Date</th><th>Shift</th><th class="c">In</th><th class="c">Out</th><th class="r">Worked</th><th></th></tr></thead><tbody>';
+  rows.forEach(x => {
+    const wd = atWd(x.d), dd = `<b>${x.d.slice(8)}</b> <span class="apDim">${wd} ${fmtDate(x.d).replace(/^\d+\s*/, '').replace(/\s*\d{4}$/, '')}</span>`;
+    if(!x.r){ h += `<tr class="apOff"><td>${dd}</td><td colspan="4"></td><td class="atPills"><span class="atPill ${x.cls}">${atEsc(x.tag)}</span></td></tr>`; return; }
+    const r = x.r, all = r.n > 2 ? `<div class="apDim apAll">All: ${r.all.map(atClock).join(' &middot; ')}</div>` : '';
+    h += `<tr><td>${dd}${all}</td><td>${atShiftChip(r.s)}</td><td class="c t${r.late ? ' bad' : ''}">${atClock(r.in)}</td><td class="c t${r.early ? ' warn' : ''}">${r.out != null ? atClock(r.out) : (r.open ? '&ndash;' : '<span class="atMiss">?</span>')}</td><td class="r t">${r.worked != null ? atHM(r.worked) : ''}</td><td class="atPills">${atPill(r)}${atHol(x.d) ? '<span class="atPill info">Holiday worked</span>' : ''}</td></tr>`;
+  });
+  return h + '</tbody></table></div><div class="apDim" style="margin-top:8px;">In is the first punch of the shift and Out is the last; a night shift\'s Out is the next morning. Attendance is kept from January 2026' + (first > AP_FIRST ? ' (from joining, ' + fmtDate(first) + ')' : '') + '.</div>';
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest && e.target.closest('[data-ap]'); if(!t || !$('ptab-attendance') || !$('ptab-attendance').contains(t)) return;
+  const u = profileCache && profileCache.user; if(!u) return;
+  const months = apMonths(u), idx = Math.max(0, months.findIndex(m => AP.cyc && m.from === AP.cyc.from)), a = t.dataset.ap;
+  if(a === 'prev' && idx < months.length - 1){ AP.cyc = months[idx + 1]; apOpen(); }
+  else if(a === 'next' && idx > 0){ AP.cyc = months[idx - 1]; apOpen(); }
+  else if(a === 'refresh'){ Object.keys(AP.docs).forEach(k => { if(k.endsWith(atToday().slice(0, 7))) delete AP.docs[k]; }); AP.cfgAt = 0; apOpen(); }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target; if(!t || t.dataset.ap !== 'month' || !$('ptab-attendance') || !$('ptab-attendance').contains(t)) return;
+  const u = profileCache && profileCache.user; if(!u) return; const m = apMonths(u)[+t.value]; if(m){ AP.cyc = m; apOpen(); }
+});
+// the new profile section (a tab next to Salary Info)
+(function(){
+  const side = document.querySelector('#screen-profile .tab-sidebar'), wrap = document.querySelector('#screen-profile .tab-content-wrap');
+  if(!side || !wrap || document.querySelector('.tab-sidebar-btn[data-ptab="attendance"]')) return;
+  const b = document.createElement('div'); b.className = 'tab-sidebar-btn'; b.dataset.ptab = 'attendance'; b.textContent = 'Attendance';
+  const salary = side.querySelector('[data-ptab="salary"]'); if(salary) side.insertBefore(b, salary); else side.appendChild(b);
+  const c = document.createElement('div'); c.className = 'tab-content'; c.id = 'ptab-attendance'; wrap.appendChild(c);
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.tab-sidebar-btn[data-ptab]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+    document.querySelectorAll('#screen-profile .tab-content').forEach(x => x.classList.remove('active')); c.classList.add('active');
+    apOpen();
+  });
+})();
+// when another person's profile is opened: refresh the section if it is showing; hide it where Executive access is limited
+(function(){
+  if(typeof loadProfile !== 'function') return;
+  const _lp = loadProfile;
+  loadProfile = async function(loginId){
+    const r = await _lp.apply(this, arguments);
+    try{
+      const btn = document.querySelector('.tab-sidebar-btn[data-ptab="attendance"]');
+      const restrict = state.user && state.user.role === 'executive' && loginId !== state.user.loginId;
+      if(btn) btn.style.display = restrict ? 'none' : '';
+      if(btn && btn.classList.contains('active')){
+        if(restrict){ const g = document.querySelector('.tab-sidebar-btn[data-ptab="general"]'); if(g) g.click(); }
+        else apOpen();
+      }
+    }catch(e){ console.error(e); }
+    return r;
+  };
+})();
+// Profile > General: "Attendance timing" (the person's own timetable; empty = by department)
+function apTimingText(u){
+  const id = u.profile && u.profile.attTT, S = atSet(), t = id && S.tts.find(x => x.id === id);
+  if(t) return atEsc(t.name);
+  return atEsc(atTT({ dept: u.department || '' }).name) + ' <span style="color:var(--muted);">(by department)</span>';
+}
+(function(){
+  if(typeof renderGeneralTab !== 'function' || typeof saveGeneralTab !== 'function') return;
+  const _r = renderGeneralTab, _s = saveGeneralTab;
+  const add = () => {
+    const el = $('ptab-general'), u = profileCache && profileCache.user; if(!el || !u) return;
+    if(!state.profileEditMode){
+      const rows = el.querySelectorAll('.row'); let after = null; rows.forEach(r => { const k = r.querySelector('.k'); if(k && k.textContent.trim() === 'Shift') after = r; });
+      const html = fieldRow('Attendance Timing', apTimingText(u));
+      if(after) after.insertAdjacentHTML('afterend', html); else { const card = el.querySelector('.card'); if(card) card.insertAdjacentHTML('beforeend', html); }
+      return;
+    }
+    const sh = $('pf-shiftPref'), f = sh && sh.closest('.field'); if(!f || $('pf-attTT')) return;
+    const cur = (u.profile && u.profile.attTT) || '', S = atSet(), dep = atTT({ dept: u.department || '' }).name;
+    f.insertAdjacentHTML('afterend', `<div class="field"><label>Attendance Timing</label><select id="pf-attTT"><option value="">By department (${atEsc(dep)})</option>${S.tts.map(t => `<option value="${atEsc(t.id)}"${t.id === cur ? ' selected' : ''}>${atEsc(t.name)}</option>`).join('')}</select></div>`);
+  };
+  renderGeneralTab = function(){
+    const r = _r.apply(this, arguments);
+    if(AT.set === undefined){ window.__db.getConfigObject('attSettings', null).then(v => { AT.set = v; add(); }).catch(() => {}); }
+    else add();
+    return r;
+  };
+  saveGeneralTab = async function(){
+    const box = $('pf-attTT'), u = profileCache && profileCache.user, v = box ? box.value : null, old = (u && u.profile && u.profile.attTT) || '';
+    const r = await _s.apply(this, arguments);
+    if(box && u && v !== old){ try{ await saveProfileFields(u.loginId, { attTT: v }); renderGeneralTab(); }catch(e){ console.error(e); toast('Could not save the attendance timing'); } }
+    return r;
+  };
+})();
 </script>
 <style>
 #screen-attendance .atBox{ padding:14px 16px 16px; }
@@ -33842,6 +34029,7 @@ document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && AT.person
 #screen-attendance .atAll{ flex-basis:100%; font-size:11px; color:var(--muted); margin-top:2px; }
 #screen-attendance .atSetBtn{ border:1px solid var(--line); background:#fff; color:var(--text-strong); border-radius:10px; padding:6px 10px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
 #screen-attendance .atSetBtn.main{ background:var(--amber); border-color:var(--amber); color:#fff; }
+#screen-attendance .atTimSel{ height:32px; border-radius:10px; border:1px solid var(--line); padding:0 8px; font:inherit; font-size:12px; background:#fff; max-width:170px; }
 #screen-attendance .atNoSet{ display:flex; flex-wrap:wrap; gap:6px; }
 #screen-attendance .atNoSet span{ background:#fff; border-radius:10px; padding:4px 9px; font-size:12px; cursor:pointer; }
 #screen-attendance .atNoSet i{ font-style:normal; color:var(--muted); font-size:11px; }
@@ -33890,6 +34078,21 @@ document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && AT.person
 .atDw{ font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700; color:var(--text-strong); white-space:nowrap; }
 @media (max-width:760px){ #screen-attendance .atTiles{ grid-template-columns:repeat(2,1fr); } .atFacts{ grid-template-columns:repeat(2,1fr); } #screen-attendance .atBar .hrSearch{ max-width:none; flex-basis:100%; } }
 @media (max-width:560px){ .atDr{ grid-template-columns:44px 1fr auto; } .atDr .atPills{ grid-column:2 / -1; text-align:left; } .atPill{ margin:0 4px 0 0; } .atLkIn{ width:100%; } .atLi{ flex:1; width:auto; } }
+#ptab-attendance .apBar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+#ptab-attendance .apSel{ height:36px; border-radius:12px; border:1px solid var(--line); padding:0 12px; font:inherit; font-size:14px; font-weight:600; background:#fff; }
+#ptab-attendance .apRange{ color:var(--muted); font-size:12.5px; margin-left:4px; }
+#ptab-attendance .apShift{ display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:10px; flex-wrap:wrap; }
+#ptab-attendance .apDim{ color:var(--muted); font-size:11.5px; }
+#ptab-attendance .apAll{ margin-top:2px; }
+#ptab-attendance .apTiles{ margin-bottom:12px; }
+#ptab-attendance .apTbl td{ vertical-align:middle; }
+#ptab-attendance .apTbl td.t{ font-family:'JetBrains Mono',monospace; font-size:12.5px; }
+#ptab-attendance .apOff td{ color:var(--muted); }
+#ptab-attendance .apTiles{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+#ptab-attendance .apTiles .hrTile{ cursor:default; }
+#ptab-attendance .hrTile.lv-ok .ic{ background:var(--lcd-dim); color:var(--ok); }
+.atPill.info{ background:var(--panel-2, #f1f5f9); color:var(--muted); }
+@media (max-width:760px){ #ptab-attendance .apTiles{ grid-template-columns:repeat(2,1fr); } }
 </style>
 
 </body>
