@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-080020">
+<meta name="rvf-build" content="20261129-100343">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -46,7 +46,8 @@
     collection, addDoc, getDocs as _fbGetDocs, getDocsFromServer as _fbGetDocsFromServer, query, where, orderBy, onSnapshot as _fbOnSnapshot, getCountFromServer
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
   import {
-    getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+    getAuth, initializeAuth, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence,
+    onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
     updatePassword, signOut
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
@@ -91,7 +92,18 @@
     if (firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('PASTE_')) {
       const app = initializeApp(firebaseConfig);
       db = getFirestore(app);
-      auth = getAuth(app);
+      // The sign-in is normally kept in the browser's IndexedDB. If this browser's IndexedDB is broken
+      // (it can take a minute to fail), keep it in normal browser storage so the app still opens at once.
+      const idbOk = await new Promise(res => {
+        try{
+          const t = setTimeout(() => res(false), 1500), q = indexedDB.open('rvf-probe');
+          q.onsuccess = () => { clearTimeout(t); try{ q.result.close(); }catch(e){} res(true); };
+          q.onerror = () => { clearTimeout(t); res(false); };
+          q.onblocked = () => { clearTimeout(t); res(true); };
+        }catch(e){ res(false); }
+      });
+      if(idbOk) auth = getAuth(app);
+      else { console.warn('Browser storage (IndexedDB) is not working: using normal browser storage for the sign-in'); auth = initializeAuth(app, { persistence: [browserLocalPersistence, browserSessionPersistence, inMemoryPersistence] }); }
       dbReady = true;
       // Firebase Auth restores its own signed-in session from local storage
       // asynchronously on page load, separately from the database
