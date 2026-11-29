@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-064923">
+<meta name="rvf-build" content="20261129-070142">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33249,16 +33249,22 @@ function atShifts(o){
   const pts = o.list.map(x => ({ t: atDayNo(x.d) * 1440 + x.m, dev: x.dev })).sort((a, b) => a.t - b.t), days = {};
   if(!pts.length) return { sh: { s: o.w.set || 'Day' }, days };
   const k0 = Math.floor(pts[0].t / 1440) - 1, k1 = Math.floor(pts[pts.length - 1].t / 1440) + 1;
-  let prevEnd = null, i = 0;
-  for(let k = k0; k <= k1; k++){
+  // Shift windows follow each other with no gap and no overlap. Normally each starts 6 h before its shift.
+  // On the day a shift changes: if the new window would overlap the old one, it starts where the old one ends;
+  // if there would be a gap, the old shift keeps those hours (e.g. last night's Out stays with last night).
+  const W = [];
+  for(let k = k0; k <= k1 + 1; k++){
     const sd = new Date(k * 864e5).toISOString().slice(0, 10), set = atShiftOn(o.w, sd), s = set || 'Day', rule = tt[s === 'Night' ? 'night' : 'day'];
     let st = atMin(rule.start), en = atMin(rule.end); if(en <= st) en += 1440;
-    const base = k * 1440, wEnd = base + st - AT_BEFORE + 1440, wStart = prevEnd == null ? base + st - AT_BEFORE : prevEnd;
-    if(wEnd <= wStart) continue;
-    prevEnd = wEnd;
-    const P = [];
-    while(i < pts.length && pts[i].t < wEnd){ if(pts[i].t >= wStart && (!P.length || pts[i].t - P[P.length - 1].t > AT_DUP)) P.push(pts[i]); i++; }
+    const nominal = k * 1440 + st - AT_BEFORE, prev = W[W.length - 1];
+    W.push({ k, sd, set, s, st, en, from: prev ? Math.max(nominal, prev.nominal + 1440) : nominal, nominal });
+  }
+  let i = 0;
+  for(let j = 0; j < W.length - 1; j++){
+    const w = W[j], wEnd = W[j + 1].from, base = w.k * 1440, P = [];
+    while(i < pts.length && pts[i].t < wEnd){ if(pts[i].t >= w.from && (!P.length || pts[i].t - P[P.length - 1].t > AT_DUP)) P.push(pts[i]); i++; }
     if(!P.length) continue;
+    const { sd, set, s, st, en } = w;
     const r = { date: sd, s, noSet: !set, n: P.length, all: P.map(x => x.t - base), devs: Array.from(new Set(P.map(x => x.dev).filter(Boolean))), start: st, end: en, tt: tt.name };
     r.in = P[0].t - base; r.out = P.length > 1 ? P[P.length - 1].t - base : null;
     r.open = Date.now() < new Date(sd + 'T00:00:00').getTime() + (en + 60) * 60000;   // shift still running (until 1 hour after it ends)
