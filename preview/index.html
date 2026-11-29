@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-072238">
+<meta name="rvf-build" content="20261129-072649">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33884,6 +33884,8 @@ async function apOpen(){
 function apView(u, months, list){
   const c = AP.cyc, t = atToday(), w = apPerson(u), S = atShifts({ w, list }), p = u.profile || {};
   const first = apFirstDay(u), end = p.endDate || '', last = c.to < t ? c.to : t;
+  // nobody is absent before their first punch on the devices (e.g. not enrolled yet); the month documents read start on the 1st of the month before
+  const firstPunch = list.reduce((a, x) => (!a || x.d < a) ? x.d : a, ''), absFrom = !firstPunch ? '9999' : (firstPunch < c.from ? c.from : firstPunch);
   const vacOn = (d) => { const v = (profileCache.vacations || []).find(v => v.from && v.from <= d && d <= (v.to || v.from)); if(v) return 'Vacation';
     const l = (apLeaves || []).find(x => x.from && x.from <= d && d <= (x.to || x.from)); return l ? (l.type || 'Leave') : ''; };
   const rows = []; let pres = 0, abs = 0, late = 0, miss = 0, worked = 0, hol = 0, off = 0;
@@ -33894,6 +33896,7 @@ function apView(u, months, list){
     if(h){ rows.push({ d, tag: (state.holidays || {})[d] || 'Holiday', cls: 'info' }); continue; }
     if(v){ off++; rows.push({ d, tag: v, cls: 'info' }); continue; }
     if(d === t){ const lsh = atShiftOn(w, d) || 'Day', rule = atTT(w)[lsh === 'Night' ? 'night' : 'day']; if(atNowMin() < atMin(rule.start) + 120) continue; }   // today: not absent before the shift has started
+    if(d < absFrom) continue;
     abs++; rows.push({ d, tag: 'Absent', cls: 'bad' });
   }
   const sel = months.map((m, i) => `<option value="${i}"${m.from === c.from ? ' selected' : ''}>${apLabel(m)}</option>`).join('');
