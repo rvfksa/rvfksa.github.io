@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261128-124256">
+<meta name="rvf-build" content="20261129-042111">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33198,13 +33198,16 @@ function atShifts(o){
   // how well an In/Out pair fits a shift: people come a little before the start and leave at or after the end
   const fit = (s, inM, outM) => { const { st, en } = T(s); const d = v => ((v % 1440) + 1440) % 1440;
     const near = (v, a, lo, hi) => { let x = d(v) - d(a); if(x > 720) x -= 1440; if(x < -720) x += 1440; return x >= lo && x <= hi; };
-    return (near(inM, st, -90, 30 + gL) ? 1 : 0) + (near(outM, en, -gE, 150) ? 1 : 0); };
+    return (near(inM, st, -90, 30 + gL) ? 1 : 0) + (outM != null && near(outM, en, -gE, 150) ? 1 : 0); };
   // type of a group of punches; a lone punch takes the shift of its week (In or Out decided by its time)
-  const typ = (i, k, bias) => i === k && bias ? bias : (isN(L[i].m) ? 'Night' : 'Day');
+  // the very last punch, made within the last 15 h, may be the In of a shift that is still going on
+  const isRun = (i, k) => i === k && k === L.length - 1 && nowT - L[k].t < 15 * 60;
+  const typ = (i, k, bias) => i === k && bias && !isRun(i, k) ? bias : (isN(L[i].m) ? 'Night' : 'Day');
   const score = (i, k, bias) => {
     const f = L[i], span = L[k].t - f.t, s = typ(i, k, bias);
     let sc;
-    if(i === k) sc = (nowT - f.t < AT_SPAN && k === L.length - 1) ? 0 : -6;   // a single punch is fine only for a shift still running
+    if(isRun(i, k)) sc = 10 + (fit(s, f.m, null) >= 1 ? 1 : 0);   // a shift that started and is still running counts like a full one
+    else if(i === k) sc = -6;   // otherwise a single punch is a missed punch
     else { sc = span < 120 ? -4 : span < 360 ? 2 : span <= 15 * 60 ? 10 : 4; sc += fit(s, f.m, L[k].m); }
     return sc + (bias && s !== bias ? -3 : 0);   // a shift different from the week's shift needs clear punches
   };
