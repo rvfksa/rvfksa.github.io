@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-064748">
+<meta name="rvf-build" content="20261129-064923">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33240,6 +33240,10 @@ async function atHistSet(id, s, from){
   const L = (H.h[id] || []).filter(e => e.slice(0, 10) < from); L.push(from + '|' + s); H.h[id] = L;
   await window.__db.saveConfigObject('attShifts', H);
 }
+function atShiftHistText(id){   // e.g. "Day until 28 Nov 2026 → Night from 29 Nov 2026"
+  const H = AT.hist && AT.hist.h && AT.hist.h[id]; if(!H || H.length < 2) return '';
+  return H.map((e, i) => { const f = e.slice(0, 10), s = e.slice(11) || 'Day (not set)'; return i === 0 ? `${s} until ${fmtDate(atAdd(H[1].slice(0, 10), -1))}` : `${s} from ${fmtDate(f)}`; }).join(' &rarr; ');
+}
 function atShifts(o){
   const tt = atTT(o.w), G = atSet(), gL = +G.graceLate || 0, gE = +G.graceEarly || 0;
   const pts = o.list.map(x => ({ t: atDayNo(x.d) * 1440 + x.m, dev: x.dev })).sort((a, b) => a.t - b.t), days = {};
@@ -33456,10 +33460,10 @@ function atCheckBox(){
   const r = atRange(), C = atProfileCheck(atPunchesByPerson(r[0], r[1]));
   if(!C.wrong.length && !C.none.length) return '';
   const ed = state.user && state.user.role === 'admin', open = !AT.misClosed, n = C.wrong.length + C.none.length;
-  const btn = (w, s, main, from) => ed ? `<button type="button" class="atSetBtn${main ? ' main' : ''}" data-at="setshift" data-v="${atEsc(w.id)}" data-s="${s}" data-f="${from || AT_EVER}">${AT.setAsk === w.id + s ? 'Confirm ' + s + '?' : 'Set ' + s}</button>` : '';
+  const btn = (w, s, main, from) => ed ? `<button type="button" class="atSetBtn${main ? ' main' : ''}" data-at="setshift" data-v="${atEsc(w.id)}" data-s="${s}" data-f="${atToday()}">${AT.setAsk === w.id + s ? 'Confirm ' + s + '?' : 'Set ' + s}</button>` : '';
   let h = `<div class="atMis"><div class="atMisH"><b>Shift on profile: ${n} to check</b><button type="button" class="atMisX" data-at="togglemis">${open ? 'Hide list' : 'Show list'}</button></div>`;
   if(!open) return h + '</div>';
-  h += `<div class="hrNote" style="margin:2px 0 8px;">Attendance uses the shift on each person's profile. If it is wrong, their In and Out show swapped. Press <b>Set</b> to correct the profile (it counts from the date shown), or <b>It's correct</b> to keep it. Nothing changes until you press.</div>`;
+  h += `<div class="hrNote" style="margin:2px 0 8px;">Attendance uses the shift on each person's profile. If it is wrong, their In and Out show swapped. Press <b>Set</b> to change the profile shift from today (days before stay as they were), or <b>It's correct</b> to keep it. Nothing changes until you press.</div>`;
   if(C.wrong.length) h += `<div class="hrLabel">Punches look like the other shift <span class="atCount">${C.wrong.length}</span></div>`
     + C.wrong.map(x => `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; profile: ${x.w.set} &middot; last 3 shifts look like ${x.now} (since ${fmtDate(x.since)})</div></div>${btn(x.w, x.now, true, x.since)}${ed ? `<button type="button" class="atSetBtn" data-at="shiftok" data-v="${atEsc(x.w.id)}" title="Keep the profile shift; stop showing this person">It's correct</button>` : ''}</div>`).join('');
   if(C.none.length) h += `<div class="hrLabel">No shift on profile, counted as Day <span class="atCount">${C.none.length}</span></div>`
@@ -33547,6 +33551,7 @@ function atOpenPerson(id){
     const worked = L.reduce((a, x) => a + (x.worked || 0), 0), late = L.filter(x => x.late).length, miss = L.filter(x => x.missing).length;
     let h = `<div class="hrSheetHead">${atAvatar(w, true)}<div style="flex:1;min-width:0;"><div class="hrTitle" style="font-size:15px;">${atEsc(w.name)} <span class="id">${atEsc(w.id)}</span></div><div class="hrSub">${atEsc(w.dept)}${w.dept ? ' &middot; ' : ''}${atShiftChip(S.sh.s)}${w.linked ? ` &middot; device ID ${atEsc(w.pin)}` : ''}</div></div><button type="button" class="iconBtn" data-at="close" title="Close">${atSvg('x', 15)}</button></div>`;
     h += `<div class="hrSub" style="margin:-6px 0 12px;">${fmtDate(from)} &ndash; ${fmtDate(to)}</div>`;
+    { const ht = atShiftHistText(w.id); if(ht) h += `<div class="hrNote atLead" style="margin-top:10px;"><b>Shift changes:</b> ${ht}</div>`; }
     h += `<div class="hrFacts atFacts"><div class="hrFact"><div class="k">Present</div><div class="v">${L.length} days</div></div><div class="hrFact"><div class="k">Worked</div><div class="v">${atHM(worked)}</div></div><div class="hrFact"><div class="k">Late</div><div class="v">${late} days</div></div><div class="hrFact"><div class="k">Missing punch</div><div class="v">${miss}</div></div></div>`;
     h += `<div class="atDays">${days.map(d => { const r = S.days[d], wd = atWd(d);
       if(!r) return `<div class="atDr off"><div class="atDd"><b>${d.slice(8)}</b><span>${wd}</span></div><div class="atDt">${atHol(d) ? atEsc((state.holidays || {})[d] || 'Holiday') : (!atEmployed(w, d) ? 'Not employed' : (atVacOn(w, d) ? atEsc(atVacOn(w, d)) : '<span class="bad">Absent</span>'))}</div></div>`;
