@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261129-132635">
+<meta name="rvf-build" content="20261129-145248">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33159,9 +33159,7 @@ function atDefaults(){
   const r = atRule(atToday());
   return { from: '2026-11-26', graceLate: 10, graceEarly: 10, tts: [
     { id: 'std', name: r.day.start + ' – ' + r.day.end, day: { start: r.day.start, end: r.day.end }, night: { start: r.night.start, end: r.night.end }, depts: [] },
-    { id: 'weave', name: '05:30 – 17:30', day: { start: '05:30', end: '17:30' }, night: { start: '17:30', end: '05:30' }, depts: ['RVF', 'SSTM'] },
-    { id: 'six', name: '06:00 – 18:00', day: { start: '06:00', end: '18:00' }, night: { start: '18:00', end: '06:00' }, depts: [] },
-    { id: 'office', name: 'Office 07:30 – 15:30', day: { start: '07:30', end: '15:30' }, night: { start: '19:30', end: '03:30' }, depts: [] }
+    { id: 'weave', name: '05:30 – 17:30', day: { start: '05:30', end: '17:30' }, night: { start: '17:30', end: '05:30' }, depts: ['RVF', 'SSTM'] }
   ] };
 }
 function atSet(){ const s = AT.set; return (s && Array.isArray(s.tts) && s.tts.length) ? Object.assign({ from: '2026-11-26' }, s) : atDefaults(); }
@@ -33365,7 +33363,8 @@ function atProfileCheck(G){
     if(R.length === 3 && R.every(r => r.s !== o.w.set)) wrong.push({ w: o.w, now: R[2].s, since: R[0].date });
   });
   const timing = Object.keys(G).map(k => G[k]).filter(o => o.w.u && !o.w.exited && o.list.length && !(o.w.u.profile && o.w.u.profile.attTT)).map(o => ({ w: o.w }));
-  return { wrong: wrong.sort(atById), none: none.sort(atById), timing: timing.sort(atById) };
+  const RV = (AT.hist && AT.hist.rv) || {}, review = Object.keys(RV).map(id => G[id] ? { w: G[id].w, why: RV[id] } : null).filter(x => x && x.w.u && !x.w.exited);
+  return { wrong: wrong.sort(atById), none: none.sort(atById), timing: timing.sort(atById), review: review.sort(atById) };
 }
 function atPass(w, s){
   if(AT.dept && (w.dept || '') !== AT.dept) return false;
@@ -33473,8 +33472,8 @@ function atTile(k, n, l, cls, act){ return `<button class="hrTile lv-${cls}${AT.
 /* Profile says Day/Night but the last 3 shifts in a row were the other one: tell Admin to update the profile */
 function atCheckBox(){
   const r = atRange(), C = atProfileCheck(atPunchesByPerson(r[0], r[1]));
-  if(!C.wrong.length && !C.none.length && !C.timing.length) return '';
-  const ed = state.user && state.user.role === 'admin', open = !AT.misClosed, n = C.wrong.length + C.none.length + C.timing.length;
+  if(!C.wrong.length && !C.none.length && !C.timing.length && !C.review.length) return '';
+  const ed = state.user && state.user.role === 'admin', open = !AT.misClosed, n = C.wrong.length + C.none.length + C.timing.length + C.review.length;
   const btn = (w, s, main, from) => ed ? `<button type="button" class="atSetBtn${main ? ' main' : ''}" data-at="setshift" data-v="${atEsc(w.id)}" data-s="${s}" data-f="${atToday()}">${AT.setAsk === w.id + s ? 'Confirm ' + s + '?' : 'Set ' + s}</button>` : '';
   let h = `<div class="atMis"><div class="atMisH"><b>Shift and timing: ${n} to check</b><button type="button" class="atMisX" data-at="togglemis">${open ? 'Hide list' : 'Show list'}</button></div>`;
   if(!open) return h + '</div>';
@@ -33483,6 +33482,15 @@ function atCheckBox(){
     + C.wrong.map(x => `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; profile: ${x.w.set} &middot; last 3 shifts look like ${x.now} (since ${fmtDate(x.since)})</div></div>${btn(x.w, x.now, true, x.since)}${ed ? `<button type="button" class="atSetBtn" data-at="shiftok" data-v="${atEsc(x.w.id)}" title="Keep the profile shift; stop showing this person">It's correct</button>` : ''}</div>`).join('');
   if(C.none.length) h += `<div class="hrLabel">No shift on profile, counted as Day <span class="atCount">${C.none.length}</span></div>`
     + C.none.map(x => `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; no shift set</div></div>${btn(x.w, 'Day')}${btn(x.w, 'Night')}</div>`).join('');
+  if(C.review.length){
+    const S = atSet();
+    h += `<div class="hrLabel">Please review: not clear from the punches <span class="atCount">${C.review.length}</span></div>`
+      + C.review.map(x => { const sh = x.w.set || 'Day', tt = atTT(x.w).id;
+        return `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; ${atEsc(x.why)}</div></div>`
+          + (ed ? `<select class="atTimSel atRvS" data-v="${atEsc(x.w.id)}"><option value="Day"${sh === 'Day' ? ' selected' : ''}>Day</option><option value="Night"${sh === 'Night' ? ' selected' : ''}>Night</option></select>`
+            + `<select class="atTimSel atRvT" data-v="${atEsc(x.w.id)}">${S.tts.map(t => `<option value="${atEsc(t.id)}"${t.id === tt ? ' selected' : ''}>${atEsc(t.name)}</option>`).join('')}</select>`
+            + `<button type="button" class="atSetBtn main" data-at="rvsave" data-v="${atEsc(x.w.id)}">Save</button><button type="button" class="atSetBtn" data-at="rvok" data-v="${atEsc(x.w.id)}" title="Keep as it is; stop showing this person">It's correct</button>` : '') + '</div>'; }).join('');
+  }
   if(C.timing.length){
     const S = atSet();
     h += `<div class="hrLabel">Timing not set, using the department timing <span class="atCount">${C.timing.length}</span></div>`
@@ -33490,6 +33498,19 @@ function atCheckBox(){
         + (ed ? `<select class="atTimSel" data-v="${atEsc(x.w.id)}">${S.tts.map(t => `<option value="${atEsc(t.id)}"${t.id === atTT(x.w).id ? ' selected' : ''}>${atEsc(t.name)}</option>`).join('')}</select><button type="button" class="atSetBtn main" data-at="settiming" data-v="${atEsc(x.w.id)}">Save</button>` : '') + '</div>').join('');
   }
   return h + '</div>';
+}
+// Admin: the "Please review" list (Save = shift from today + timing; both remove the person from the list)
+async function atRvDone(id){ const H = AT.hist || (AT.hist = { h: {}, ok: {} }); if(H.rv) delete H.rv[id]; await window.__db.saveConfigObject('attShifts', H); }
+async function atRvSave(id){
+  if(!(state.user && state.user.role === 'admin')) return;
+  const sel = (c) => document.querySelector(`.${c}[data-v="${CSS.escape(id)}"]`), sh = sel('atRvS'), tt = sel('atRvT');
+  const u = (state.users || []).find(x => String(x.loginId) === String(id)); if(!u || !sh || !tt) return;
+  try{
+    if(sh.value !== (atProfShift(u) || 'Day')) await atSetShift(id, sh.value, atToday());
+    if(tt.value !== ((u.profile && u.profile.attTT) || '')){ await window.__db.updateUser(u.loginId, { 'profile.attTT': tt.value }); u.profile = Object.assign({}, u.profile || {}, { attTT: tt.value }); AT._by = null; }
+    await atRvDone(String(id)); toast(`${u.name || id}: saved`);
+  }catch(e){ console.error(e); toast('Could not save. Please try again.'); }
+  atRender();
 }
 // Admin: save a person's timing (Profile > General > Attendance Timing)
 async function atSetTiming(id, tt){
@@ -33806,6 +33827,8 @@ document.addEventListener('click', async (e) => {
   else if(a === 'xls') atXls();
   else if(a === 'shiftok'){ if(!(state.user && state.user.role === 'admin')) return; const id = t.dataset.v, u = (AT._by || atPeople())[id]; const H = AT.hist || (AT.hist = { h: {}, ok: {} }); H.ok = H.ok || {}; H.ok[id] = atProfShift(u); try{ await window.__db.saveConfigObject('attShifts', H); toast('Kept as ' + (H.ok[id] || 'Day')); }catch(e){ console.error(e); toast('Could not save. Please try again.'); } atRender(); }
   else if(a === 'settiming'){ const sel = document.querySelector(`.atTimSel[data-v="${CSS.escape(t.dataset.v)}"]`); if(sel) await atSetTiming(t.dataset.v, sel.value); }
+  else if(a === 'rvsave'){ await atRvSave(t.dataset.v); }
+  else if(a === 'rvok'){ if(!(state.user && state.user.role === 'admin')) return; try{ await atRvDone(t.dataset.v); toast('Kept as it is'); }catch(e){ console.error(e); toast('Could not save. Please try again.'); } atRender(); }
   else if(a === 'togglemis'){ AT.misClosed = !AT.misClosed; atRender(); }
   else if(a === 'setshift'){ const k = t.dataset.v + t.dataset.s; if(AT.setAsk === k) await atSetShift(t.dataset.v, t.dataset.s, t.dataset.f); else { AT.setAsk = k; atRender(); setTimeout(() => { if(AT.setAsk === k){ AT.setAsk = ''; atRender(); } }, 5000); } }
   else if(a === 'link' || a === 'linkin'){
@@ -34139,7 +34162,7 @@ function apTimingText(u){
 @media (max-width:600px){
   #screen-attendance .atMisR{ flex-wrap:wrap; row-gap:8px; }
   #screen-attendance .atMisR .hrBody{ flex:1 1 calc(100% - 52px); min-width:0; }
-  #screen-attendance .atMisR > .atSetBtn:first-of-type, #screen-attendance .atMisR > .atTimSel{ margin-left:46px; }
+  #screen-attendance .atMisR > .atSetBtn:first-of-type, #screen-attendance .atMisR > .atTimSel:first-of-type{ margin-left:46px; }
   #screen-attendance .atTimSel{ flex:1 1 auto; max-width:none; }
   #screen-attendance .hrScroll{ overflow:visible; }
   #screen-attendance .atDayTbl, #screen-attendance .atDayTbl tbody, #screen-attendance .atMonTbl, #screen-attendance .atMonTbl tbody{ display:block; width:100%; }
