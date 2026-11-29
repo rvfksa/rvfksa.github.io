@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-054733">
+<meta name="rvf-build" content="20261129-064522">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33053,6 +33053,26 @@ window.__att = {
    Punches are grouped by SHIFT (from Admin > Shift & Timing, by date), not by calendar day:
    a night shift 18:30 -> 06:30 is one shift. Day/Night is decided from each shift's first punch. In = first punch, Out = last punch. */
 PAGE_DEFS.attendance = { label: 'Attendance' };
+// When a shift is changed anywhere in the app, Attendance records it from today (after the save; never blocks or changes the save)
+(function(){
+  const note = (ids) => setTimeout(async () => {
+    try{
+      if(!(state.user && state.user.role === 'admin')) return;
+      if(!AT.hist){ AT.hist = await window.__db.getConfigObject('attShifts', null); if(AT.hist && !AT.hist.h) AT.hist = null; }
+      if(!AT.hist) return;   // the first visit to Attendance sets everyone up
+      ids = ids.filter(id => id !== AT.noNote); if(ids.length) await atHistSync();
+    }catch(e){ console.error(e); }
+  }, 800);
+  const hit = (f) => f && ('assignedShift' in f || 'profile.shiftPref' in f);
+  const wrap = () => {   // the database helpers are ready only after the page modules have run
+    const db = window.__db; if(!db || !db.updateUser || db.__attWrapped) return !!(db && db.__attWrapped);
+    const u1 = db.updateUser, u2 = db.updateUsersBatch;
+    db.updateUser = async function(id, f){ const r = await u1.apply(this, arguments); if(hit(f)) note([String(id)]); return r; };
+    if(u2) db.updateUsersBatch = async function(ch){ const r = await u2.apply(this, arguments); const ids = (ch || []).filter(c => hit(c.fields)).map(c => String(c.loginId)); if(ids.length) note(ids); return r; };
+    db.__attWrapped = true; return true;
+  };
+  let tries = 0; const iv = setInterval(() => { try{ if(wrap() || ++tries > 120) clearInterval(iv); }catch(e){ console.error(e); clearInterval(iv); } }, 500);
+})();
 (function(){
   const _up = userPages;
   userPages = function(u){ const p = _up(u).slice(); if(u && u.role === 'admin' && p.indexOf('attendance') < 0) p.push('attendance'); return p; };
@@ -33191,21 +33211,51 @@ function atPunchesByPerson(from, to){
 const AT_SPAN = 16 * 60;
 const atDayNo = (d) => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000);
 // The shift of a person is ALWAYS the shift written in the app (profile). Nothing is guessed from the punches.
-// Every punch belongs to exactly one shift: the 24 hours from 6 h before his shift starts.
-//   Day 05:30-17:30   -> punches from 23:30 the evening before until 23:30
-//   Night 17:30-05:30 -> punches from 11:30 until 11:30 the next day
-// In = first punch, Out = last punch of that window. No punch is ever dropped.
-const AT_BEFORE = 6 * 60;
+// Every change of shift is kept with the date it starts (config "attShifts"), so changing a shift today
+// works from today on and never rewrites the days before.
+//   h:  { id: [[fromDate, 'Day'|'Night'|''], ...] }   ok: { id: shift that Admin marked as correct }
+// Every punch belongs to exactly one shift: from 6 h before the shift starts. Shift windows follow each other
+// without gaps or overlaps, so no punch is ever dropped. In = first punch, Out = last punch.
+const AT_BEFORE = 6 * 60, AT_EVER = '2000-01-01';
+function atShiftOn(w, d){
+  const H = AT.hist && AT.hist.h && AT.hist.h[w.id];
+  if(!H || !H.length) return w.set || '';
+  let s = ''; for(const e of H){ if(e[0] <= d) s = e[1]; else break; } return s;
+}
+// Admin: record shift changes made anywhere in the app (from today), and every person the first time
+async function atHistSync(){
+  if(!(state.user && state.user.role === 'admin')) return;
+  const H = AT.hist || (AT.hist = { h: {}, ok: {} }); H.h = H.h || {}; H.ok = H.ok || {};
+  const by = atPeople(), today = atToday(); let ch = 0;
+  Object.keys(by).forEach(id => {
+    const cur = atProfShift(by[id]), L = H.h[id] || (H.h[id] = []), last = L.length ? L[L.length - 1][1] : null;
+    if(last === cur) return;
+    if(!L.length){ if(cur) { L.push([AT_EVER, cur]); ch++; } return; }
+    if(L[L.length - 1][0] === today) L[L.length - 1][1] = cur; else L.push([today, cur]); ch++;
+  });
+  if(ch){ try{ await window.__db.saveConfigObject('attShifts', H); }catch(e){ console.error(e); } }
+}
+async function atHistSet(id, s, from){
+  const H = AT.hist || (AT.hist = { h: {}, ok: {} }); H.h = H.h || {}; H.ok = H.ok || {};
+  const L = (H.h[id] || []).filter(e => e[0] < from); L.push([from, s]); H.h[id] = L;
+  await window.__db.saveConfigObject('attShifts', H);
+}
 function atShifts(o){
-  const tt = atTT(o.w), G = atSet(), s = o.w.set || 'Day', rule = tt[s === 'Night' ? 'night' : 'day'];
-  let st = atMin(rule.start), en = atMin(rule.end); if(en <= st) en += 1440;
-  const gL = +G.graceLate || 0, gE = +G.graceEarly || 0, W0 = st - AT_BEFORE, by = {};
-  o.list.forEach(x => { const t = atDayNo(x.d) * 1440 + x.m, k = Math.floor((t - W0) / 1440); (by[k] = by[k] || []).push({ t, dev: x.dev }); });
-  const days = {};
-  Object.keys(by).forEach(k => {
-    const L = by[k].sort((a, b) => a.t - b.t), base = k * 1440, sd = new Date(k * 864e5).toISOString().slice(0, 10);
-    const P = []; L.forEach(x => { if(!P.length || x.t - P[P.length - 1].t > AT_DUP) P.push(x); });
-    const r = { date: sd, s, noSet: !o.w.set, n: P.length, all: P.map(x => x.t - base), devs: Array.from(new Set(P.map(x => x.dev).filter(Boolean))), start: st, end: en, tt: tt.name };
+  const tt = atTT(o.w), G = atSet(), gL = +G.graceLate || 0, gE = +G.graceEarly || 0;
+  const pts = o.list.map(x => ({ t: atDayNo(x.d) * 1440 + x.m, dev: x.dev })).sort((a, b) => a.t - b.t), days = {};
+  if(!pts.length) return { sh: { s: o.w.set || 'Day' }, days };
+  const k0 = Math.floor(pts[0].t / 1440) - 1, k1 = Math.floor(pts[pts.length - 1].t / 1440) + 1;
+  let prevEnd = null, i = 0;
+  for(let k = k0; k <= k1; k++){
+    const sd = new Date(k * 864e5).toISOString().slice(0, 10), set = atShiftOn(o.w, sd), s = set || 'Day', rule = tt[s === 'Night' ? 'night' : 'day'];
+    let st = atMin(rule.start), en = atMin(rule.end); if(en <= st) en += 1440;
+    const base = k * 1440, wEnd = base + st - AT_BEFORE + 1440, wStart = prevEnd == null ? base + st - AT_BEFORE : prevEnd;
+    if(wEnd <= wStart) continue;
+    prevEnd = wEnd;
+    const P = [];
+    while(i < pts.length && pts[i].t < wEnd){ if(pts[i].t >= wStart && (!P.length || pts[i].t - P[P.length - 1].t > AT_DUP)) P.push(pts[i]); i++; }
+    if(!P.length) continue;
+    const r = { date: sd, s, noSet: !set, n: P.length, all: P.map(x => x.t - base), devs: Array.from(new Set(P.map(x => x.dev).filter(Boolean))), start: st, end: en, tt: tt.name };
     r.in = P[0].t - base; r.out = P.length > 1 ? P[P.length - 1].t - base : null;
     r.open = Date.now() < new Date(sd + 'T00:00:00').getTime() + (en + 60) * 60000;   // shift still running (until 1 hour after it ends)
     r.worked = r.out != null ? r.out - r.in : null;
@@ -33213,8 +33263,8 @@ function atShifts(o){
     r.early = (!r.open && r.out != null && en - r.out > gE) ? en - r.out : 0;
     r.missing = (!r.open && r.out == null) ? 'Out' : '';
     days[sd] = r;
-  });
-  return { sh: { s }, days };
+  }
+  return { sh: { s: o.w.set || 'Day' }, days };
 }
 // Week-based pairing, used ONLY to suggest profile corrections in the check list (never for what is shown or counted)
 const AT_REST = 20 * 60;   // 20 h with no punch = a rest day (Friday, holiday, leave): the next punch always starts a new shift
@@ -33292,6 +33342,8 @@ function atProfileCheck(G){
     const o = G[k]; if(!o.w.u || o.w.exited || !o.list.length) return;
     if(!o.w.set){ none.push({ w: o.w }); return; }
     const R = Object.values(atShiftsGuess(o).days).filter(r => r.in != null && r.out != null && !r.open).sort((a, b) => a.date < b.date ? -1 : 1).slice(-3);
+    const ok = AT.hist && AT.hist.ok && AT.hist.ok[o.w.id];
+    if(ok && ok === o.w.set) return;   // Admin said this shift is correct
     if(R.length === 3 && R.every(r => r.s !== o.w.set)) wrong.push({ w: o.w, now: R[2].s, since: R[0].date });
   });
   return { wrong: wrong.sort(atById), none: none.sort(atById) };
@@ -33322,6 +33374,8 @@ async function atOpen(){
     AT._by = null;
     if(!AT.map) AT.map = await window.__db.getConfigObject('attIdMap', {});
     if(AT.set === undefined) AT.set = await window.__db.getConfigObject('attSettings', null);
+    AT.hist = await window.__db.getConfigObject('attShifts', null); if(AT.hist && !AT.hist.h) AT.hist = null;
+    await atHistSync();
     if(!AT.cyc){ const c = computeSalaryCycle(new Date(), state.salaryCycleStartDay || 26); AT.cyc = { from: c.start, to: c.end }; }
     if(!AT.day) AT.day = atAdd(atToday(), -1);
     atWatchToday();
@@ -33402,27 +33456,29 @@ function atCheckBox(){
   const r = atRange(), C = atProfileCheck(atPunchesByPerson(r[0], r[1]));
   if(!C.wrong.length && !C.none.length) return '';
   const ed = state.user && state.user.role === 'admin', open = !AT.misClosed, n = C.wrong.length + C.none.length;
-  const btn = (w, s, main) => ed ? `<button type="button" class="atSetBtn${main ? ' main' : ''}" data-at="setshift" data-v="${atEsc(w.id)}" data-s="${s}">${AT.setAsk === w.id + s ? 'Confirm ' + s + '?' : 'Set ' + s}</button>` : '';
+  const btn = (w, s, main, from) => ed ? `<button type="button" class="atSetBtn${main ? ' main' : ''}" data-at="setshift" data-v="${atEsc(w.id)}" data-s="${s}" data-f="${from || AT_EVER}">${AT.setAsk === w.id + s ? 'Confirm ' + s + '?' : 'Set ' + s}</button>` : '';
   let h = `<div class="atMis"><div class="atMisH"><b>Shift on profile: ${n} to check</b><button type="button" class="atMisX" data-at="togglemis">${open ? 'Hide list' : 'Show list'}</button></div>`;
   if(!open) return h + '</div>';
-  h += `<div class="hrNote" style="margin:2px 0 8px;">Attendance uses the shift on each person's profile. If it is wrong, their In and Out show swapped. Press <b>Set</b> to correct the profile; nothing changes until you press it.</div>`;
+  h += `<div class="hrNote" style="margin:2px 0 8px;">Attendance uses the shift on each person's profile. If it is wrong, their In and Out show swapped. Press <b>Set</b> to correct the profile (it counts from the date shown), or <b>It's correct</b> to keep it. Nothing changes until you press.</div>`;
   if(C.wrong.length) h += `<div class="hrLabel">Punches look like the other shift <span class="atCount">${C.wrong.length}</span></div>`
-    + C.wrong.map(x => `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; profile: ${x.w.set} &middot; last 3 shifts look like ${x.now} (since ${fmtDate(x.since)})</div></div>${btn(x.w, x.now, true)}</div>`).join('');
+    + C.wrong.map(x => `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; profile: ${x.w.set} &middot; last 3 shifts look like ${x.now} (since ${fmtDate(x.since)})</div></div>${btn(x.w, x.now, true, x.since)}${ed ? `<button type="button" class="atSetBtn" data-at="shiftok" data-v="${atEsc(x.w.id)}" title="Keep the profile shift; stop showing this person">It's correct</button>` : ''}</div>`).join('');
   if(C.none.length) h += `<div class="hrLabel">No shift on profile, counted as Day <span class="atCount">${C.none.length}</span></div>`
     + C.none.map(x => `<div class="atMisR">${atAvatar(x.w)}<div class="hrBody clk" data-at="person" data-v="${atEsc(x.w.id)}"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; no shift set</div></div>${btn(x.w, 'Day')}${btn(x.w, 'Night')}</div>`).join('');
   return h + '</div>';
 }
 // Admin: write the shift on the profile (machine shift if he has one, and the profile shift)
-async function atSetShift(id, s){
+async function atSetShift(id, s, from){
   if(!(state.user && state.user.role === 'admin') || (s !== 'Day' && s !== 'Night')) return;
   const u = (state.users || []).find(x => String(x.loginId) === String(id)); if(!u) return;
   const up = { 'profile.shiftPref': s }; if(u.assignedShift === 'Day' || u.assignedShift === 'Night') up.assignedShift = s;
   try{
+    AT.noNote = String(u.loginId);
     await window.__db.updateUser(u.loginId, up);
+    await atHistSet(String(u.loginId), s, from || atToday());
     u.profile = Object.assign({}, u.profile || {}, { shiftPref: s }); if(up.assignedShift) u.assignedShift = s;
     AT._by = null; toast(`${u.name || id}: shift set to ${s}`);
   }catch(e){ console.error(e); toast('Could not save. Please try again.'); }
-  AT.setAsk = ''; atRender();
+  AT.noNote = ''; AT.setAsk = ''; atRender();
 }
 function atDayView(sd, live){
   const D = atDayData(sd, live);
@@ -33714,8 +33770,9 @@ document.addEventListener('click', async (e) => {
   else if((a === 'mprev' && AT.cyc.from <= atFrom())) return;
   else if(a === 'mprev' || a === 'mnext'){ const ref = a === 'mprev' ? atAdd(AT.cyc.from, -1) : atAdd(AT.cyc.to, 1); const c = computeSalaryCycle(new Date(ref + 'T12:00:00'), state.salaryCycleStartDay || 26); AT.cyc = { from: c.start, to: c.end }; await atLoadTab(false); }
   else if(a === 'xls') atXls();
+  else if(a === 'shiftok'){ if(!(state.user && state.user.role === 'admin')) return; const id = t.dataset.v, u = (AT._by || atPeople())[id]; const H = AT.hist || (AT.hist = { h: {}, ok: {} }); H.ok = H.ok || {}; H.ok[id] = atProfShift(u); try{ await window.__db.saveConfigObject('attShifts', H); toast('Kept as ' + (H.ok[id] || 'Day')); }catch(e){ console.error(e); toast('Could not save. Please try again.'); } atRender(); }
   else if(a === 'togglemis'){ AT.misClosed = !AT.misClosed; atRender(); }
-  else if(a === 'setshift'){ const k = t.dataset.v + t.dataset.s; if(AT.setAsk === k) await atSetShift(t.dataset.v, t.dataset.s); else { AT.setAsk = k; atRender(); setTimeout(() => { if(AT.setAsk === k){ AT.setAsk = ''; atRender(); } }, 5000); } }
+  else if(a === 'setshift'){ const k = t.dataset.v + t.dataset.s; if(AT.setAsk === k) await atSetShift(t.dataset.v, t.dataset.s, t.dataset.f); else { AT.setAsk = k; atRender(); setTimeout(() => { if(AT.setAsk === k){ AT.setAsk = ''; atRender(); } }, 5000); } }
   else if(a === 'link' || a === 'linkin'){
     const pin = t.dataset.pin, by = AT._by || atPeople();
     const id = a === 'link' ? t.dataset.v : ((document.querySelector(`.atLi[data-pin="${CSS.escape(pin)}"]`) || {}).value || '').trim().split(' ')[0];
