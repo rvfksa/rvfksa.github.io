@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-073246">
+<meta name="rvf-build" content="20261129-074251">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33871,15 +33871,15 @@ async function apOpen(){
   if(AP.id !== String(u.loginId)){ AP.id = String(u.loginId); AP.cyc = null; apLeaves = null; }
   const months = apMonths(u); if(!AP.cyc) AP.cyc = months[0];
   const tok = ++AP.busy;
-  if(!el.innerHTML || el.dataset.for !== AP.id) el.innerHTML = '<div class="hrEmpty">Loading attendance&hellip;</div>';
+  if(!el.innerHTML || el.dataset.for !== AP.id) el.innerHTML = '<div class="card apCard"><div class="hrEmpty">Loading attendance&hellip;</div></div>';
   el.dataset.for = AP.id;
   try{
     await apCfg();
     if(apLeaves === null){ try{ const L = await window.__db.listLeaveScope(u.loginId, false); apLeaves = (L || []).filter(x => String(x.employeeId) === String(u.loginId) && x.status === 'approved'); }catch(e){ apLeaves = []; } }
     const list = await apLoad(u, AP.cyc);
     if(tok !== AP.busy) return;
-    el.innerHTML = apView(u, months, list);
-  }catch(e){ console.error(e); if(tok === AP.busy) el.innerHTML = '<div class="hrEmpty">Could not load attendance. Please try again.</div>'; }
+    el.innerHTML = `<div class="card apCard">${apView(u, months, list)}</div>`;
+  }catch(e){ console.error(e); if(tok === AP.busy) el.innerHTML = '<div class="card apCard"><div class="hrEmpty">Could not load attendance. Please try again.</div></div>'; }
 }
 function apView(u, months, list){
   const c = AP.cyc, t = atToday(), w = apPerson(u), S = atShifts({ w, list }), p = u.profile || {};
@@ -33911,12 +33911,12 @@ function apView(u, months, list){
   if(hist) h += `<div class="apDim" style="margin:-4px 0 10px;">Shift changes: ${hist}</div>`;
   h += `<div class="hrTiles apTiles">${tile(pres, 'Present', 'ok', 'ok')}${tile(abs, 'Absent', 'late', 'away')}${tile(late, 'Late', 'soon', 'late')}${tile(miss, 'Missing punch', 'late', 'miss')}${tile(atHM(worked), 'Worked', 'info', 'hrs')}</div>`;
   if(!pres && !abs) return h + `<div class="hrEmpty">${c.to < first ? 'No attendance before ' + fmtDate(first) + '.' : 'No punches on the attendance devices in this month.'}</div>`;
-  h += '<div class="hrScroll"><table class="hrTbl apTbl"><thead><tr><th>Date</th><th>Shift</th><th class="c">In</th><th class="c">Out</th><th class="r">Worked</th><th></th></tr></thead><tbody>';
-  rows.forEach(x => {
+  h += '<div class="hrScroll"><table class="hrTbl apTbl"><thead><tr><th>#</th><th>Date</th><th>Shift</th><th>In</th><th>Out</th><th>Worked</th><th>Status</th></tr></thead><tbody>';
+  rows.forEach((x, n) => {
     const wd = atWd(x.d), dd = `<b>${x.d.slice(8)}</b> <span class="apDim">${wd} ${fmtDate(x.d).replace(/^\d+\s*/, '').replace(/\s*\d{4}$/, '')}</span>`;
-    if(!x.r){ h += `<tr class="apOff"><td>${dd}</td><td colspan="4"></td><td class="atPills"><span class="atPill ${x.cls}">${atEsc(x.tag)}</span></td></tr>`; return; }
+    if(!x.r){ h += `<tr class="apOff"><td class="apN">${n + 1}</td><td>${dd}</td><td colspan="4"></td><td class="atPills"><span class="atPill ${x.cls}">${atEsc(x.tag)}</span></td></tr>`; return; }
     const r = x.r, all = r.n > 2 ? `<div class="apDim apAll">All: ${r.all.map(atClock).join(' &middot; ')}</div>` : '';
-    h += `<tr><td>${dd}${all}</td><td>${atShiftChip(r.s)}</td><td class="c t${r.late ? ' bad' : ''}">${atClock(r.in)}</td><td class="c t${r.early ? ' warn' : ''}">${r.out != null ? atClock(r.out) : (r.open ? '&ndash;' : '<span class="atMiss">?</span>')}</td><td class="r t">${r.worked != null ? atHM(r.worked) : ''}</td><td class="atPills">${atPill(r)}${atHol(x.d) ? '<span class="atPill info">Holiday worked</span>' : ''}</td></tr>`;
+    h += `<tr><td class="apN">${n + 1}</td><td>${dd}${all}</td><td>${atShiftChip(r.s)}</td><td class="c t${r.late ? ' bad' : ''}">${atClock(r.in)}</td><td class="c t${r.early ? ' warn' : ''}">${r.out != null ? atClock(r.out) : (r.open ? '&ndash;' : '<span class="atMiss">?</span>')}</td><td class="r t">${r.worked != null ? atHM(r.worked) : ''}</td><td class="atPills">${atPill(r)}${atHol(x.d) ? '<span class="atPill info">Holiday worked</span>' : ''}</td></tr>`;
   });
   return h + '</tbody></table></div><div class="apDim" style="margin-top:8px;">In is the first punch of the shift and Out is the last; a night shift\'s Out is the next morning. Attendance is kept from January 2026' + (first > AP_FIRST ? ' (from joining, ' + fmtDate(first) + ')' : '') + '.</div>';
 }
@@ -34091,7 +34091,14 @@ function apTimingText(u){
 #ptab-attendance .apDim{ color:var(--muted); font-size:11.5px; }
 #ptab-attendance .apAll{ margin-top:2px; }
 #ptab-attendance .apTiles{ margin-bottom:12px; }
-#ptab-attendance .apTbl td{ vertical-align:middle; }
+#ptab-attendance .apCard{ padding:18px; }
+#ptab-attendance .apTbl{ width:100%; background:#fff; border:1px solid var(--line); border-radius:12px; border-collapse:separate; border-spacing:0; overflow:hidden; }
+#ptab-attendance .apTbl th{ text-align:center !important; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); background:#fff; padding:10px 8px; border-bottom:1px solid var(--line); }
+#ptab-attendance .apTbl td{ vertical-align:middle; text-align:center; font-size:12.5px; font-weight:400; padding:9px 8px; border-bottom:1px solid var(--line); background:#fff; }
+#ptab-attendance .apTbl tr:last-child td{ border-bottom:0; }
+#ptab-attendance .apTbl td:nth-child(2){ text-align:left; }
+#ptab-attendance .apTbl td.atPills{ text-align:right; }
+#ptab-attendance .apTbl .apN{ color:var(--muted); width:36px; }
 #ptab-attendance .apTbl td.t{ font-family:'JetBrains Mono',monospace; font-size:12.5px; }
 #ptab-attendance .apOff td{ color:var(--muted); }
 #ptab-attendance .apTiles{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
