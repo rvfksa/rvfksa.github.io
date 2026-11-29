@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-064522">
+<meta name="rvf-build" content="20261129-064748">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33213,14 +33213,14 @@ const atDayNo = (d) => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +
 // The shift of a person is ALWAYS the shift written in the app (profile). Nothing is guessed from the punches.
 // Every change of shift is kept with the date it starts (config "attShifts"), so changing a shift today
 // works from today on and never rewrites the days before.
-//   h:  { id: [[fromDate, 'Day'|'Night'|''], ...] }   ok: { id: shift that Admin marked as correct }
+//   h:  { id: ['fromDate|Day', 'fromDate|Night', ...] }   ok: { id: shift that Admin marked as correct }
 // Every punch belongs to exactly one shift: from 6 h before the shift starts. Shift windows follow each other
 // without gaps or overlaps, so no punch is ever dropped. In = first punch, Out = last punch.
 const AT_BEFORE = 6 * 60, AT_EVER = '2000-01-01';
 function atShiftOn(w, d){
   const H = AT.hist && AT.hist.h && AT.hist.h[w.id];
   if(!H || !H.length) return w.set || '';
-  let s = ''; for(const e of H){ if(e[0] <= d) s = e[1]; else break; } return s;
+  let s = ''; for(const e of H){ const i = e.indexOf('|'); if(e.slice(0, i) <= d) s = e.slice(i + 1); else break; } return s;
 }
 // Admin: record shift changes made anywhere in the app (from today), and every person the first time
 async function atHistSync(){
@@ -33228,16 +33228,16 @@ async function atHistSync(){
   const H = AT.hist || (AT.hist = { h: {}, ok: {} }); H.h = H.h || {}; H.ok = H.ok || {};
   const by = atPeople(), today = atToday(); let ch = 0;
   Object.keys(by).forEach(id => {
-    const cur = atProfShift(by[id]), L = H.h[id] || (H.h[id] = []), last = L.length ? L[L.length - 1][1] : null;
+    const cur = atProfShift(by[id]), L = H.h[id] || (H.h[id] = []), lastE = L.length ? L[L.length - 1] : null, last = lastE ? lastE.slice(lastE.indexOf('|') + 1) : null;
     if(last === cur) return;
-    if(!L.length){ if(cur) { L.push([AT_EVER, cur]); ch++; } return; }
-    if(L[L.length - 1][0] === today) L[L.length - 1][1] = cur; else L.push([today, cur]); ch++;
+    if(!L.length){ if(cur) { L.push(AT_EVER + '|' + cur); ch++; } else delete H.h[id]; return; }
+    if(lastE.slice(0, 10) === today) L[L.length - 1] = today + '|' + cur; else L.push(today + '|' + cur); ch++;
   });
   if(ch){ try{ await window.__db.saveConfigObject('attShifts', H); }catch(e){ console.error(e); } }
 }
 async function atHistSet(id, s, from){
   const H = AT.hist || (AT.hist = { h: {}, ok: {} }); H.h = H.h || {}; H.ok = H.ok || {};
-  const L = (H.h[id] || []).filter(e => e[0] < from); L.push([from, s]); H.h[id] = L;
+  const L = (H.h[id] || []).filter(e => e.slice(0, 10) < from); L.push(from + '|' + s); H.h[id] = L;
   await window.__db.saveConfigObject('attShifts', H);
 }
 function atShifts(o){
