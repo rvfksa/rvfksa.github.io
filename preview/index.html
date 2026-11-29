@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-074823">
+<meta name="rvf-build" content="20261129-075210">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33462,8 +33462,8 @@ function atPersonCell(w, sub){
 }
 function atShiftTable(rows){
   if(!rows.length) return '<div class="hrEmpty">Nobody in this view.</div>';
-  return `<div class="hrScroll"><table class="hrTbl atTbl"><thead><tr><th>Employee</th><th>Shift</th><th class="c">In</th><th class="c">Out</th><th class="r">Worked</th><th></th></tr></thead><tbody>`
-    + rows.map(x => { const r = x.r; return `<tr class="clk" data-at="person" data-v="${atEsc(x.w.id)}"><td>${atPersonCell(x.w)}</td><td>${atShiftChip(r.s)}<div class="atDim">${atClock(r.start)}&ndash;${atClock(r.end)}</div></td><td class="c t${r.late ? ' bad' : ''}">${r.in != null ? atClock(r.in) : '<span class="atMiss">?</span>'}</td><td class="c t${r.early ? ' warn' : ''}">${r.out != null ? atClock(r.out) : (r.open ? '<span class="atDash">&ndash;</span>' : '<span class="atMiss">?</span>')}</td><td class="r t"><b>${r.worked != null ? atHM(r.worked) : (r.open && r.in != null ? '<span class="atDim">' + atHM(Math.max(0, (new Date().getHours() * 60 + new Date().getMinutes() + (r.date < atToday() ? 1440 : 0)) - r.in)) + ' so far</span>' : '')}</b></td><td class="atPills">${atPill(r)}</td></tr>`; }).join('')
+  return `<div class="hrScroll"><table class="hrTbl atTbl atDayTbl"><thead><tr><th>Employee</th><th>Shift</th><th class="c">In</th><th class="c">Out</th><th class="r">Worked</th><th></th></tr></thead><tbody>`
+    + rows.map(x => { const r = x.r; return `<tr class="clk" data-at="person" data-v="${atEsc(x.w.id)}"><td>${atPersonCell(x.w)}</td><td>${atShiftChip(r.s)}<div class="atDim">${atClock(r.start)}&ndash;${atClock(r.end)}</div></td><td class="c t atIn${r.late ? ' bad' : ''}" data-l="In">${r.in != null ? atClock(r.in) : '<span class="atMiss">?</span>'}</td><td class="c t atOut${r.early ? ' warn' : ''}" data-l="Out">${r.out != null ? atClock(r.out) : (r.open ? '<span class="atDash">&ndash;</span>' : '<span class="atMiss">?</span>')}</td><td class="r t atW"><b>${r.worked != null ? atHM(r.worked) : (r.open && r.in != null ? '<span class="atDim">' + atHM(Math.max(0, (new Date().getHours() * 60 + new Date().getMinutes() + (r.date < atToday() ? 1440 : 0)) - r.in)) + ' so far</span>' : '')}</b></td><td class="atPills">${atPill(r)}</td></tr>`; }).join('')
     + '</tbody></table></div>';
 }
 function atAwayList(L, label){
@@ -33563,8 +33563,8 @@ function atMonthView(){
   if(!V.length) return h + '<div class="hrEmpty">Nobody in this view.</div>';
   const nh = M.days.filter(d => atHol(d)).length;
   h += `<div class="hrLabel">${M.days.length} days so far &middot; ${M.days.length - nh} working days &middot; ${nh} holidays from the Calendar</div>`;
-  h += `<div class="hrScroll"><table class="hrTbl atTbl"><thead><tr><th>Employee</th><th>Shift</th><th class="r" title="Working days for him (from joining, until exit)">Work days</th><th class="r">Present</th><th class="r" title="Worked on a holiday">Holiday</th><th class="r" title="Vacation or approved leave">Leave</th><th class="r">Absent</th><th class="r">Late</th><th class="r">Missing</th><th class="r">Worked</th><th class="r">Avg / day</th></tr></thead><tbody>`
-    + V.map(p => `<tr class="clk" data-at="person" data-v="${atEsc(p.w.id)}"><td>${atPersonCell(p.w)}</td><td>${atShiftChip(p.s)}</td><td class="r t">${p.work}</td><td class="r t"><b>${p.present}</b></td><td class="r t">${p.holW || '0'}</td><td class="r t">${p.vac || '0'}</td><td class="r t">${p.absent ? `<span class="atWarnN">${p.absent}</span>` : '0'}</td><td class="r t">${p.late ? `<span class="atBadN">${p.late}</span><div class="atDim">${atHM(p.lateMin)}</div>` : '0'}</td><td class="r t">${p.miss ? `<span class="atBadN">${p.miss}</span>` : '0'}</td><td class="r t"><b>${atHM(p.worked)}</b></td><td class="r t">${p.full ? atHM(p.worked / p.full) : ''}</td></tr>`).join('')
+  h += `<div class="hrScroll"><table class="hrTbl atTbl atMonTbl"><thead><tr><th>Employee</th><th>Shift</th><th class="r" title="Working days for him (from joining, until exit)">Work days</th><th class="r">Present</th><th class="r" title="Worked on a holiday">Holiday</th><th class="r" title="Vacation or approved leave">Leave</th><th class="r">Absent</th><th class="r">Late</th><th class="r">Missing</th><th class="r">Worked</th><th class="r">Avg / day</th></tr></thead><tbody>`
+    + V.map(p => `<tr class="clk" data-at="person" data-v="${atEsc(p.w.id)}"><td>${atPersonCell(p.w)}</td><td>${atShiftChip(p.s)}</td><td class="r t" data-l="Days">${p.work}</td><td class="r t" data-l="Present"><b>${p.present}</b></td><td class="r t" data-l="Holiday">${p.holW || '0'}</td><td class="r t" data-l="Leave">${p.vac || '0'}</td><td class="r t" data-l="Absent">${p.absent ? `<span class="atWarnN">${p.absent}</span>` : '0'}</td><td class="r t" data-l="Late">${p.late ? `<span class="atBadN">${p.late}</span><div class="atDim">${atHM(p.lateMin)}</div>` : '0'}</td><td class="r t" data-l="Missing">${p.miss ? `<span class="atBadN">${p.miss}</span>` : '0'}</td><td class="r t" data-l="Worked"><b>${atHM(p.worked)}</b></td><td class="r t" data-l="Avg / day">${p.full ? atHM(p.worked / p.full) : ''}</td></tr>`).join('')
     + '</tbody></table></div>';
   return h;
 }
@@ -34134,6 +34134,37 @@ function apTimingText(u){
   #ptab-attendance .apTbl tr.apOff td[colspan]{ display:none; }
   #ptab-attendance .apTbl .atPill{ margin:0; white-space:nowrap; }
   #ptab-attendance .apAll{ white-space:normal; }
+}
+
+/* ---------- phones: no sideways scrolling, nothing cut ---------- */
+@media (max-width:600px){
+  #screen-attendance .atMisR{ flex-wrap:wrap; row-gap:8px; }
+  #screen-attendance .atMisR .hrBody{ flex:1 1 calc(100% - 52px); min-width:0; }
+  #screen-attendance .atMisR > .atSetBtn:first-of-type, #screen-attendance .atMisR > .atTimSel{ margin-left:46px; }
+  #screen-attendance .atTimSel{ flex:1 1 auto; max-width:none; }
+  #screen-attendance .hrScroll{ overflow:visible; }
+  #screen-attendance .atDayTbl, #screen-attendance .atDayTbl tbody, #screen-attendance .atMonTbl, #screen-attendance .atMonTbl tbody{ display:block; width:100%; }
+  #screen-attendance .atDayTbl thead, #screen-attendance .atMonTbl thead{ display:none; }
+  #screen-attendance .atDayTbl tr{ display:grid; grid-template-columns:1fr auto auto auto; grid-template-areas:"e e e p" "s i o w"; column-gap:10px; row-gap:6px; align-items:center; padding:10px 4px; border-bottom:1px solid var(--line); }
+  #screen-attendance .atDayTbl td, #screen-attendance .atMonTbl td{ display:block; padding:0; border:0 !important; text-align:left; }
+  #screen-attendance .atDayTbl td:nth-child(1){ grid-area:e; min-width:0; }
+  #screen-attendance .atDayTbl td:nth-child(2){ grid-area:s; }
+  #screen-attendance .atDayTbl td.atIn{ grid-area:i; }
+  #screen-attendance .atDayTbl td.atOut{ grid-area:o; }
+  #screen-attendance .atDayTbl td.atW{ grid-area:w; text-align:right; }
+  #screen-attendance .atDayTbl td.atPills{ grid-area:p; text-align:right; align-self:start; }
+  #screen-attendance .atDayTbl td[data-l]::before{ content:attr(data-l) " "; color:var(--muted); font-family:'Inter',sans-serif; font-size:10.5px; }
+  #screen-attendance .atDayTbl .atPill{ margin:0 0 0 4px; white-space:nowrap; }
+  #screen-attendance .atMonTbl tr{ display:grid; grid-template-columns:repeat(4,1fr); column-gap:8px; row-gap:6px; padding:10px 4px; border-bottom:1px solid var(--line); }
+  #screen-attendance .atMonTbl td:nth-child(1){ grid-column:1 / 4; min-width:0; }
+  #screen-attendance .atMonTbl td:nth-child(2){ grid-column:4; justify-self:end; align-self:start; }
+  #screen-attendance .atMonTbl td[data-l]{ text-align:left; }
+  #screen-attendance .atMonTbl td[data-l]::before{ content:attr(data-l); display:block; color:var(--muted); font-family:'Inter',sans-serif; font-size:10px; text-transform:uppercase; letter-spacing:.03em; }
+  #screen-attendance .hrRow{ flex-wrap:wrap; row-gap:8px; }
+  #screen-attendance .hrRow .hrBody{ flex:1 1 calc(100% - 52px); min-width:0; }
+  #screen-attendance .hrRow .hrSide{ flex:1 1 100%; margin-left:0; }
+  #screen-attendance .atLkIn{ display:flex; gap:6px; width:100%; }
+  #screen-attendance .atLkIn .atLi{ flex:1 1 auto; min-width:0; }
 }
 </style>
 
