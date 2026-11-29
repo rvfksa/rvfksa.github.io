@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-074251">
+<meta name="rvf-build" content="20261129-074823">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33913,10 +33913,10 @@ function apView(u, months, list){
   if(!pres && !abs) return h + `<div class="hrEmpty">${c.to < first ? 'No attendance before ' + fmtDate(first) + '.' : 'No punches on the attendance devices in this month.'}</div>`;
   h += '<div class="hrScroll"><table class="hrTbl apTbl"><thead><tr><th>#</th><th>Date</th><th>Shift</th><th>In</th><th>Out</th><th>Worked</th><th>Status</th></tr></thead><tbody>';
   rows.forEach((x, n) => {
-    const wd = atWd(x.d), dd = `<b>${x.d.slice(8)}</b> <span class="apDim">${wd} ${fmtDate(x.d).replace(/^\d+\s*/, '').replace(/\s*\d{4}$/, '')}</span>`;
+    const wd = atWd(x.d), dd = `<span class="apD"><b>${x.d.slice(8)}</b> <span class="apDim">${wd} ${fmtDate(x.d).replace(/^\d+\s*/, '').replace(/\s*\d{4}$/, '')}</span></span>`;
     if(!x.r){ h += `<tr class="apOff"><td class="apN">${n + 1}</td><td>${dd}</td><td colspan="4"></td><td class="atPills"><span class="atPill ${x.cls}">${atEsc(x.tag)}</span></td></tr>`; return; }
     const r = x.r, all = r.n > 2 ? `<div class="apDim apAll">All: ${r.all.map(atClock).join(' &middot; ')}</div>` : '';
-    h += `<tr><td class="apN">${n + 1}</td><td>${dd}${all}</td><td>${atShiftChip(r.s)}</td><td class="c t${r.late ? ' bad' : ''}">${atClock(r.in)}</td><td class="c t${r.early ? ' warn' : ''}">${r.out != null ? atClock(r.out) : (r.open ? '&ndash;' : '<span class="atMiss">?</span>')}</td><td class="r t">${r.worked != null ? atHM(r.worked) : ''}</td><td class="atPills">${atPill(r)}${atHol(x.d) ? '<span class="atPill info">Holiday worked</span>' : ''}</td></tr>`;
+    h += `<tr><td class="apN">${n + 1}</td><td>${dd}${all}</td><td>${atShiftChip(r.s)}</td><td class="c t apIn${r.late ? ' bad' : ''}" data-l="In">${atClock(r.in)}</td><td class="c t apOut${r.early ? ' warn' : ''}" data-l="Out">${r.out != null ? atClock(r.out) : (r.open ? '&ndash;' : '<span class="atMiss">?</span>')}</td><td class="r t apW">${r.worked != null ? atHM(r.worked) : ''}</td><td class="atPills">${atPill(r)}${atHol(x.d) ? '<span class="atPill info">Holiday worked</span>' : ''}</td></tr>`;
   });
   return h + '</tbody></table></div><div class="apDim" style="margin-top:8px;">In is the first punch of the shift and Out is the last; a night shift\'s Out is the next morning. Attendance is kept from January 2026' + (first > AP_FIRST ? ' (from joining, ' + fmtDate(first) + ')' : '') + '.</div>';
 }
@@ -34105,7 +34105,36 @@ function apTimingText(u){
 #ptab-attendance .apTiles .hrTile{ cursor:default; }
 #ptab-attendance .hrTile.lv-ok .ic{ background:var(--lcd-dim); color:var(--ok); }
 .atPill.info{ background:var(--panel-2, #f1f5f9); color:var(--muted); }
-@media (max-width:760px){ #ptab-attendance .apTiles{ grid-template-columns:repeat(2,1fr); } }
+#ptab-attendance .apD{ white-space:nowrap; }
+@media (max-width:760px){
+  #ptab-attendance .apTiles{ grid-template-columns:repeat(2,1fr); }
+  #ptab-attendance .apTiles .hrTile:last-child{ grid-column:1 / -1; }
+}
+/* phone: each day is one compact block of two lines (no sideways scrolling) */
+@media (max-width:600px){
+  #ptab-attendance .apCard{ padding:12px; }
+  #ptab-attendance .apBar{ gap:6px; }
+  #ptab-attendance .apSel{ min-width:0; flex:1 1 auto; max-width:none; }
+  #ptab-attendance .apRange{ flex-basis:100%; margin:0; order:5; }
+  #ptab-attendance .hrScroll{ overflow:visible; }
+  #ptab-attendance .apTbl, #ptab-attendance .apTbl tbody{ display:block; border:1px solid var(--line); }
+  #ptab-attendance .apTbl thead{ display:none; }
+  #ptab-attendance .apTbl tr{ display:grid; grid-template-columns:24px 1fr auto auto; grid-template-areas:"n d s p" "n i o w"; column-gap:10px; row-gap:4px; align-items:center; padding:9px 10px; border-bottom:1px solid var(--line); background:#fff; }
+  #ptab-attendance .apTbl tr:last-child{ border-bottom:0; }
+  #ptab-attendance .apTbl td{ display:block; padding:0; border:0 !important; text-align:left; background:transparent; }
+  #ptab-attendance .apTbl td.apN{ grid-area:n; align-self:start; width:auto; padding-top:1px; }
+  #ptab-attendance .apTbl td:nth-child(2){ grid-area:d; }
+  #ptab-attendance .apTbl td:nth-child(3){ grid-area:s; justify-self:end; }
+  #ptab-attendance .apTbl td.atPills{ grid-area:p; text-align:right; }
+  #ptab-attendance .apTbl td.apIn{ grid-area:i; }
+  #ptab-attendance .apTbl td.apOut{ grid-area:o; text-align:right; }
+  #ptab-attendance .apTbl td.apW{ grid-area:w; text-align:right; }
+  #ptab-attendance .apTbl td[data-l]::before{ content:attr(data-l) " "; color:var(--muted); font-family:'Inter',sans-serif; font-size:10.5px; }
+  #ptab-attendance .apTbl tr.apOff{ grid-template-areas:"n d d p"; }
+  #ptab-attendance .apTbl tr.apOff td[colspan]{ display:none; }
+  #ptab-attendance .apTbl .atPill{ margin:0; white-space:nowrap; }
+  #ptab-attendance .apAll{ white-space:normal; }
+}
 </style>
 
 </body>
