@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261129-042111">
+<meta name="rvf-build" content="20261129-043344">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -33110,10 +33110,14 @@ function atMount(){
 
 /* ---------- who is this device ID ---------- */
 function atPeople(){ const by = {}; (state.users || []).forEach(u => { if(u && u.loginId != null && u.role !== 'pending' && !u.spare) by[String(u.loginId)] = u; }); return by; }
+function atProfShift(u){   // the shift written in the app (machine shift first, otherwise the shift chosen in the profile)
+  const a = u && u.assignedShift, b = u && u.profile && u.profile.shiftPref;
+  return (a === 'Day' || a === 'Night') ? a : ((b === 'Day' || b === 'Night') ? b : '');
+}
 function atWho(pin){
   const by = AT._by || (AT._by = atPeople()), map = AT.map || {};
   const id = map[pin] != null ? String(map[pin]) : pin, u = by[id];
-  if(u) return { pin, id, u, name: u.name || id, dept: u.department || '', type: (u.profile && u.profile.employmentType) || '', exited: isExitedEmployee(u), linked: map[pin] != null, set: u.assignedShift === 'Night' ? 'Night' : (u.assignedShift === 'Day' ? 'Day' : '') };
+  if(u) return { pin, id, u, name: u.name || id, dept: u.department || '', type: (u.profile && u.profile.employmentType) || '', exited: isExitedEmployee(u), linked: map[pin] != null, set: atProfShift(u) };
   const b = AT.names[pin] || {};
   return { pin, id: pin, u: null, name: b.name || ('ID ' + pin), dept: b.dept || '', type: '', notInApp: true, set: '' };
 }
@@ -33186,8 +33190,35 @@ function atPunchesByPerson(from, to){
 // This follows people who move between Day and Night without changing their profile.
 const AT_SPAN = 16 * 60;
 const atDayNo = (d) => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000);
-const AT_REST = 20 * 60;   // 20 h with no punch = a rest day (Friday, holiday, leave): the next punch always starts a new shift
+// The shift of a person is ALWAYS the shift written in the app (profile). Nothing is guessed from the punches.
+// Every punch belongs to exactly one shift: the 24 hours from 6 h before his shift starts.
+//   Day 05:30-17:30   -> punches from 23:30 the evening before until 23:30
+//   Night 17:30-05:30 -> punches from 11:30 until 11:30 the next day
+// In = first punch, Out = last punch of that window. No punch is ever dropped.
+const AT_BEFORE = 6 * 60;
 function atShifts(o){
+  const tt = atTT(o.w), G = atSet(), s = o.w.set || 'Day', rule = tt[s === 'Night' ? 'night' : 'day'];
+  let st = atMin(rule.start), en = atMin(rule.end); if(en <= st) en += 1440;
+  const gL = +G.graceLate || 0, gE = +G.graceEarly || 0, W0 = st - AT_BEFORE, by = {};
+  o.list.forEach(x => { const t = atDayNo(x.d) * 1440 + x.m, k = Math.floor((t - W0) / 1440); (by[k] = by[k] || []).push({ t, dev: x.dev }); });
+  const days = {};
+  Object.keys(by).forEach(k => {
+    const L = by[k].sort((a, b) => a.t - b.t), base = k * 1440, sd = new Date(k * 864e5).toISOString().slice(0, 10);
+    const P = []; L.forEach(x => { if(!P.length || x.t - P[P.length - 1].t > AT_DUP) P.push(x); });
+    const r = { date: sd, s, noSet: !o.w.set, n: P.length, all: P.map(x => x.t - base), devs: Array.from(new Set(P.map(x => x.dev).filter(Boolean))), start: st, end: en, tt: tt.name };
+    r.in = P[0].t - base; r.out = P.length > 1 ? P[P.length - 1].t - base : null;
+    r.open = Date.now() < new Date(sd + 'T00:00:00').getTime() + (en + 60) * 60000;   // shift still running (until 1 hour after it ends)
+    r.worked = r.out != null ? r.out - r.in : null;
+    r.late = r.in - st > gL ? r.in - st : 0;
+    r.early = (!r.open && r.out != null && en - r.out > gE) ? en - r.out : 0;
+    r.missing = (!r.open && r.out == null) ? 'Out' : '';
+    days[sd] = r;
+  });
+  return { sh: { s }, days };
+}
+// Week-based pairing, used ONLY to suggest profile corrections in the check list (never for what is shown or counted)
+const AT_REST = 20 * 60;   // 20 h with no punch = a rest day (Friday, holiday, leave): the next punch always starts a new shift
+function atShiftsGuess(o){
   const tt = atTT(o.w), G = atSet();
   const L0 = o.list.map(x => ({ t: atDayNo(x.d) * 1440 + x.m, d: x.d, m: x.m, dev: x.dev })).sort((a, b) => a.t - b.t), L = [];
   L0.forEach(x => { if(!L.length || x.t - L[L.length - 1].t > AT_DUP) L.push(x); });
@@ -33252,6 +33283,18 @@ function atShifts(o){
     res[sd] = r;
   });
   return { sh: { s: nN > nD ? 'Night' : 'Day' }, days: res };
+}
+// Profile check (nothing changes by itself): people whose last 3 worked shifts were the other shift than their profile,
+// and people with no shift on their profile (counted as Day until it is set).
+function atProfileCheck(G){
+  const wrong = [], none = [];
+  Object.keys(G).forEach(k => {
+    const o = G[k]; if(!o.w.u || o.w.exited || !o.list.length) return;
+    if(!o.w.set){ none.push({ w: o.w }); return; }
+    const R = Object.values(atShiftsGuess(o).days).filter(r => r.in != null && r.out != null && !r.open).sort((a, b) => a.date < b.date ? -1 : 1).slice(-3);
+    if(R.length === 3 && R.every(r => r.s !== o.w.set)) wrong.push({ w: o.w, now: R[2].s, since: R[0].date });
+  });
+  return { wrong: wrong.sort(atById), none: none.sort(atById) };
 }
 function atPass(w, s){
   if(AT.dept && (w.dept || '') !== AT.dept) return false;
@@ -33355,21 +33398,17 @@ function atAwayList(L, label){
 }
 function atTile(k, n, l, cls, act){ return `<button class="hrTile lv-${cls}${AT.show === k ? ' on' : ''}" data-at="${act || 'show'}" data-v="${k}"><span class="ic">${atSvg(k === 'came' ? 'ok' : (k === 'late' ? 'late' : (k === 'miss' ? 'miss' : (k === 'away' ? 'away' : (k === 'hrs' ? 'hrs' : (k === 'ppl' ? 'ppl' : 'link'))))), 17)}</span><span class="tx"><span class="n">${n}</span><span class="l">${l}</span></span></button>`; }
 /* Profile says Day/Night but the last 3 shifts in a row were the other one: tell Admin to update the profile */
-function atShiftMismatch(){
-  const r = atRange(), G = atPunchesByPerson(r[0], r[1]), out = [];
-  Object.keys(G).forEach(k => {
-    const o = G[k]; if(!o.w.u || !o.w.set || o.w.exited) return;
-    const L = Object.values(atShifts(o).days).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 3);
-    if(L.length === 3 && L.every(x => x.s !== o.w.set)) out.push({ w: o.w, set: o.w.set, now: L[0].s, since: L[2].date });
-  });
-  return out.sort(atById);
-}
-function atMismatchBox(){
-  const M = atShiftMismatch(); if(!M.length) return '';
-  const hid = (AT.hideMis || '') === M.map(x => x.w.id + x.now).join(','); if(hid) return '';
-  return `<div class="atMis"><div class="atMisH"><b>${M.length} ${M.length === 1 ? 'person works' : 'people work'} a different shift than the profile says</b><button type="button" class="atMisX" data-at="hidemis" title="Hide this notice">Hide</button></div>`
-    + `<div class="hrNote" style="margin:2px 0 8px;">Their last 3 shifts in a row were not the shift set on their profile. Change it in Admin &gt; Users (or Operators &amp; machines) if they moved.</div>`
-    + M.map(x => `<div class="atMisR clk" data-at="person" data-v="${atEsc(x.w.id)}">${atAvatar(x.w)}<div class="hrBody"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; profile: ${x.set} &middot; working ${x.now} since ${fmtDate(x.since)}</div></div>${atShiftChip(x.now)}</div>`).join('') + '</div>';
+function atCheckBox(){
+  const r = atRange(), C = atProfileCheck(atPunchesByPerson(r[0], r[1]));
+  const key = C.wrong.map(x => x.w.id + x.now).join(',') + '|' + C.none.length; if(!C.wrong.length && !C.none.length) return '';
+  if((AT.hideMis || '') === key) return '';
+  let h = `<div class="atMis"><div class="atMisH"><b>Shift on profile: please check</b><button type="button" class="atMisX" data-at="hidemis" title="Hide this notice">Hide</button></div>`
+    + `<div class="hrNote" style="margin:2px 0 8px;">Attendance uses the shift on each person's profile. If the profile is wrong, In and Out show swapped. Nothing is changed here; update the profile (Operators &amp; machines, or the person's profile).</div>`;
+  if(C.wrong.length) h += `<div class="hrLabel">Punches look like the other shift <span class="atCount">${C.wrong.length}</span></div>`
+    + C.wrong.map(x => `<div class="atMisR clk" data-at="person" data-v="${atEsc(x.w.id)}">${atAvatar(x.w)}<div class="hrBody"><div class="hrTitle">${atEsc(x.w.name)} <span class="id">${atEsc(x.w.id)}</span></div><div class="hrSub">${atEsc(x.w.dept)} &middot; profile: ${x.w.set} &middot; last 3 shifts look like ${x.now} (since ${fmtDate(x.since)})</div></div>${atShiftChip(x.now)}</div>`).join('');
+  if(C.none.length) h += `<div class="hrLabel">No shift on profile, counted as Day <span class="atCount">${C.none.length}</span></div>`
+    + `<div class="atNoSet">${C.none.map(x => `<span class="clk" data-at="person" data-v="${atEsc(x.w.id)}">${atEsc(x.w.name)} <i>${atEsc(x.w.id)}</i></span>`).join('')}</div>`;
+  return h + '</div>';
 }
 function atDayView(sd, live){
   const D = atDayData(sd, live);
@@ -33441,7 +33480,7 @@ function atOpenPerson(id){
     h += `<div class="hrFacts atFacts"><div class="hrFact"><div class="k">Present</div><div class="v">${L.length} days</div></div><div class="hrFact"><div class="k">Worked</div><div class="v">${atHM(worked)}</div></div><div class="hrFact"><div class="k">Late</div><div class="v">${late} days</div></div><div class="hrFact"><div class="k">Missing punch</div><div class="v">${miss}</div></div></div>`;
     h += `<div class="atDays">${days.map(d => { const r = S.days[d], wd = atWd(d);
       if(!r) return `<div class="atDr off"><div class="atDd"><b>${d.slice(8)}</b><span>${wd}</span></div><div class="atDt">${atHol(d) ? atEsc((state.holidays || {})[d] || 'Holiday') : (!atEmployed(w, d) ? 'Not employed' : (atVacOn(w, d) ? atEsc(atVacOn(w, d)) : '<span class="bad">Absent</span>'))}</div></div>`;
-      return `<div class="atDr"><div class="atDd"><b>${d.slice(8)}</b><span>${wd}</span></div><div class="atDt"><span class="${r.late ? 'bad' : ''}">${r.in != null ? atClock(r.in) : '?'}</span><i>&rarr;</i><span class="${r.early ? 'warn' : ''}">${r.out != null ? atClock(r.out) : '?'}</span></div><div class="atDw">${r.worked != null ? atHM(r.worked) : ''}</div><div class="atPills">${atPill(r)}</div></div>`; }).join('')}</div>`;
+      return `<div class="atDr"><div class="atDd"><b>${d.slice(8)}</b><span>${wd}</span></div><div class="atDt"><span class="${r.late ? 'bad' : ''}">${r.in != null ? atClock(r.in) : '?'}</span><i>&rarr;</i><span class="${r.early ? 'warn' : ''}">${r.out != null ? atClock(r.out) : '?'}</span>${r.all && r.n > 2 ? `<div class="atAll" title="Every punch of this shift">All: ${r.all.map(atClock).join(' &middot; ')}</div>` : ''}</div><div class="atDw">${r.worked != null ? atHM(r.worked) : ''}</div><div class="atPills">${atPill(r)}</div></div>`; }).join('')}</div>`;
     h += `<div class="hrNote" style="margin-top:10px;">In is the first punch of the shift and Out is the last punch; a night shift's Out is on the next morning. Shift times come from Admin &gt; Factory &gt; Attendance (${atEsc(atTT(w).name)}); holidays from the Calendar.  A shift that starts after 14:00 is a night shift.</div>`;
     $('atSheet').innerHTML = h; $('atModal').style.display = 'flex';
   }).catch(e => { console.error(e); toast('Could not load'); });
@@ -33618,7 +33657,7 @@ function atRender(){
   if(AT.tab === 'devices'){ body.innerHTML = atDevView(); return; }
   let h = `<div class="hrToolbar atBar">${atDateNav()}${AT.tab !== 'link' ? `<div class="hrSearch">${atSvg('search')}<input type="search" id="atQ" placeholder="Search name or ID" value="${atEsc(AT.q)}"></div>${atFilters()}` : `<div class="hrSearch">${atSvg('search')}<input type="search" id="atLinkQ" placeholder="Search device ID or name" value="${atEsc(AT.linkQ)}"></div>`}<span class="atGrow"></span><button type="button" class="refreshBtn atRef" data-at="refresh">${atSvg('ref', 15)}Refresh</button>${AT.tab !== 'link' ? `<button type="button" class="iconBtn" data-at="xls" title="Download Excel" aria-label="Download Excel">${atSvg('dl', 15)}</button>` : ''}</div>`;
   try{
-    if(AT.tab === 'today') h += atDayView(atToday(), true);
+    if(AT.tab === 'today') h += atCheckBox() + atDayView(atToday(), true);
     else if(AT.tab === 'day') h += atDayView(AT.day, false);
     else if(AT.tab === 'month') h += atMonthView();
     else h += atLinkView();
@@ -33661,7 +33700,7 @@ document.addEventListener('click', async (e) => {
   else if((a === 'mprev' && AT.cyc.from <= atFrom())) return;
   else if(a === 'mprev' || a === 'mnext'){ const ref = a === 'mprev' ? atAdd(AT.cyc.from, -1) : atAdd(AT.cyc.to, 1); const c = computeSalaryCycle(new Date(ref + 'T12:00:00'), state.salaryCycleStartDay || 26); AT.cyc = { from: c.start, to: c.end }; await atLoadTab(false); }
   else if(a === 'xls') atXls();
-  else if(a === 'hidemis'){ AT.hideMis = atShiftMismatch().map(x => x.w.id + x.now).join(','); atRender(); }
+  else if(a === 'hidemis'){ const r = atRange(), C = atProfileCheck(atPunchesByPerson(r[0], r[1])); AT.hideMis = C.wrong.map(x => x.w.id + x.now).join(',') + '|' + C.none.length; atRender(); }
   else if(a === 'link' || a === 'linkin'){
     const pin = t.dataset.pin, by = AT._by || atPeople();
     const id = a === 'link' ? t.dataset.v : ((document.querySelector(`.atLi[data-pin="${CSS.escape(pin)}"]`) || {}).value || '').trim().split(' ')[0];
@@ -33717,6 +33756,10 @@ document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && AT.person
 .atPill.ok{ background:var(--lcd-dim); color:var(--ok); } .atPill.bad{ background:var(--danger-soft); color:var(--danger); } .atPill.warn{ background:var(--warn-soft); color:var(--warn); }
 .atBadN{ color:var(--danger); font-weight:700; } .atWarnN{ color:var(--warn); font-weight:700; }
 #screen-attendance .hrRow.clk{ cursor:pointer; margin:0 -8px; padding-left:8px; padding-right:8px; border-radius:12px; } #screen-attendance .hrRow.clk:hover{ background:var(--panel-2); }
+#screen-attendance .atAll{ flex-basis:100%; font-size:11px; color:var(--muted); margin-top:2px; }
+#screen-attendance .atNoSet{ display:flex; flex-wrap:wrap; gap:6px; }
+#screen-attendance .atNoSet span{ background:#fff; border-radius:10px; padding:4px 9px; font-size:12px; cursor:pointer; }
+#screen-attendance .atNoSet i{ font-style:normal; color:var(--muted); font-size:11px; }
 #screen-attendance .atLead{ background:var(--panel-2); border-radius:12px; padding:10px 12px; }
 .atLk{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .atSug{ display:inline-flex; align-items:center; gap:5px; border:0; background:var(--amber-soft); color:var(--amber); border-radius:999px; padding:5px 11px; font:inherit; font-size:11.5px; font-weight:600; cursor:pointer; }
