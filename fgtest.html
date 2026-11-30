@@ -34254,11 +34254,12 @@ async function dashUsers(){
         state.usersLite = true;
         let skip = true;   // the first server snapshot repeats what was just read
         LTE.unsub = db.watchEmpLite((d) => { if(skip){ skip = false; return; } LTE.changed(d); }, () => {});
+        window.__lt=Math.round(performance.now());
         return lteRows(first);
       }
     }
   }catch(err){ console.error(err); }
-  LTE.stop(); state.usersLite = false;
+  window.__lt='fallback';LTE.stop(); state.usersLite = false;
   const full = await db.listUsersOnce();
   if(admin && db.empLiteBuild){ db.empLiteBuild(full).catch(err => console.error('light list', err)); }   // saved once, in the background; kept up to date from then on
   return full;
