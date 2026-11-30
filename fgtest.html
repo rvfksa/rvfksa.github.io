@@ -158,6 +158,7 @@
         let settled = false;
         let offlineTimer = null;
         unsub = onSnapshot(ref, (snap) => {
+          (window.__tl=window.__tl||[]).push([name, snap.metadata.fromCache?'cache':'server', Math.round(performance.now()), snap.size]);
           if(!snap.metadata.fromCache) firstDone = true;
           const out = [];
           snap.forEach(d => { const row = includeId ? { _id: d.id, ...d.data() } : d.data(); if(!rowFilter || rowFilter(row)) out.push(row); });
@@ -496,7 +497,7 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
     },
     // live: called with the document at once and again whenever a person changes (only the changed document is read)
     watchEmpLite(cb, errcb) {
-      return onSnapshot(doc(db, 'config', EMP_LITE), (s) => { if (s.metadata.fromCache) return; cb(s.exists() ? s.data() : null); }, errcb || (() => {}));
+      return onSnapshot(doc(db, 'config', EMP_LITE), (s) => { (window.__tl=window.__tl||[]).push(['lite', s.metadata.fromCache?'cache':'server', Math.round(performance.now())]); if (s.metadata.fromCache) return; cb(s.exists() ? s.data() : null); }, errcb || (() => {}));
     },
     async empLiteBuild(users) {
       if (!dbReady) throw new Error('NOT_CONFIGURED');
