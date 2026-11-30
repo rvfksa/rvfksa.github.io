@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-080032">
+<meta name="rvf-build" content="20261130-080939">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -21727,6 +21727,13 @@ function ovRemark(u){
   const st = (u.profile || {}).employmentStatus; if(!st || st === 'running') return '';
   return '<div class="ovRemark">' + assignEsc(empStatusLabel(st)) + '</div>';
 }
+// the same remark as on screen, as plain text for the PDF / Excel
+function ovRemarkTxt(u){
+  if(typeof empDrillKind === 'undefined' || empDrillKind !== 'highlight:newJoin') return '';
+  if(OVV.back.has(String(u.loginId))){ const v = ovVac(u); return 'Joined work ' + (v && ovBackDay(v) ? fmtDate(ovBackDay(v)) : ''); }
+  const st = (u.profile || {}).employmentStatus; if(!st || st === 'running') return '';
+  return empStatusLabel(st);
+}
 function empDrillPaint(title, list0){
   const list = ovSort(list0);
   OVC.cur = { title, list };
@@ -21787,7 +21794,7 @@ async function ovDownload(kind, sectionOnly){
   const saOut = !picked && ['highlight:newJoin', 'highlight:exited', 'highlight:vacationNow'].indexOf(empDrillKind) >= 0 && ((document.getElementById('ceoFilterType') || {}).value !== 'Saudi');
   const hidSa = saOut ? list0.filter(isSa) : [], list = saOut ? list0.filter(u => !isSa(u)) : list0;
   if(!list.length){ toast('Nobody to download'); return; }
-  const cols = ovSelCols(), filt = (picked ? ['Chosen people only (' + list.length + ' ticked)', ovFilterText()].filter(Boolean).join(' · ') : ovFilterText()) + (hidSa.length ? (picked ? '' : (ovFilterText() ? ' · ' : '')) + 'Saudi staff not included (' + hidSa.length + ')' : ''), title = r.title;
+  const cols = ovSelCols().map(c => c.k !== 'name' ? c : Object.assign({}, c, { get: (u) => { const t = ovRemarkTxt(u); return t ? c.get(u) + ' — ' + t : c.get(u); } })), filt = (picked ? ['Chosen people only (' + list.length + ' ticked)', ovFilterText()].filter(Boolean).join(' · ') : ovFilterText()) + (hidSa.length ? (picked ? '' : (ovFilterText() ? ' · ' : '')) + 'Saudi staff not included (' + hidSa.length + ')' : ''), title = r.title;
   const count = (fn) => list.filter(fn).length, T = (u) => (u.profile || {}).employmentType;
   const sumAoa = [['Employees — ' + title], ['Period', ovPeriodText()], ['Created', rvfNowText()], ['Filters', filt || 'none'], [], ['People listed', list.length], ['  Sponsor', count(u => T(u) === 'Sponsor')], ['  Non-Sponsor', count(u => T(u) === 'Non-Sponsor')], ['  Saudi', count(u => T(u) === 'Saudi')], ['Columns', cols.map(c => c.l).join(', ')]].concat(picked ? [] : ovLeftHidden().length ? [['Joined & already left (not listed)', ovLeftHidden().map(u => u.name + ' (' + u.loginId + ')').join(', ')]] : []);
   await dlExport({ kind, title: 'Employees', file: 'employees', sheet: 'Employees', cols, items: list, sumAoa, headLines: [title + ' · ' + list.length + ' people · ' + ovPeriodText() + ' · ' + rvfNowText(), filt, (!picked && ovLeftHidden().length) ? ovLeftHidden().length + ' Non-Sponsor joined in this period and has already left (not listed): ' + ovLeftHidden().map(u => u.name + ' (' + u.loginId + ')').join(', ') : ''],
