@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-082254">
+<meta name="rvf-build" content="20261130-083055">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -34310,15 +34310,8 @@ document.addEventListener('click', async (ev) => {
 </script>
 
 <style>
-.tkMoreBox{ grid-column:1 / -1; display:block; width:100%; box-sizing:border-box; padding:10px 12px 12px; border:1px dashed rgba(79,70,229,.35); border-radius:14px; background:rgba(79,70,229,.04); }
-.tkMoreBox .tkMoreH{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--text-strong, #222); margin-bottom:8px; }
-.tkMoreBox .tkMoreH em{ font-style:normal; font-weight:400; color:var(--muted); }
-.tkMoreBox input{ display:block; width:100%; box-sizing:border-box; height:38px; padding:0 12px; border:1px solid rgba(15,23,42,.12); border-radius:12px; background:#fff; font:inherit; font-size:13px; }
-.tkMoreCh{ display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
-.tkMoreCh .c{ display:inline-flex; align-items:center; gap:6px; padding:5px 6px 5px 12px; border-radius:999px; background:#fff; border:1px solid rgba(79,70,229,.25); color:var(--text-strong, #222); font-size:13px; }
-.tkMoreCh .c i{ font-style:normal; font-size:11px; color:var(--muted); }
-.tkMoreCh .c button{ border:0; background:transparent; cursor:pointer; font-size:16px; line-height:1; color:var(--muted); padding:0 4px; }
-.tkMoreNote{ font-size:12px; color:var(--muted); margin-top:4px; }
+.tkPick{ min-height:38px; border-radius:12px; border-color:rgba(15,23,42,.12); padding:3px 8px; }
+.tkPick .hfChip{ background:#eef0ff; }
 .tkQw .tkGrpB{ font-style:normal; color:#4f46e5; font-weight:600; }
 </style>
 <script>
@@ -34330,31 +34323,35 @@ document.addEventListener('click', async (ev) => {
   tkFormHtml = function(){
     let html = f0.apply(this, arguments);
     if(!(TK && TK.mode === 'new' && TK.D)) return html;
-    const L = more(), n = L.length + 1;
-    const chips = L.map((id, i) => `<span class="c">${E(tkName(id))} <i>${E(id)}</i><button type="button" data-tkmr="${i}" title="Remove" aria-label="Remove">&times;</button></span>`).join('');
-    const block = `<div class="tkMoreBox"><div class="tkMoreH">${tkIc('user', 14)}Same ticket for more people <em>(optional)</em></div>${chips ? `<div class="tkMoreCh">${chips}</div>` : ''}<input type="text" data-tk-more="1" list="tkEmps" placeholder="+ Add another person: type a name or ID, then choose" autocomplete="off">${L.length ? `<div class="tkMoreNote">One booking for ${n} people. The fare below is the total for all ${n} and is split equally. Each person gets his own ticket in the list.</div>` : ''}</div>`;
-    const k = '<div class="tkF"><span>Purpose</span>';
-    if(html.indexOf(k) < 0) return html;
-    html = html.replace(k, block + k);
-    if(L.length) html = html.replace('<span>Fare paid (SAR)</span>', '<span>Total fare, all ' + n + ' people (SAR)</span>');
+    const D = TK.D, L = more(), ids = (D.emp ? [D.emp] : []).concat(L), n = ids.length;
+    const chips = ids.map((id, i) => `<span class="hfChip">${E(tkName(id))} <i>${E(id)}</i><button type="button" data-tkmr="${i}" title="Remove" aria-label="Remove">&times;</button></span>`).join('');
+    const field = `<div class="tkF wide"><span>${n > 1 ? 'Employees' : 'Employee'}</span><div class="hfPick tkPick">${chips}<input type="text" data-tk-more="1" list="tkEmps" placeholder="${n ? 'Add another person' : 'Type a name or ID'}" autocomplete="off"></div></div>`;
+    const re = /<label class="tkF wide"><span>Employee<\/span><input[^>]*data-tk-in="emp"[^>]*><\/label>/;
+    if(!re.test(html)) return html;
+    html = html.replace(re, () => field);
+    if(n > 1) html = html.replace('<span>Fare paid (SAR)</span>', '<span>Total fare, all ' + n + ' people (SAR)</span>');
     return html;
   };
   function addMore(el){
     const D = TK && TK.D; if(!D || TK.mode !== 'new') return;
     const v = (el.value || '').trim(); if(!v) return;
-    const u = tkPickEmp(v);
-    if(!u){ return; }
-    if(u.loginId === D.emp){ el.value = ''; toast('He is already the first person'); return; }
-    D.more = D.more || [];
-    if(D.more.includes(u.loginId)){ el.value = ''; toast('Already added'); return; }
-    D.more.push(u.loginId); tkRender();
+    const u = tkPickEmp(v); if(!u) return;
+    if(u.loginId === D.emp || (D.more || []).includes(u.loginId)){ el.value = ''; toast('Already added'); return; }
+    if(!D.emp) tkSetPath(D, 'emp', u.name + ' (' + u.loginId + ')'); else { D.more = D.more || []; D.more.push(u.loginId); }
+    tkRender();
     setTimeout(() => { const i = document.querySelector('[data-tk-more]'); if(i) i.focus(); }, 30);
   }
   document.addEventListener('change', (e) => { if(e.target && e.target.matches && e.target.matches('[data-tk-more]')) addMore(e.target); }, true);
   document.addEventListener('keydown', (e) => { if(e.key === 'Enter' && e.target && e.target.matches && e.target.matches('[data-tk-more]')){ e.preventDefault(); addMore(e.target); } }, true);
   document.addEventListener('click', (e) => {
     const b = e.target && e.target.closest && e.target.closest('[data-tkmr]'); if(!b || !TK || !TK.D) return;
-    e.preventDefault(); e.stopPropagation(); (TK.D.more || []).splice(+b.dataset.tkmr, 1); tkRender();
+    e.preventDefault(); e.stopPropagation();
+    const D = TK.D, i = +b.dataset.tkmr, L = more();
+    if(D.emp && i === 0){
+      if(L.length){ const id = L.shift(), u = tkUser(id); D.more = L; tkSetPath(D, 'emp', ((u && u.name) || id) + ' (' + id + ')'); }
+      else { D.emp = ''; D.vac = ''; }
+    } else L.splice(D.emp ? i - 1 : i, 1);
+    tkRender();
   }, true);
 
   const s0 = tkSaveDraft0;
