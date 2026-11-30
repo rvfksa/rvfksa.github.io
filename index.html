@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-075213">
+<meta name="rvf-build" content="20261130-080032">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -34300,6 +34300,91 @@ document.addEventListener('click', async (ev) => {
   }
   return g0.apply(this, arguments);
 }; }
+</script>
+
+<style>
+.tkMore{ grid-column:1 / -1; }
+.tkMoreCh{ display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 6px; }
+.tkMoreCh .c{ display:inline-flex; align-items:center; gap:6px; padding:5px 6px 5px 11px; border-radius:999px; background:var(--soft, #eef0ff); color:var(--text-strong, #222); font-size:13px; }
+.tkMoreCh .c i{ font-style:normal; font-size:11px; color:var(--muted); }
+.tkMoreCh .c button{ border:0; background:transparent; cursor:pointer; font-size:16px; line-height:1; color:var(--muted); padding:0 4px; }
+.tkMoreNote{ font-size:12px; color:var(--muted); margin-top:4px; }
+.tkQw .tkGrpB{ font-style:normal; color:#4f46e5; font-weight:600; }
+</style>
+<script>
+/* Several people on one ticket (New ticket only): one ticket per person, same flight and booking, one shared fare split equally. */
+(function(){
+  const E = (s) => (typeof tkE === 'function' ? tkE(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
+  const more = () => { const D = TK && TK.D; if(!D || TK.mode !== 'new') return []; D.more = (D.more || []).filter(x => x && x !== D.emp); return D.more; };
+  const f0 = tkFormHtml;
+  tkFormHtml = function(){
+    let html = f0.apply(this, arguments);
+    if(!(TK && TK.mode === 'new' && TK.D)) return html;
+    const L = more(), n = L.length + 1;
+    const chips = L.map((id, i) => `<span class="c">${E(tkName(id))} <i>${E(id)}</i><button type="button" data-tkmr="${i}" title="Remove" aria-label="Remove">&times;</button></span>`).join('');
+    const block = `<div class="tkF wide tkMore"><span>Same ticket for more people (optional)</span>${chips ? `<div class="tkMoreCh">${chips}</div>` : ''}<input type="text" data-tk-more="1" list="tkEmps" placeholder="Add another person (name or ID)" autocomplete="off">${L.length ? `<div class="tkMoreNote">One booking for ${n} people. The fare below is the total for all ${n} and is split equally. Each person gets his own ticket in the list.</div>` : ''}</div>`;
+    const k = '<div class="tkF"><span>Purpose</span>';
+    if(html.indexOf(k) < 0) return html;
+    html = html.replace(k, block + k);
+    if(L.length) html = html.replace('<span>Fare paid (SAR)</span>', '<span>Total fare, all ' + n + ' people (SAR)</span>');
+    return html;
+  };
+  function addMore(el){
+    const D = TK && TK.D; if(!D || TK.mode !== 'new') return;
+    const v = (el.value || '').trim(); if(!v) return;
+    const u = tkPickEmp(v);
+    if(!u){ return; }
+    if(u.loginId === D.emp){ el.value = ''; toast('He is already the first person'); return; }
+    D.more = D.more || [];
+    if(D.more.includes(u.loginId)){ el.value = ''; toast('Already added'); return; }
+    D.more.push(u.loginId); tkRender();
+    setTimeout(() => { const i = document.querySelector('[data-tk-more]'); if(i) i.focus(); }, 30);
+  }
+  document.addEventListener('change', (e) => { if(e.target && e.target.matches && e.target.matches('[data-tk-more]')) addMore(e.target); }, true);
+  document.addEventListener('keydown', (e) => { if(e.key === 'Enter' && e.target && e.target.matches && e.target.matches('[data-tk-more]')){ e.preventDefault(); addMore(e.target); } }, true);
+  document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest && e.target.closest('[data-tkmr]'); if(!b || !TK || !TK.D) return;
+    e.preventDefault(); e.stopPropagation(); (TK.D.more || []).splice(+b.dataset.tkmr, 1); tkRender();
+  }, true);
+
+  const s0 = tkSaveDraft0;
+  tkSaveDraft0 = async function(){
+    const D = TK && TK.D, m = TK && TK.mode;
+    if(!D || m !== 'new' || !more().length) return s0.apply(this, arguments);
+    if(TK.busy) return;
+    const people = [D.emp].concat(more()), n = people.length;
+    TK.busy = true; tkRender();
+    try{
+      const refs = await tkUp(D.nf);
+      const total = tkNum(D.fare), cents = Math.round(total * 100), each = Math.floor(cents / n), gid = 'g_' + tkId();
+      const base = tkClone(D); delete base.nf; delete base.cf; delete base.why; delete base.fee; delete base.diff; delete base.more;
+      base.files = (D.files || []).concat(refs);
+      if(base.kind !== 'return'){ base.legs = [base.legs[0], tkLeg0()]; base.dir = base.dir || tkDir(base); if(base.dir === 'come'){ base.retBy = ''; base.retRem = ''; } } else { base.retBy = ''; base.retRem = ''; base.dir = ''; }
+      if(base.pnr) base.pnr = base.pnr.toUpperCase();
+      let openId = '';
+      const ok = await tkCommit(items => {
+        people.forEach((id, i) => {
+          const t = tkClone(base), u = tkUser(id);
+          t.emp = id; t.id = tkId(); t.at = Date.now(); t.by = state.user.loginId; t.h = [];
+          t.grp = gid; t.gn = n;
+          t.fare = String((each + (i === 0 ? cents - each * n : 0)) / 100);
+          if(i > 0){ t.vac = ''; t.last = ((u && u.name) || '').trim().split(/\s+/).slice(-1)[0] || t.last; }
+          tkLog(t, 'new', 'Ticket added (one booking for ' + n + ' people)');
+          items.push(t); if(i === 0) openId = t.id;
+        });
+      });
+      TK.busy = false;
+      if(ok){ toast('Saved ' + n + ' tickets'); TK.view = 'list'; TK.open = openId; TK.panel = ''; tkRefreshTodo(); tkRender(); } else tkRender();
+    }catch(err){ console.error(err); TK.busy = false; toast('Could not save — check your connection'); tkRender(); }
+  };
+
+  const r0 = tkRowHtml;
+  tkRowHtml = function(t){
+    let html = r0.apply(this, arguments);
+    if(t && t.gn > 1) html = html.replace(/(<div class="tkQw">.*?)(<\/span>)/, '$1 &middot; <em class="tkGrpB">group of ' + t.gn + '</em>$2');
+    return html;
+  };
+})();
 </script>
 </body>
 </html>
