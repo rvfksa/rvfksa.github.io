@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-105057">
+<meta name="rvf-build" content="20261130-105240">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -19439,7 +19439,7 @@ function aiRenderLetters(){
     aiDraw();
   }).catch(err => { console.error(err); b.innerHTML = aiSwitchHtml() + '<div class="hrEmpty">Could not load. Check your connection and open this tab again.</div>'; });
 }
-function aiOpen(k){ const o = aiU.open || { letter: 1, emp: 1, dates: 1 }; return !!o[k]; }
+function aiOpen(k){ const o = aiU.open || { emp: 1 }; return !!o[k]; }
 const AI_STEP_D = { obj: 'Add them with the Insert row above the page. Move, resize, line up or select several.', letter: 'Choose the kind of letter, then the date.', emp: 'Change this person\'s details for this letter, or add more people.', dates: 'Tick if the days are not in a row, then add each day.', tbl: 'Switch on to fill a table with employees. For a plain table, use the table button above the page.', sig: 'Each box is one place to sign. Pick who signs, or leave it blank to write by hand.', ai: 'Optional. Tell the AI in your words what to write or change.' };
 function aiAcc(k, icon, title, sum, body, sw){
   const on = aiOpen(k); aiU._n = (aiU._n || 0) + 1; body = `<div class="aiAccD">${AI_STEP_D[k] || ''}</div>` + body;
@@ -19489,12 +19489,12 @@ function aiSideHtml(){
     const base = aiBaseVars(), fld = (k, l, w) => { const ed = aiU.ov[k] != null && aiU.ov[k] !== '' && aiU.ov[k] !== base[k]; return `<div class="aiF${w ? ' w' : ''}"><label>${l}${ed ? ` <a class="aiRst" data-ai="ovreset" data-k="${k}" title="Back to what is in the profile">reset</a>` : ''}</label><input type="text" data-ai="ov" data-k="${k}" value="${aiEsc(V[k] == null ? '' : V[k])}"></div>`; };
     b += `<div class="aiGrid">${fld('position', 'Position')}${fld('department', 'Department')}</div>`
       + (aiU.more ? `<div class="aiGrid">${fld('name', 'Name')}${fld('id', 'ID')}${fld('joiningDate', 'Joining date')}${fld('endDate', 'Last day')}${fld('nationality', 'Nationality')}${fld('iqamaNo', 'Iqama no.')}${fld('passportNo', 'Passport no.')}${fld('salary', 'Basic salary')}</div>` : '')
-      + `<a class="aiMoreL" data-ai="more">${aiU.more ? 'Fewer details' : 'All details'}</a><div class="aiHint">Changes here are for this letter only - the profile is not touched. You can also type on the page.</div>`;
+      + `<a class="aiMoreL" data-ai="more">${aiU.more ? 'Fewer details' : 'All details'}</a>`;
   }
   { const extra = (aiU.emps || []).map(id => hrFind(id)).filter(x => x && x.loginId !== aiU.emp);
     b += `<div class="aiSecS">More people in this letter</div><div class="aiChips">${extra.map(x => `<span class="aiChip">${aiEsc(x.name)} <small>${aiEsc(x.loginId)}</small><button type="button" data-ai="edel" data-id="${aiEsc(x.loginId)}" aria-label="Remove ${aiEsc(x.name)}">&times;</button></span>`).join('') || '<span class="aiHint">Only the person above</span>'}</div>
       <input type="text" list="aiEmpList" data-ai="eadd" placeholder="+ Add another person (name or ID)">
-      <div class="aiRowB"><button type="button" class="pillBtn" data-ai="ptable" ${aiPeople().length ? '' : 'disabled'}>${aiIc('table', 13)} Put ${aiPeople().length > 1 ? 'these ' + aiPeople().length + ' people' : 'this person'} in a table</button></div>`; }
+      `; }
   h += aiAcc('emp', 'user', 'People', u ? V.name : '', b);
   /* 3 - dates / amount */
   if(T.dates && T.end === 'request'){
@@ -19557,7 +19557,7 @@ function aiSideHtml(){
     b += `<details class="aiDt"><summary>Signing line and space${AI.defSg ? ' · your default' : ''}</summary><label class="sgChk"><input type="checkbox" data-ai="sgon" ${sg.on ? 'checked' : ''}> Draw a line to sign on</label><div class="aiGrid">${sg.on ? sl('w', 'Line length', 60, 360, 5) + sl('t', 'Thickness', 0.5, 4, 0.5) : ''}${sl('above', 'Space to sign', 0, 100, 2)}${sg.on ? sl('gap', 'Gap to name', 0, 20, 1) : ''}</div><div class="aiRowB"><button type="button" class="pillBtn ok" data-ai="sgsave" title="Every new letter starts with these values">Save as my default</button>${AI.defSg ? '<button type="button" class="pillBtn" data-ai="sgreset">Back to standard</button>' : ''}</div></details>`;
   }
   h += aiAcc('sig', 'pen', 'Signatures', sOn ? ((aiU.empSign ? 1 : 0) + aiU.groups.filter(g => g.ids.length).length) + ' block(s)' : 'Off', b, aiSw('data-ai="sigon"', sOn, 'Print signatures at the end of the letter'));
-  h += aiAcc('obj', 'tpl', 'Text boxes & shapes', aoCount() ? aoCount() + ' on the page' : 'None', '<div id="lhSelBox"></div>');
+  h += aoCount() ? aiAcc('obj', 'tpl', 'Text boxes & shapes', aoCount() + ' on the page', '<div id="lhSelBox"></div>') : '<div hidden><div id="lhSelBox"></div></div>';
   /* 6 - the AI */
   b = `<textarea rows="3" data-ai="ask" placeholder="Tell it what to write or change. E.g. &quot;write the experience certificate with 3 duties as bullets&quot; or &quot;move the date to the right&quot;.">${aiEsc(aiU.ask)}</textarea>
     <div class="aiFiles">${aiU.files.map((f, i) => `<span class="aiChip">${aiIc('file', 12)} ${aiEsc(f.name)}<button type="button" data-ai="fdel" data-i="${i}" aria-label="Remove">&times;</button></span>`).join('')}</div>
@@ -19714,7 +19714,7 @@ function aiNewDocFor(id){
   aiSetType(id); aiU.tplId = ''; return true;
 }
 function aiTableOn(on){
-  aiU.open = Object.assign({ letter: 1, emp: 1, dates: 1 }, aiU.open || {}); aiU.open.tbl = on ? 1 : 0;
+  aiU.open = on ? { tbl: 1 } : {};
   if(on){ if(!aiHasRegion('tbl')){ const d = aiU.doc, i = d.indexOf('<div data-region="sig"'); aiU.doc = i >= 0 ? d.slice(0, i) + '<div data-region="tbl"></div>' + d.slice(i) : d + '<div data-region="tbl"></div>'; } }
   else aiU.doc = aiU.doc.replace(/<div data-region="tbl"[^>]*><\/div>|<div data-region="tbl"[^>]*>[\s\S]*?<\/div>/g, '');
   aiU.dirty = true; aiSetDoc(aiU.doc);
@@ -19794,7 +19794,7 @@ function aiOnClick(e){
     case 'cdel': { aiU.tcols = aiU.tcols.filter(x => x !== el.dataset.k); aiRefreshDoc(); aiDraw(); break; }
     case 'sgnewok': { const nm = ($('aiSgNm') || {}).value || '', tt = ($('aiSgTt') || {}).value || ''; if(!nm.trim()){ toast('Type the name'); break; } const id = aiRid('x'); aiU.cust = (aiU.cust || []).concat([{ id, name: nm.trim(), title: tt.trim() }]); const g = aiU.groups[+el.dataset.i]; if(g) g.ids.push(id); aiU.sgNew = -1; aiRefreshDoc(); aiDraw(); break; }
     case 'sgnewno': aiU.sgNew = -1; aiDraw(); break;
-    case 'acc': { const k = el.dataset.k, box = el.closest('.aiAcc'), cb = box && box.querySelector('.aiSw input'); if(cb && !cb.checked){ cb.click(); break; } aiU.open = Object.assign({ letter: 1, emp: 1, dates: 1 }, aiU.open || {}); aiU.open[k] = aiU.open[k] ? 0 : 1; box.classList.toggle('open', !!aiU.open[k]); break; }
+    case 'acc': { const k = el.dataset.k, box = el.closest('.aiAcc'), cb = box && box.querySelector('.aiSw input'); if(cb && !cb.checked){ cb.click(); break; } const was = !!(aiU.open || { emp: 1 })[k]; aiU.open = was ? {} : { [k]: 1 }; document.querySelectorAll('#aiSide .aiAcc').forEach(x => x.classList.toggle('open', !was && x === box)); break; }
     case 'copy': { const t = aiDocText(aiU.doc); if(t.trim()) hrCopy(t, 'Letter text copied'); else toast('The letter has no text yet'); break; }
     case 'viol': aiSaveViolation(); break;
     case 'more': aiU.more = !aiU.more; aiDraw(); break;
@@ -19874,7 +19874,7 @@ function aiOnChange(e){
     case 'tm': case 'tt': case 'td': aiU[a] = el.value; if(!aiHasRegion('tbl')) aiTableOn(true); aiRefreshDoc(); aiDraw(); break;
     case 'tcol': { const k = el.dataset.k; aiU.tcols = el.checked ? aiU.tcols.concat([k]).filter((x, i, a2) => a2.indexOf(x) === i) : aiU.tcols.filter(x => x !== k); const order = aiColCat().map(c => c[0]); aiU.tcols.sort((p, q) => order.indexOf(p) - order.indexOf(q)); aiRefreshDoc(); aiDraw(); break; }
     case 'tblon': aiTableOn(el.checked); aiDraw(); break;
-    case 'sigon': { aiU.open = Object.assign({ letter: 1, emp: 1, dates: 1 }, aiU.open || {}); aiU.open.sig = el.checked ? 1 : 0; if(el.checked){ if(!aiHasRegion('sig')) aiU.doc += '<div data-region="sig"></div>'; } else aiU.doc = aiU.doc.replace(/<div data-region="sig"[^>]*>[\s\S]*?<\/div>(?=\s*$|<)/g, '').replace(/<div data-region="sig"[^>]*><\/div>/g, ''); aiU.dirty = true; aiSetDoc(aiU.doc); aiDraw(); break; }
+    case 'sigon': { aiU.open = el.checked ? { sig: 1 } : {}; if(el.checked){ if(!aiHasRegion('sig')) aiU.doc += '<div data-region="sig"></div>'; } else aiU.doc = aiU.doc.replace(/<div data-region="sig"[^>]*>[\s\S]*?<\/div>(?=\s*$|<)/g, '').replace(/<div data-region="sig"[^>]*><\/div>/g, ''); aiU.dirty = true; aiSetDoc(aiU.doc); aiDraw(); break; }
     case 'fadd': aiAddFiles(el.files); el.value = ''; break;
   }
 }
@@ -34520,6 +34520,29 @@ document.addEventListener('click', async (ev) => {
 .sgPos{ width:auto !important; flex:0 0 auto; height:32px; font-size:12px !important; padding:0 4px !important; }
 .sgChk{ display:flex; align-items:center; gap:7px; font-size:12.5px; margin:6px 0 0; }
 .sgX{ border:0; background:transparent; color:#b91c1c; font-size:18px; line-height:1; cursor:pointer; padding:0 4px; }
+</style>
+
+<style>
+/* the letter side panel: one calm, standard look */
+#aiSide .aiAcc{ border:1px solid rgba(15,23,42,.08); border-radius:14px; margin:0 0 10px; box-shadow:0 1px 2px rgba(15,23,42,.04); background:#fff; }
+#aiSide .aiAccI{ display:none; }
+#aiSide .aiAccB{ padding:13px 6px 13px 14px; gap:10px; }
+#aiSide .aiAccT{ font-size:13.5px; font-weight:700; }
+#aiSide .aiAccS{ font-size:12px; }
+#aiSide .aiAccBody{ padding:0 14px 14px; }
+#aiSide .aiAccBody > *{ margin-top:0; }
+#aiSide .aiAccD{ display:none !important; }
+#aiSide .aiAccBody .aiHint:not(#aiMsg){ display:none; }
+#aiSide .aiAccBody input[type=text], #aiSide .aiAccBody input[type=date], #aiSide .aiAccBody input[type=month], #aiSide .aiAccBody select{ height:34px; font-size:13px; border-radius:10px; }
+#aiSide .aiAccBody .aiSecS{ margin:12px 0 6px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:700; }
+#aiSide .aiAccBody .aiGrid{ gap:8px; margin-bottom:8px; }
+#aiSide .aiAccBody .aiF label{ font-size:11.5px; color:var(--muted); }
+#aiSide .aiAccBody .aiChips{ margin:6px 0 8px; }
+#aiSide .aiAccBody .aiRowB{ margin-top:8px; }
+#aiSide .aiAccBody .aiMoreL{ font-size:12px; }
+#aiSide .aiAccBody details.aiDt{ border:0; border-top:1px solid rgba(15,23,42,.07); border-radius:0; margin:10px 0 0; padding:8px 0 0; background:transparent; }
+#aiSide .aiAccBody details.aiDt > summary{ font-size:12.5px; font-weight:600; }
+#aiSide .aiSgCard{ border:1px solid rgba(15,23,42,.1); border-radius:12px; background:#fafbff; margin:0 0 8px; }
 </style>
 </body>
 </html>
