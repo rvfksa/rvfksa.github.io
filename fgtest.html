@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-105615">
+<meta name="rvf-build" content="20261130-105632">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -19494,7 +19494,7 @@ function aiSideHtml(){
   { const extra = (aiU.emps || []).map(id => hrFind(id)).filter(x => x && x.loginId !== aiU.emp);
     b += `<div class="aiSecS">More people in this letter</div><div class="aiChips">${extra.map(x => `<span class="aiChip">${aiEsc(x.name)} <small>${aiEsc(x.loginId)}</small><button type="button" data-ai="edel" data-id="${aiEsc(x.loginId)}" aria-label="Remove ${aiEsc(x.name)}">&times;</button></span>`).join('') || '<span class="aiHint">Only the person above</span>'}</div>
       <input type="text" list="aiEmpList" data-ai="eadd" placeholder="+ Add another person (name or ID)">
-      `; }
+      <a class="aiMoreL" data-ai="ptable" style="display:inline-block;margin-top:8px;">Put ${aiPeople().length > 1 ? "these " + aiPeople().length + " people" : "this person"} in a table</a>`; }
   h += aiAcc('emp', 'user', 'People', u ? V.name : '', b);
   /* 3 - dates / amount */
   if(T.dates && T.end === 'request'){
@@ -19524,7 +19524,7 @@ function aiSideHtml(){
     else if(att && att.any === 0) attH = '<div class="tbNote tbWarn">No attendance punches found for ' + aiEsc(att.range) + '. Nobody was flagged.</div>';
     else if(att && !att.miss.length) attH = '<div class="tbNote tbOk">\u2713 Everyone in the table has a punch (' + aiEsc(att.range) + ').</div>';
     else if(att) attH = '<div class="tbNote tbWarn"><b>' + att.miss.length + ' of ' + att.total + ' have no punch</b> (' + aiEsc(att.range) + ')' + att.miss.map(id => { const u = hrFind(id); return '<div class="tbMiss"><span>' + aiEsc(u ? u.name : id) + ' <small>' + aiEsc(id) + '</small></span><button type="button" class="pillBtn" data-ai="attrm" data-id="' + aiEsc(id) + '">Remove</button></div>'; }).join('') + '<button type="button" class="pillBtn ok" data-ai="attrmall" style="margin-top:6px;">Remove all ' + att.miss.length + ' from the table</button><div class="aiHint" style="margin-top:4px;">Removing only changes this letter. Change a person\u2019s status under Employees \u203A People.</div></div>';
-    const linkRow = [aiDashList().length ? `<a class="aiMoreL" data-ai="rowdash">From Dashboard (${aiDashList().length})</a>` : '', `<a class="aiMoreL" data-ai="rowblank">Blank row</a>`, aiPeople().length > 1 ? `<a class="aiMoreL" data-ai="rowpeople">People of this letter</a>` : ''].filter(Boolean).join(' · ');
+    const linkRow = [aiDashList().length ? `<a class="aiMoreL" data-ai="rowdash">From Dashboard (${aiDashList().length})</a>` : '', `<a class="aiMoreL" data-ai="rowblank">Blank row</a>`, aiPeople().length ? `<a class="aiMoreL" data-ai="rowpeople">People of this letter</a>` : ''].filter(Boolean).join(' · ');
     b = `<div class="tbHead"><b>${nAll} ${nAll === 1 ? 'person' : 'people'}</b>${grpPlain ? `<span class="aiMut"> · ${aiEsc(grpPlain)}</span>` : ''}${nAll ? '<a class="aiMoreL" data-ai="tfall">Clear</a>' : ''}</div>
       <input type="text" list="aiEmpList2" data-ai="tadd" placeholder="+ Add a person (name or ID)"><datalist id="aiEmpList2">${run.map(x => `<option value="${aiEsc(hrEmpLabel(x))}"></option>`).join('')}</datalist>
       <div class="tbLinks">${linkRow}</div>
@@ -19556,7 +19556,7 @@ function aiSideHtml(){
     b += `<details class="aiDt"><summary>Signing line and space${AI.defSg ? ' · your default' : ''}</summary><label class="sgChk"><input type="checkbox" data-ai="sgon" ${sg.on ? 'checked' : ''}> Draw a line to sign on</label><div class="aiGrid">${sg.on ? sl('w', 'Line length', 60, 360, 5) + sl('t', 'Thickness', 0.5, 4, 0.5) : ''}${sl('above', 'Space to sign', 0, 100, 2)}${sg.on ? sl('gap', 'Gap to name', 0, 20, 1) : ''}</div><div class="aiRowB"><button type="button" class="pillBtn ok" data-ai="sgsave" title="Every new letter starts with these values">Save as my default</button>${AI.defSg ? '<button type="button" class="pillBtn" data-ai="sgreset">Back to standard</button>' : ''}</div></details>`;
   }
   h += aiAcc('sig', 'pen', 'Signatures', sOn ? ((aiU.empSign ? 1 : 0) + aiU.groups.filter(g => g.ids.length).length) + ' block(s)' : 'Off', b, aiSw('data-ai="sigon"', sOn, 'Print signatures at the end of the letter'));
-  h += aoCount() ? aiAcc('obj', 'tpl', 'Text boxes & shapes', aoCount() + ' on the page', '<div id="lhSelBox"></div>') : '<div hidden><div id="lhSelBox"></div></div>';
+  h += aiAcc('obj', 'tpl', 'Text boxes & shapes', aoCount() ? aoCount() + ' on the page' : 'None', '<div id="lhSelBox"></div>');
   /* 6 - the AI */
   b = `<textarea rows="3" data-ai="ask" placeholder="Tell it what to write or change. E.g. &quot;write the experience certificate with 3 duties as bullets&quot; or &quot;move the date to the right&quot;.">${aiEsc(aiU.ask)}</textarea>
     <div class="aiFiles">${aiU.files.map((f, i) => `<span class="aiChip">${aiIc('file', 12)} ${aiEsc(f.name)}<button type="button" data-ai="fdel" data-i="${i}" aria-label="Remove">&times;</button></span>`).join('')}</div>
