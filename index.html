@@ -25781,8 +25781,14 @@ function viSal(v){
   const m = v.sd.ym ? ' (' + acYmLabel(v.sd.ym) + ')' : '';
   return v.sd.st === 'applied' ? 'Added to salary' + m : (v.sd.st === 'skipped' ? (v.sd.why ? 'Removed from salary by the administrator: ' + v.sd.why : 'Not deducted from salary') : (v.sd.target ? 'Will be cut from the ' + acYmLabel(v.sd.target) + ' salary' : 'Waiting for your approval in the salary sheet'));
 }
+function viSchedule(v){   // the month by month plan of a deduction paid in installments
+  if(!v.inst) return '';
+  const parts = viSplit(viAmt(v), v.inst.n), sp = v.sp || {};
+  return parts.map((p, i) => { const ym = viYmAdd(v.inst.first, i), x = sp[ym], st = x && x.st === 'applied' ? 'Added to salary' : (x && x.st === 'skipped' ? 'Removed' + (x.why ? ': ' + aiEsc(x.why) : '') : 'Will be cut automatically');
+    return '<div>' + (i + 1) + '/' + v.inst.n + ' &middot; ' + aiEsc(acYmLabel(ym)) + ' &middot; <b>' + acMoney(p) + ' SAR</b> &middot; ' + st + '</div>'; }).join('');
+}
 function viMetaHtml(v){
-  return fieldRow('Signed', viSigned(v)) + (viSal(v) ? fieldRow('Salary', viSal(v)) : '');
+  return fieldRow('Signed', viSigned(v)) + (viSal(v) ? fieldRow('Salary', viSal(v)) : '') + (v.inst ? fieldRow('Installments', '<span style="display:block;text-align:right;line-height:1.6;">' + viSchedule(v) + '</span>') : '');
 }
 function viEditExtra(v){
   const sg = v.signed && v.signed.yes ? (v.signed.how || 'physical') : '', st = v.sd ? v.sd.st : 'skipped', o = (val, t, cur) => `<option value="${val}" ${cur === val ? 'selected' : ''}>${t}</option>`;
