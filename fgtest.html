@@ -23856,7 +23856,7 @@ function a2MonthDays(){ const d = a2Doc(); if(!d || !d.from || !d.to) return 30;
 function a2Cats(r){   // his days sorted by pay group; null when he stayed in one group (then the normal way is used)
   const L = AC.set && AC.set.ladders; if(!(r.pat && r.pat.length) || r.gid || !(L && L.groups && L.groups.length)) return null;
   const by = {};
-  r.pat.forEach(x => { const run = (x.mc || []).filter(m => (Number(m.p) || 0) > 0), g = acLadderGroup(r.dept, run, ''), k = g ? g.id : '';
+  r.pat.forEach(x => { const run = (x.mc || []).filter(m => (Number(m.p) || 0) > 0), top = run.slice().sort((x, y) => Number(y.p) - Number(x.p))[0], md = top ? ((state.machines || []).find(q => String(q.id) === String(top.m)) || {}).department : '', g = acLadderGroup(md || r.dept, run, ''), k = g ? g.id : '';
     const c = by[k] = by[k] || { g, n: 0, mc: {} }; c.n += Number(x.n) || 0; run.forEach(m => { c.mc[m.m] = (c.mc[m.m] || 0) + Number(m.p); }); });
   const out = Object.keys(by).map(k => { const c = by[k], mc = Object.keys(c.mc).map(m => ({ m, p: c.mc[m] })); return { g: c.g, n: c.n, mc, p: mc.reduce((a, m) => a + m.p, 0) }; }).filter(c => c.n > 0 && c.p > 0);
   return out.length > 1 ? out : null;
