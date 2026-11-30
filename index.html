@@ -23850,8 +23850,38 @@ const a2McName = (m) => { const x = (state.machines || []).find(k => String(k.id
 
 /* ---------- people -> rows ---------- */
 function a2NewOp(u){ return { id: u.loginId, name: u.name, dept: u.department || '', pos: a2PosOf(u), sh: a2Sh(u), mc: [], total: 0, avg: '', prem: 0, ax: 0, ex: '', extra: 0, ded: '', rm: '', net: 0 }; }
+/* ---- fair pay when an operator changes pay group during the month ---- */
+const a2Nf = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');
+function a2MonthDays(){ const n = (typeof a2WorkDays === 'function') ? a2WorkDays() : 0; return n > 0 ? n : 30; }   // working days of the salary month (holidays out)
+function a2Cats(r){   // his days sorted by pay group; null when he stayed in one group (then the normal way is used)
+  const L = AC.set && AC.set.ladders; if(!(r.pat && r.pat.length) || r.gid || !(L && L.groups && L.groups.length)) return null;
+  const by = {};
+  r.pat.forEach(x => { const run = (x.mc || []).filter(m => (Number(m.p) || 0) > 0), top = run.slice().sort((x, y) => Number(y.p) - Number(x.p))[0], md = top ? ((state.machines || []).find(q => String(q.id) === String(top.m)) || {}).department : '', g = acLadderGroup(md || r.dept, run, ''), k = g ? g.id : '';
+    const c = by[k] = by[k] || { g, n: 0, mc: {} }; c.n += Number(x.n) || 0; run.forEach(m => { c.mc[m.m] = (c.mc[m.m] || 0) + Number(m.p); }); });
+  const out = Object.keys(by).map(k => { const c = by[k], mc = Object.keys(c.mc).map(m => ({ m, p: c.mc[m] })); return { g: c.g, n: c.n, mc, p: mc.reduce((a, m) => a + m.p, 0) }; }).filter(c => c.n > 0 && c.p > 0);
+  return out.length > 1 ? out : null;
+}
+function a2CatPay(r, cs){
+  const W = a2MonthDays(); let P = 0, X = 0; const pl = [], xl = [];
+  cs.forEach(c => {
+    const probable = acR2(c.p / c.n * W), lv = acLevel(probable); let tbl = null;
+    if(c.g && acGroupMode(c.g) !== 'any'){ const lst = acGroupMachines(c.g), f = c.mc.find(m => lst.indexOf(String(m.m)) >= 0); if(f) tbl = acTableFor(f.m); }
+    const rates = []; c.mc.forEach(m => { const t = tbl || acTableFor(m.m); const x = t ? acRateAt(t, '', lv) : 0; if(t) rates.push(x); m.r = x; });
+    const avg = rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : 0, full = probable * avg, part = full / W * c.n, exf = c.g ? acLadderExtra(c.g, probable) : 0, exp = exf / W * c.n;
+    P += part; X += exp; c.part = part; c.exp = exp;
+    const nm = (c.g ? c.g.name : 'No group') + ' (' + c.mc.map(m => a2McName(m.m)).join(', ') + ')', head = nm + ': ' + c.n + (c.n === 1 ? ' day, ' : ' days, ') + a2Nf(c.p) + ' picks. ' + a2Nf(c.p / c.n) + ' a day x ' + W + ' working days = ' + a2Nf(probable) + ' picks.';
+    pl.push(head + ' Premium for ' + a2Nf(probable) + ' picks = ' + a2Nf(full) + '. ' + a2Nf(full) + ' / ' + W + ' x ' + c.n + ' = ' + a2Nf(part));
+    xl.push(head + ' Extra for ' + a2Nf(probable) + ' picks = ' + a2Nf(exf) + '. ' + a2Nf(exf) + ' / ' + W + ' x ' + c.n + ' = ' + a2Nf(exp));
+  });
+  r.pn = 'He worked in ' + cs.length + ' pay groups this month (' + W + ' working days in the month).\n' + pl.join('\n') + '\nPremium = ' + a2Nf(P);
+  r.xn = 'He worked in ' + cs.length + ' pay groups this month (' + W + ' working days in the month).\n' + xl.join('\n') + '\nExtra money = ' + a2Nf(X);
+  r.cs = cs.length;
+  (r.mc || []).forEach(m => { const c = cs.slice().sort((a, b) => b.p - a.p).find(c => c.mc.some(x => String(x.m) === String(m.m))); if(c){ const x = c.mc.find(x => String(x.m) === String(m.m)); m.r = x.r || ''; } });
+  return { prem: Math.round(P), ax: Math.round(X) };
+}
+function a2Hv(txt, note){ return (note && !A2.pdf) ? `<span class="a2Hv" title="${acEsc(note).replace(/\n/g, '&#10;')}">${txt}</span>` : txt; }
 function a2OpRates(r){
-  const total = (r.mc || []).reduce((a, m) => a + (Number(m.p) || 0), 0); r.total = acR2(total); r.prem = 0; r.avg = ''; r.ax = 0; r.miss = 0; r.cutPct = acNum(AC.set.premCut); r.cut = 0; r.np = 0; r.grp = ''; r.gm = '';
+  const total = (r.mc || []).reduce((a, m) => a + (Number(m.p) || 0), 0); r.total = acR2(total); r.prem = 0; r.avg = ''; r.ax = 0; r.miss = 0; r.cutPct = acNum(AC.set.premCut); r.cut = 0; r.np = 0; r.grp = ''; r.gm = ''; r.pn = ''; r.xn = ''; r.cs = 0;
   { const u = (state.users || []).find(x => x.loginId === r.id), sl = (u && u.profile && u.profile.salary) || {}; r.bs = acNum(sl.basicSalary) || ''; r.otm = acNum(sl.overtime) || ''; }
   (r.mc || []).forEach(m => { m.r = ''; });
   if(total > 0){
@@ -23860,10 +23890,15 @@ function a2OpRates(r){
     if(g0 && acGroupMode(g0) !== 'any'){ const lst = acGroupMachines(g0), f = run.find(m => lst.indexOf(String(m.m)) >= 0); if(f) grpTbl = acTableFor(f.m); }   // VIP group: all his machines use the VIP premium table
     r.mc.forEach(m => { const t = grpTbl || acTableFor(m.m); if(!t){ r.miss++; return; } const x = acRateAt(t, '', lv); m.r = x || ''; rates.push(x); });
     if(rates.length){ const avg = Math.round(rates.reduce((a, b) => a + b, 0) / rates.length * 1e6) / 1e6; r.avg = avg || ''; r.prem = Math.round(total * avg); }
+    const cs = a2Cats(r), cp = cs ? a2CatPay(r, cs) : null;
+    if(cp){ r.prem = cp.prem; r.avg = total > 0 && cp.prem ? Math.round(cp.prem / total * 1e6) / 1e6 : ''; }
+    else if(rates.length) r.pn = 'Level ' + a2Nf(lv) + ' for ' + a2Nf(total) + ' picks. Average rate ' + (r.avg || 0) + '. Premium = ' + a2Nf(total) + ' x ' + (r.avg || 0) + ' = ' + a2Nf(r.prem);
     r.cutPct = acNum(AC.set.premCut); r.cut = Math.round(r.prem * r.cutPct / 100); r.np = r.prem - r.cut;
     if(g0){ r.grp = g0.name; r.gm = acGroupMode(g0); r.ax = acLadderExtra(g0, total); }
     else if(lad0 && lad0.groups.length){ r.grp = ''; r.ax = 0; }
     else { const rule = acRuleFor({ department: r.dept }, total, r.mc.filter(m => m.p > 0).length); if(rule) r.ax = acNum(rule.amount); }
+    if(cp){ r.ax = cp.ax; r.grp = (cs.slice().sort((a, b) => b.n - a.n)[0].g || { name: '' }).name; const g1 = cs.slice().sort((a, b) => b.n - a.n)[0].g; r.gm = g1 ? acGroupMode(g1) : ''; }
+    else if(r.ax) r.xn = (r.grp ? r.grp + ': extra' : 'Extra') + ' for ' + a2Nf(total) + ' picks = ' + a2Nf(r.ax);
   }
   a2OpNet(r);
 }
@@ -23955,10 +23990,10 @@ function a2Cols0(sec, all){
       { k: 'total', l: 'Total picks', g: 'Pay', def: A2.tp !== false ? 1 : 0, num: 1, bold: 1, sum: 1, calc: 1, text: r => a2I(r.total), raw: r => Math.round(r.total) || '', sv: r => r.total, html: r => a2I(r.total) },
       { k: 'mcr', l: 'Rate', g: 'Pay', def: A2.det !== false ? 1 : 0, ml: 1, num: 1, text: (r, i) => a2R((r.mc[i] || {}).r), raw: (r, i) => (r.mc[i] || {}).r || '', html: (r, e, i) => a2R((r.mc[i] || {}).r) },
       { k: 'avg', l: 'Avg rate', g: 'Pay', def: A2.av !== false ? 1 : 0, num: 1, calc: 1, text: r => a2R(r.avg), raw: r => r.avg, html: r => a2R(r.avg) },
-      { k: 'prem', l: 'Premium', g: 'Pay', def: 1, num: 1, sum: 1, calc: 1, text: r => a2W(r.prem), raw: r => r.prem || '', sv: r => r.prem, html: r => a2W(r.prem) },
+      { k: 'prem', l: 'Premium', g: 'Pay', def: 1, num: 1, sum: 1, calc: 1, text: r => a2W(r.prem), raw: r => r.prem || '', sv: r => r.prem, html: r => a2Hv(a2W(r.prem), r.pn) },
       { k: 'cut', l: a2CutPct() + '% less', g: 'Pay', def: a2HasCut() ? 1 : 0, num: 1, sum: 1, calc: 1, text: r => a2W(r.cut), raw: r => r.cut || '', sv: r => r.cut || 0, html: r => a2W(r.cut) },
       { k: 'np', l: 'Net prem.', g: 'Pay', def: a2HasCut() ? 1 : 0, num: 1, sum: 1, calc: 1, text: r => a2W(r.np != null ? r.np : r.prem), raw: r => (r.np != null ? r.np : r.prem) || '', sv: r => r.np != null ? r.np : (r.prem || 0), html: r => a2W(r.np != null ? r.np : r.prem) },
-      { k: 'extra', l: 'Extra', g: 'Pay', def: 1, num: 1, sum: 1, calc: 1, text: r => a2W(r.extra), raw: r => r.extra || '', sv: r => r.extra, html: r => a2W(r.extra) },
+      { k: 'extra', l: 'Extra', g: 'Pay', def: 1, num: 1, sum: 1, calc: 1, text: r => a2W(r.extra), raw: r => r.extra || '', sv: r => r.extra, html: r => a2Hv(a2W(r.extra), r.xn) },
       { k: 'gt', l: 'Total', g: 'Pay', def: 1, num: 1, bold: 1, sum: 1, calc: 1, text: r => a2W(a2OpGt(r)) || '0', raw: r => a2OpGt(r), sv: r => a2OpGt(r), html: r => a2W(a2OpGt(r)) || '0' },
       { k: 'ded', l: 'Deduction', g: 'Pay', def: 1, num: 1, sum: 1, calc: 1, text: r => a2W(acNum(r.ded)), raw: r => acNum(r.ded) || '', sv: r => acNum(r.ded), html: r => a2W(acNum(r.ded)), dedCol: 0 },
       { k: 'net', l: 'Net pay', g: 'Pay', def: 1, num: 1, bold: 1, sum: 1, calc: 1, text: r => a2W(r.net) || '0', raw: r => r.net, sv: r => r.net, html: r => a2W(r.net) || '0' },
@@ -24085,6 +24120,11 @@ async function a2Fetch(from, to){
   Object.keys(by).forEach(op => { try{ applyWeeklyAutoStop(by[op]); }catch(e){} const bm = {}; let total = 0; Object.values(by[op]).forEach(r => { const e = r.picks + r.stopPicks; bm[r.machine] = (bm[r.machine] || 0) + e; total += e; }); ops[op] = { total, bm }; });
   return { entries: list.length, ops };
 }
+function a2Pat(raw){   // the days of one operator, grouped by the set of machines he ran that day
+  const day = {}; Object.values(raw || {}).forEach(x => { const e = (Number(x.picks) || 0) + (Number(x.stopPicks) || 0); if(e > 0) (day[x.date] = day[x.date] || {})[x.machine] = ((day[x.date] || {})[x.machine] || 0) + e; });
+  const by = {}; Object.keys(day).forEach(dt => { const ms = Object.keys(day[dt]).sort(a2Num), k = ms.join(','); const c = by[k] = by[k] || { n: 0, mc: {} }; c.n++; ms.forEach(m => { c.mc[m] = (c.mc[m] || 0) + day[dt][m]; }); });
+  return Object.keys(by).map(k => ({ n: by[k].n, mc: Object.keys(by[k].mc).map(m => ({ m, p: acR2(by[k].mc[m]) })) }));
+}
 async function a2CalcPicks(){
   const d = a2Doc(); if(!d || A2.busy || !acCanEdit()) return;
   if(!d.from || !d.to || d.from > d.to){ toast('Check the dates'); return; }
@@ -24100,6 +24140,7 @@ async function a2CalcPicks(){
       let r = have[u.loginId]; if(!r){ r = a2NewOp(u); d.rows.push(r); }
       r.name = u.name; r.dept = u.department || ''; r.pos = a2PosOf(u); r.sh = a2Sh(u);
       r.mc = pk ? Object.keys(pk.bm).filter(m => pk.bm[m] > 0).sort(a2Num).map(m => ({ m, n: a2McName(m), p: acR2(pk.bm[m]) })) : [];
+      r.pat = a2Pat(A2.raw && A2.raw[u.loginId]);
       a2OpRates(r);
     });
     d.calcAt = new Date().toISOString(); a2Touch(); toast('Picks calculated');
@@ -27577,6 +27618,7 @@ function acgHtml(){
     <li><b>Picks.</b> The approved daily picks of the salary month, plus the picks counted for stop time. They are added per machine.</li>
     <li><b>Premium level.</b> His total picks are rounded to the nearest ${step}. It rounds up when the leftover is ${acgE(from)} or more. ${live}</li>
     <li><b>Premium rate.</b> Each machine has a premium table (${tables.length} table${tables.length === 1 ? '' : 's'} now). The rate for his level is taken from the table of each machine he ran. The average of those rates x his total picks = Premium. A VIP group uses the VIP table for all of its machines. ${live}</li>
+    <li><b>Changing group in the month.</b> If an operator worked in more than one pay group (for example VIP machines and regular machines), each group is worked out on its own. Daily average picks of the group x working days of the salary month = his probable picks. Premium and extra money for those picks are read from the tables, divided by the days of the month and multiplied by the days he worked in that group. The groups are added. Hover on the premium or extra money number to see the working.</li>
     <li><b>The cut.</b> ${cut > 0 ? acgE(cut) + '% of the premium is cut and he gets the rest.' : 'No cut is set now.'} ${live}</li>
     <li><b>Extra money.</b> ${groups.length ? 'It follows the ladder: groups (' + groups.map(g => acgE(g.name || 'Group')).join(', ') + ') and the picks steps. ' : 'It follows the extra money rules. '}${live}</li>
     <li><b>Who gets premium.</b> Everyone with the operator role. Anyone else only when <i>Premium eligible</i> is ticked in his profile.</li></ul>
@@ -27797,7 +27839,10 @@ function acgHtml(){
     <li><b>Premium</b> = total picks x rate.</li>
     <li><b>Cut.</b> ${cut > 0 ? '<b>' + acgE(cut) + '%</b> of the premium is taken. He gets the rest.' : 'No cut is set now.'}</li>
     <li><b>Extra money.</b> His group is found first (see the groups below). Then the app reads the highest step he reached with his <b>real</b> picks (not the level).</li>
-    <li><b>Who gets premium.</b> Every operator. Anyone else only if "Eligible for premium money" is ticked in the profile.</li></ol>
+    <li><b>Who gets premium.</b> Every operator. Anyone else only if "Eligible for premium money" is ticked in the profile.</li>
+    <li><b>Changed group in the month.</b> Each of his days belongs to a pay group (the same groups below, found from the machines he ran that day). For each group the app takes the <b>daily average picks</b> of those days and multiplies it by the <b>working days</b> of the salary month (holidays are not counted, the same as the Calendar). That is his probable picks if he had stayed in that group. The premium and the extra money for the probable picks are read from the tables, divided by the days of the month, and multiplied by the days he really worked in that group. The groups are added together. Hover on the premium or extra number in the sheet to see it. Amounts are whole riyals. An operator who stayed in one group is worked out the normal way. A group chosen by hand for the month is always used for the whole month.</li></ol>
+    <div class="acgF">Amount of a group = (amount for probable picks) / days of the month x days he worked in the group<br>Probable picks = daily average picks of the group x days of the month</div>
+    <div class="acgEx"><b>Example (sample numbers).</b> A month of 30 working days. He ran VIP machines for 10 days and made 2,000 picks (200 a day). Probable picks = 200 x 30 = 6,000. If the tables give premium 7,200 and extra money 300 for 6,000 picks, the VIP part is 7,200 / 30 x 10 = 2,400 premium and 300 / 30 x 10 = 100 extra. The regular part (20 days) is worked out the same way. The two parts are added.</div>
     ${exOp}
     ${acgNow('Rounding and cut', '<p>Levels every <b>' + M(step) + '</b> &middot; move up from <b>' + M(from) + '</b> extra picks &middot; cut <b>' + acgE(cut || 0) + '%</b></p>')}
     ${acgNow('Premium rate tables', rateTables)}
@@ -34640,5 +34685,6 @@ input[type="date"].dmyOn{ cursor:pointer; }
   document.addEventListener('input', (e) => { const t = e.target; if(t && (t.id === 'vi-n' || t.id === 'vi-amt')) prev(); });
 })();
 </script>
+<style>.a2Hv{cursor:help;border-bottom:1px dotted #94a3b8}</style>
 </body>
 </html>
