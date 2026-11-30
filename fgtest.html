@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-075733">
+<meta name="rvf-build" content="20261130-075901">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -34315,11 +34315,11 @@ document.addEventListener('click', async (ev) => {
 /* Several people on one ticket (New ticket only): one ticket per person, same flight and booking, one shared fare split equally. */
 (function(){
   const E = (s) => (typeof tkE === 'function' ? tkE(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
-  const more = () => { const D = window.TK && TK.D; if(!D || TK.mode !== 'new') return []; D.more = (D.more || []).filter(x => x && x !== D.emp); return D.more; };
+  const more = () => { const D = TK && TK.D; if(!D || TK.mode !== 'new') return []; D.more = (D.more || []).filter(x => x && x !== D.emp); return D.more; };
   const f0 = tkFormHtml;
   tkFormHtml = function(){
     let html = f0.apply(this, arguments);
-    if(!(window.TK && TK.mode === 'new' && TK.D)) return html;
+    if(!(TK && TK.mode === 'new' && TK.D)) return html;
     const L = more(), n = L.length + 1;
     const chips = L.map((id, i) => `<span class="c">${E(tkName(id))} <i>${E(id)}</i><button type="button" data-tkmr="${i}" title="Remove" aria-label="Remove">&times;</button></span>`).join('');
     const block = `<div class="tkF wide tkMore"><span>Same ticket for more people (optional)</span>${chips ? `<div class="tkMoreCh">${chips}</div>` : ''}<input type="text" data-tk-more="1" list="tkEmps" placeholder="Add another person (name or ID)" autocomplete="off">${L.length ? `<div class="tkMoreNote">One booking for ${n} people. The fare below is the total for all ${n} and is split equally. Each person gets his own ticket in the list.</div>` : ''}</div>`;
@@ -34330,7 +34330,7 @@ document.addEventListener('click', async (ev) => {
     return html;
   };
   function addMore(el){
-    const D = window.TK && TK.D; if(!D || TK.mode !== 'new') return;
+    const D = TK && TK.D; if(!D || TK.mode !== 'new') return;
     const v = (el.value || '').trim(); if(!v) return;
     const u = tkPickEmp(v);
     if(!u){ return; }
@@ -34343,13 +34343,13 @@ document.addEventListener('click', async (ev) => {
   document.addEventListener('change', (e) => { if(e.target && e.target.matches && e.target.matches('[data-tk-more]')) addMore(e.target); }, true);
   document.addEventListener('keydown', (e) => { if(e.key === 'Enter' && e.target && e.target.matches && e.target.matches('[data-tk-more]')){ e.preventDefault(); addMore(e.target); } }, true);
   document.addEventListener('click', (e) => {
-    const b = e.target && e.target.closest && e.target.closest('[data-tkmr]'); if(!b || !window.TK || !TK.D) return;
+    const b = e.target && e.target.closest && e.target.closest('[data-tkmr]'); if(!b || !TK || !TK.D) return;
     e.preventDefault(); e.stopPropagation(); (TK.D.more || []).splice(+b.dataset.tkmr, 1); tkRender();
   }, true);
 
   const s0 = tkSaveDraft0;
   tkSaveDraft0 = async function(){
-    const D = window.TK && TK.D, m = window.TK && TK.mode;
+    const D = TK && TK.D, m = TK && TK.mode;
     if(!D || m !== 'new' || !more().length) return s0.apply(this, arguments);
     if(TK.busy) return;
     const people = [D.emp].concat(more()), n = people.length;
