@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-100231">
+<meta name="rvf-build" content="20261130-100553">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -19517,7 +19517,7 @@ function aiSideHtml(){
     b = `<div class="aiSecS" style="margin-top:2px;">Who is in the table</div>
       <div class="aiChips">${auto.length || (aiU.tm || aiU.tt || aiU.td) ? `<span class="aiChip" title="${aiEsc(grpTxt)}">${auto.length} running employee(s)${grpTxt ? ' - ' + aiEsc(grpTxt) : ''}<button type="button" data-ai="tfclear" aria-label="Remove this group">&times;</button></span>` : ''}${manual.map(r => r.u ? `<span class="aiChip">${aiEsc(r.u.name)} <small>${aiEsc(r.u.loginId)}</small><button type="button" data-ai="tdel" data-id="${aiEsc(r.id)}" aria-label="Remove">&times;</button></span>` : `<span class="aiChip">Blank row<button type="button" data-ai="tdel" data-id="${aiEsc(r.id)}" aria-label="Remove">&times;</button></span>`).join('')}${rowsAll.length || aiU.tm || aiU.tt || aiU.td ? '' : '<span class="aiHint">Nobody yet. Type a name below.</span>'}</div>
       <input type="text" list="aiEmpList2" data-ai="tadd" placeholder="+ Add a person (name or ID)"><datalist id="aiEmpList2">${run.map(x => `<option value="${aiEsc(hrEmpLabel(x))}"></option>`).join('')}</datalist>
-      <div class="aiRowB" style="margin-top:6px;"><button type="button" class="pillBtn" data-ai="rowblank">${aiIc('plus', 13)} Blank row</button><button type="button" class="pillBtn" data-ai="rowpeople" title="Add the people of this letter as rows">${aiIc('user', 13)} People of this letter</button></div>
+      <div class="aiRowB" style="margin-top:6px;"><button type="button" class="pillBtn" data-ai="rowblank">${aiIc('plus', 13)} Blank row</button><button type="button" class="pillBtn" data-ai="rowpeople" title="Add the people of this letter as rows">${aiIc('user', 13)} People of this letter</button>${aiDashList().length ? `<button type="button" class="pillBtn" data-ai="rowdash" title="Add the people of the list you have open on the Dashboard">${aiIc('user', 13)} Dashboard list: ${aiEsc(aiDashTitle())} (${aiDashList().length})</button>` : ''}</div>
       <details class="aiDt" ${aiU.tm || aiU.tt || aiU.td ? 'open' : ''}><summary>Add a whole group at once</summary><div class="aiGrid">${aiFld('Joined in', `<input type="month" data-ai="tm" value="${aiEsc(aiU.tm)}">`)}${aiFld('Type', `<select data-ai="tt"><option value="">Any</option><option value="Sponsor" ${aiU.tt === 'Sponsor' ? 'selected' : ''}>Sponsor</option><option value="Non-Sponsor" ${aiU.tt === 'Non-Sponsor' ? 'selected' : ''}>Non-Sponsor</option></select>`)}${aiFld('Department', `<select data-ai="td"><option value="">Any</option>${depts.map(d => `<option value="${aiEsc(d)}" ${aiU.td === d ? 'selected' : ''}>${aiEsc(d)}</option>`).join('')}</select>`, true)}</div>${auto.length ? `<div class="aiHint" style="margin:0 0 4px;">${auto.length} match. <a class="aiMoreL" data-ai="tfreal">Edit them one by one</a></div>` : (aiU.tm || aiU.tt || aiU.td) ? '<div class="aiHint" style="margin:0 0 4px;">Nobody running matches this.</div>' : ''}</details>
       <div class="aiSecS">Columns <span class="aiMut">(tap to show or hide)</span></div>
       <div class="aiChips aiTgl">${cat.map(c => `<button type="button" class="aiTg ${curK.includes(c[0]) ? 'on' : ''}" data-ai="ctog" data-k="${aiEsc(c[0])}">${aiEsc(c[1])}</button>`).join('')}${own.map(c => `<button type="button" class="aiTg on" data-ai="ctog" data-k="${aiEsc(c.k)}" title="Tap to remove">${aiEsc(c.title)}</button>`).join('')}<button type="button" class="aiTg add" data-ai="cblank">+ Empty column</button></div>
@@ -19711,6 +19711,15 @@ function aiTableOn(on){
   aiU.dirty = true; aiSetDoc(aiU.doc);
 }
 const aiRid = (p) => p + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+// the people of the list that is open on the Dashboard (ticked people only, if some are ticked)
+function aiDashList(){
+  try{
+    if(typeof OVC === 'undefined' || !OVC.cur || !Array.isArray(OVC.cur.list)) return [];
+    const all = OVC.cur.list.map(u => String(u.loginId));
+    return OVC.pick && OVC.pick.size ? all.filter(id => OVC.pick.has(id)) : all;
+  }catch(e){ return []; }
+}
+function aiDashTitle(){ try{ return (OVC.pick && OVC.pick.size ? 'ticked people' : (OVC.cur.title || 'list')); }catch(e){ return 'list'; } }
 function aiOnClick(e){
   const tb = e.target.closest('[data-aic]');
   if(tb && (AI.mode === 'smart' || tb.closest('#lhTools'))){
@@ -19744,6 +19753,7 @@ function aiOnClick(e){
     case 'edel': aiU.emps = (aiU.emps || []).filter(x => x !== el.dataset.id); aiRefreshDoc(); aiDraw(); break;
     case 'ptable': { const ids = aiPeople().map(x => x.loginId); if(!ids.length) break; aiTableOn(true); ids.forEach(id => { if(!aiU.table.includes(id)) aiU.table.push(id); }); aiRefreshDoc(); aiDraw(); break; }
     case 'rowblank': { if(!aiHasRegion('tbl')) aiTableOn(true); aiU.table.push(aiRid('b')); aiRefreshDoc(); aiDraw(); break; }
+    case 'rowdash': { const ids = aiDashList(); if(!ids.length){ toast('Open a list on the Dashboard first'); break; } if(!aiHasRegion('tbl')) aiTableOn(true); let add = 0; ids.forEach(id => { if(!aiU.table.includes(id)){ aiU.table.push(id); add++; } }); toast(add + ' people added from the Dashboard list'); aiRefreshDoc(); aiDraw(); break; }
     case 'rowpeople': { if(!aiHasRegion('tbl')) aiTableOn(true); aiPeople().forEach(x => { if(!aiU.table.includes(x.loginId)) aiU.table.push(x.loginId); }); aiRefreshDoc(); aiDraw(); break; }
     case 'cup': case 'cdown': { const k = el.dataset.k, i = aiU.tcols.indexOf(k), j = a === 'cup' ? i - 1 : i + 1; if(i >= 0 && j >= 0 && j < aiU.tcols.length){ const t = aiU.tcols[i]; aiU.tcols[i] = aiU.tcols[j]; aiU.tcols[j] = t; aiRefreshDoc(); aiDraw(); } break; }
     case 'cdel': { aiU.tcols = aiU.tcols.filter(x => x !== el.dataset.k); aiRefreshDoc(); aiDraw(); break; }
