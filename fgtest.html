@@ -23852,7 +23852,7 @@ const a2McName = (m) => { const x = (state.machines || []).find(k => String(k.id
 function a2NewOp(u){ return { id: u.loginId, name: u.name, dept: u.department || '', pos: a2PosOf(u), sh: a2Sh(u), mc: [], total: 0, avg: '', prem: 0, ax: 0, ex: '', extra: 0, ded: '', rm: '', net: 0 }; }
 /* ---- fair pay when an operator changes pay group during the month ---- */
 const a2Nf = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');
-function a2MonthDays(){ const d = a2Doc(); if(!d || !d.from || !d.to) return 30; const n = Math.round((new Date(d.to) - new Date(d.from)) / 864e5) + 1; return n > 0 ? n : 30; }
+function a2MonthDays(){ const n = (typeof a2WorkDays === 'function') ? a2WorkDays() : 0; return n > 0 ? n : 30; }   // working days of the salary month (holidays out)
 function a2Cats(r){   // his days sorted by pay group; null when he stayed in one group (then the normal way is used)
   const L = AC.set && AC.set.ladders; if(!(r.pat && r.pat.length) || r.gid || !(L && L.groups && L.groups.length)) return null;
   const by = {};
@@ -23869,12 +23869,12 @@ function a2CatPay(r, cs){
     const rates = []; c.mc.forEach(m => { const t = tbl || acTableFor(m.m); const x = t ? acRateAt(t, '', lv) : 0; if(t) rates.push(x); m.r = x; });
     const avg = rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : 0, full = probable * avg, part = full / W * c.n, exf = c.g ? acLadderExtra(c.g, probable) : 0, exp = exf / W * c.n;
     P += part; X += exp; c.part = part; c.exp = exp;
-    const nm = (c.g ? c.g.name : 'No group') + ' (' + c.mc.map(m => a2McName(m.m)).join(', ') + ')', head = nm + ': ' + c.n + ' days, ' + a2Nf(c.p) + ' picks. ' + a2Nf(c.p / c.n) + ' a day x ' + W + ' days = ' + a2Nf(probable) + ' picks.';
+    const nm = (c.g ? c.g.name : 'No group') + ' (' + c.mc.map(m => a2McName(m.m)).join(', ') + ')', head = nm + ': ' + c.n + (c.n === 1 ? ' day, ' : ' days, ') + a2Nf(c.p) + ' picks. ' + a2Nf(c.p / c.n) + ' a day x ' + W + ' working days = ' + a2Nf(probable) + ' picks.';
     pl.push(head + ' Premium for ' + a2Nf(probable) + ' picks = ' + a2Nf(full) + '. ' + a2Nf(full) + ' / ' + W + ' x ' + c.n + ' = ' + a2Nf(part));
     xl.push(head + ' Extra for ' + a2Nf(probable) + ' picks = ' + a2Nf(exf) + '. ' + a2Nf(exf) + ' / ' + W + ' x ' + c.n + ' = ' + a2Nf(exp));
   });
-  r.pn = 'He worked in ' + cs.length + ' pay groups this month (' + W + ' days in the month).\n' + pl.join('\n') + '\nPremium = ' + a2Nf(P);
-  r.xn = 'He worked in ' + cs.length + ' pay groups this month (' + W + ' days in the month).\n' + xl.join('\n') + '\nExtra money = ' + a2Nf(X);
+  r.pn = 'He worked in ' + cs.length + ' pay groups this month (' + W + ' working days in the month).\n' + pl.join('\n') + '\nPremium = ' + a2Nf(P);
+  r.xn = 'He worked in ' + cs.length + ' pay groups this month (' + W + ' working days in the month).\n' + xl.join('\n') + '\nExtra money = ' + a2Nf(X);
   r.cs = cs.length;
   (r.mc || []).forEach(m => { const c = cs.slice().sort((a, b) => b.p - a.p).find(c => c.mc.some(x => String(x.m) === String(m.m))); if(c){ const x = c.mc.find(x => String(x.m) === String(m.m)); m.r = x.r || ''; } });
   return { prem: Math.round(P), ax: Math.round(X) };
@@ -27618,7 +27618,7 @@ function acgHtml(){
     <li><b>Picks.</b> The approved daily picks of the salary month, plus the picks counted for stop time. They are added per machine.</li>
     <li><b>Premium level.</b> His total picks are rounded to the nearest ${step}. It rounds up when the leftover is ${acgE(from)} or more. ${live}</li>
     <li><b>Premium rate.</b> Each machine has a premium table (${tables.length} table${tables.length === 1 ? '' : 's'} now). The rate for his level is taken from the table of each machine he ran. The average of those rates x his total picks = Premium. A VIP group uses the VIP table for all of its machines. ${live}</li>
-    <li><b>Changing group in the month.</b> If an operator worked in more than one pay group (for example VIP machines and regular machines), each group is worked out on its own. Daily average picks of the group x days of the salary month = his probable picks. Premium and extra money for those picks are read from the tables, divided by the days of the month and multiplied by the days he worked in that group. The groups are added. Hover on the premium or extra money number to see the working.</li>
+    <li><b>Changing group in the month.</b> If an operator worked in more than one pay group (for example VIP machines and regular machines), each group is worked out on its own. Daily average picks of the group x working days of the salary month = his probable picks. Premium and extra money for those picks are read from the tables, divided by the days of the month and multiplied by the days he worked in that group. The groups are added. Hover on the premium or extra money number to see the working.</li>
     <li><b>The cut.</b> ${cut > 0 ? acgE(cut) + '% of the premium is cut and he gets the rest.' : 'No cut is set now.'} ${live}</li>
     <li><b>Extra money.</b> ${groups.length ? 'It follows the ladder: groups (' + groups.map(g => acgE(g.name || 'Group')).join(', ') + ') and the picks steps. ' : 'It follows the extra money rules. '}${live}</li>
     <li><b>Who gets premium.</b> Everyone with the operator role. Anyone else only when <i>Premium eligible</i> is ticked in his profile.</li></ul>
@@ -27840,9 +27840,9 @@ function acgHtml(){
     <li><b>Cut.</b> ${cut > 0 ? '<b>' + acgE(cut) + '%</b> of the premium is taken. He gets the rest.' : 'No cut is set now.'}</li>
     <li><b>Extra money.</b> His group is found first (see the groups below). Then the app reads the highest step he reached with his <b>real</b> picks (not the level).</li>
     <li><b>Who gets premium.</b> Every operator. Anyone else only if "Eligible for premium money" is ticked in the profile.</li>
-    <li><b>Changed group in the month.</b> Each of his days belongs to a pay group (the same groups below, found from the machines he ran that day). For each group the app takes the <b>daily average picks</b> of those days and multiplies it by the days of the salary month. That is his probable picks if he had stayed in that group. The premium and the extra money for the probable picks are read from the tables, divided by the days of the month, and multiplied by the days he really worked in that group. The groups are added together. Hover on the premium or extra number in the sheet to see it. Amounts are whole riyals. An operator who stayed in one group is worked out the normal way. A group chosen by hand for the month is always used for the whole month.</li></ol>
+    <li><b>Changed group in the month.</b> Each of his days belongs to a pay group (the same groups below, found from the machines he ran that day). For each group the app takes the <b>daily average picks</b> of those days and multiplies it by the <b>working days</b> of the salary month (holidays are not counted, the same as the Calendar). That is his probable picks if he had stayed in that group. The premium and the extra money for the probable picks are read from the tables, divided by the days of the month, and multiplied by the days he really worked in that group. The groups are added together. Hover on the premium or extra number in the sheet to see it. Amounts are whole riyals. An operator who stayed in one group is worked out the normal way. A group chosen by hand for the month is always used for the whole month.</li></ol>
     <div class="acgF">Amount of a group = (amount for probable picks) / days of the month x days he worked in the group<br>Probable picks = daily average picks of the group x days of the month</div>
-    <div class="acgEx"><b>Example (sample numbers).</b> A 30-day month. He ran VIP machines for 10 days and made 2,000 picks (200 a day). Probable picks = 200 x 30 = 6,000. If the tables give premium 7,200 and extra money 300 for 6,000 picks, the VIP part is 7,200 / 30 x 10 = 2,400 premium and 300 / 30 x 10 = 100 extra. The regular part (20 days) is worked out the same way. The two parts are added.</div>
+    <div class="acgEx"><b>Example (sample numbers).</b> A month of 30 working days. He ran VIP machines for 10 days and made 2,000 picks (200 a day). Probable picks = 200 x 30 = 6,000. If the tables give premium 7,200 and extra money 300 for 6,000 picks, the VIP part is 7,200 / 30 x 10 = 2,400 premium and 300 / 30 x 10 = 100 extra. The regular part (20 days) is worked out the same way. The two parts are added.</div>
     ${exOp}
     ${acgNow('Rounding and cut', '<p>Levels every <b>' + M(step) + '</b> &middot; move up from <b>' + M(from) + '</b> extra picks &middot; cut <b>' + acgE(cut || 0) + '%</b></p>')}
     ${acgNow('Premium rate tables', rateTables)}
