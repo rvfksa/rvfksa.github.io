@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-100553">
+<meta name="rvf-build" content="20261130-103122">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -19715,11 +19715,12 @@ const aiRid = (p) => p + ':' + Date.now().toString(36) + Math.random().toString(
 function aiDashList(){
   try{
     if(typeof OVC === 'undefined' || !OVC.cur || !Array.isArray(OVC.cur.list)) return [];
-    const all = OVC.cur.list.map(u => String(u.loginId));
-    return OVC.pick && OVC.pick.size ? all.filter(id => OVC.pick.has(id)) : all;
+    // ticked people are taken as they are; otherwise only Non-Sponsor people, and nobody who just came back from vacation
+    if(OVC.pick && OVC.pick.size) return OVC.cur.list.map(u => String(u.loginId)).filter(id => OVC.pick.has(id));
+    return OVC.cur.list.filter(u => ((u.profile || {}).employmentType) === 'Non-Sponsor' && !(typeof OVV !== 'undefined' && OVV.back && OVV.back.has(String(u.loginId)))).map(u => String(u.loginId));
   }catch(e){ return []; }
 }
-function aiDashTitle(){ try{ return (OVC.pick && OVC.pick.size ? 'ticked people' : (OVC.cur.title || 'list')); }catch(e){ return 'list'; } }
+function aiDashTitle(){ try{ return (OVC.pick && OVC.pick.size ? 'ticked people' : (String(OVC.cur.title || 'list').split(' — ')[0] + ', Non-Sponsor only')); }catch(e){ return 'list'; } }
 function aiOnClick(e){
   const tb = e.target.closest('[data-aic]');
   if(tb && (AI.mode === 'smart' || tb.closest('#lhTools'))){
