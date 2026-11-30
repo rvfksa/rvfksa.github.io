@@ -23862,7 +23862,9 @@ function a2McGroup(mid, dept0){   // the pay group of ONE machine
 function a2Cats(r){   // his machines sorted by pay group: machine-days and picks of each group
   if(!(r.pat && r.pat.length)) return null;
   const md = {}; r.pat.forEach(x => (x.mc || []).forEach(m => { const p = Number(m.p) || 0; if(p > 0){ const o = md[m.m] = md[m.m] || { m: m.m, d: 0, p: 0 }; o.d += Number(x.n) || 0; o.p += p; } }));
-  const by = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept), id = g ? g.id : '', c = by[id] = by[id] || { g, mc: [], D: 0, P: 0 }; c.mc.push(md[k]); c.D += md[k].d; c.P += md[k].p; });
+  const gid = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept); gid[k] = g ? g.id : ''; });
+  const by = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept), id = gid[k], c = by[id] = by[id] || { g, mc: [], D: 0, P: 0, days: 0 }; c.mc.push(md[k]); c.D += md[k].d; c.P += md[k].p; });
+  r.pat.forEach(x => { const seen = {}; (x.mc || []).forEach(m => { if((Number(m.p) || 0) > 0) seen[gid[m.m]] = 1; }); Object.keys(seen).forEach(id => { if(by[id]) by[id].days += Number(x.n) || 0; }); });
   const out = Object.keys(by).map(k => by[k]).filter(c => c.D > 0 && c.P > 0).sort((a, b) => b.D - a.D);
   out.forEach(c => c.mc.sort((a, b) => a2Num(a.m, b.m)));
   return out.length ? out : null;
@@ -23878,10 +23880,11 @@ function a2CatPay(r, cs){
     const avg = rates.length ? rates.reduce((x, y) => x + y, 0) / rates.length : 0, prem = c.P * avg, share = c.D / (L * W), exFull = c.g ? acLadderExtra(c.g, probable) : 0, ex = exFull * share;
     P += prem; X += ex;
     const gname = c.g ? c.g.name : 'No pay group', mn = c.mc.map(m => a2McName(m.m)).join(', ');
-    const base = a2TRow('Machines', mn) + a2TRow('Picks made', a2Nf(c.P) + ' in ' + c.D + ' machine-days') + a2TRow('Average for one machine a day', a2Nf(c.P) + ' / ' + c.D + ' = ' + a2N1(a))
+    const mpd = c.D / (c.days || 1), dtxt = c.days + (c.days === 1 ? ' day' : ' days') + ' x ' + a2N1(mpd) + (mpd === 1 ? ' machine' : ' machines');
+    const base = a2TRow('Machines', mn) + a2TRow('Days he ran in this group', dtxt + ' = ' + c.D + ' machine-days') + a2TRow('Picks made', a2Nf(c.P)) + a2TRow('Average for one machine a day', a2Nf(c.P) + ' / ' + c.D + ' = ' + a2N1(a))
       + a2TRow('Full operator, full month', a2N1(a) + ' x ' + L + ' machines x ' + W + ' days = ' + a2Nf(probable) + ' picks');
     ph += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('Table level / rate', a2Nf(lv) + ' / ' + (Math.round(avg * 1e4) / 1e4))}${a2TRow('Premium', a2Nf(c.P) + ' picks x ' + (Math.round(avg * 1e4) / 1e4) + ' = ' + a2Nf(prem), 'b')}</table>`;
-    xh += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('Extra money for ' + a2Nf(probable) + ' picks', a2Nf(exFull))}${a2TRow('His part', c.D + ' of ' + (L * W) + ' machine-days (' + L + ' x ' + W + ') = ' + Math.round(share * 1000) / 10 + '%')}${a2TRow('Extra money', a2Nf(exFull) + ' x ' + Math.round(share * 1000) / 10 + '% = ' + a2Nf(ex), 'b')}</table>`;
+    xh += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('Extra money for ' + a2Nf(probable) + ' picks', a2Nf(exFull))}${a2TRow('His part', c.D + ' of ' + (L * W) + ' (' + L + ' machines x ' + W + ' days) = ' + Math.round(share * 1000) / 10 + '%')}${a2TRow('Extra money', a2Nf(exFull) + ' x ' + Math.round(share * 1000) / 10 + '% = ' + a2Nf(ex), 'b')}</table>`;
   });
   const hd = (t) => `<div class="tH">${t}</div><div class="tS">${W} working days in the salary month${acEsc(per)}</div>`;
   r.pn = hd('Premium') + ph + (cs.length > 1 ? `<table class="tT">${a2TRow('Premium, all groups', a2Nf(P), 'b')}</table>` : '');
