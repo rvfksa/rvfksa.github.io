@@ -25767,11 +25767,16 @@ function apprWhoHtml(r, delayed){
 HR_IC.warn = '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>';
 const VI = { list: null, busy: false, q: '', ty: '', sg: '' };
 const viAmt = (v) => acNum(String((v.deduction && v.deduction.amount) || '').replace(/[^\d.]/g, ''));
+const viYmAdd = (ym, n) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); if(!m) return ''; let y = +m[1], mo = +m[2] - 1 + n; y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12; return y + '-' + String(mo + 1).padStart(2, '0'); };
+const viYmIdx = (a, b) => { const x = /^(\d{4})-(\d{2})$/.exec(a || ''), y = /^(\d{4})-(\d{2})$/.exec(b || ''); return (x && y) ? ((+y[1] - +x[1]) * 12 + (+y[2] - +x[2])) : -1; };
+const viSplit = (tot, n) => { const base = Math.floor(tot / n * 100) / 100, a = []; for(let i = 0; i < n - 1; i++) a.push(base); a.push(Math.round((tot - base * (n - 1)) * 100) / 100); return a; };   // equal parts, the last one takes the rounding
+const viPartAmt = (v, ym) => { if(!v.inst) return viAmt(v); const i = viYmIdx(v.inst.first, ym), p = viSplit(viAmt(v), v.inst.n); return (i >= 0 && i < p.length) ? p[i] : 0; };
 const viKind = (v) => (v.deduction && v.deduction.yes && viAmt(v) > 0) ? 'deduction' : 'warning';
 const viHow = { physical: 'Physically signed', esign: 'E-signed', approval: 'Approved in the app' };
 const viSigned = (v) => v.signed && v.signed.yes ? (viHow[v.signed.how] || 'Signed') + ' · kept in the employee file' : 'Not signed';
 function viSal(v){
   if(viKind(v) !== 'deduction') return '';
+  if(v.inst){ const sp = v.sp || {}, done = Object.keys(sp).filter(k => sp[k].st === 'applied').length, last = viYmAdd(v.inst.first, v.inst.n - 1); return v.inst.n + ' installments of ' + acMoney(viSplit(viAmt(v), v.inst.n)[0]) + ' SAR, ' + acYmLabel(v.inst.first) + ' to ' + acYmLabel(last) + ' (' + done + ' of ' + v.inst.n + ' added to salary)'; }
   if(!v.sd) return 'Not linked to salary';
   const m = v.sd.ym ? ' (' + acYmLabel(v.sd.ym) + ')' : '';
   return v.sd.st === 'applied' ? 'Added to salary' + m : (v.sd.st === 'skipped' ? (v.sd.why ? 'Removed from salary by the administrator: ' + v.sd.why : 'Not deducted from salary') : (v.sd.target ? 'Will be cut from the ' + acYmLabel(v.sd.target) + ' salary' : 'Waiting for your approval in the salary sheet'));
@@ -25782,12 +25787,12 @@ function viMetaHtml(v){
 function viEditExtra(v){
   const sg = v.signed && v.signed.yes ? (v.signed.how || 'physical') : '', st = v.sd ? v.sd.st : 'skipped', o = (val, t, cur) => `<option value="${val}" ${cur === val ? 'selected' : ''}>${t}</option>`;
   return `<div class="field"><label>Signed copy</label><select id="violEdit-sg">${o('', 'Not signed yet', sg)}${o('physical', 'Physically signed, paper kept in the employee file', sg)}${o('esign', 'E-signed, kept in the employee file', sg)}</select></div>
-    <div class="field" id="violEdit-sdField" style="display:${v.deduction && v.deduction.yes ? 'block' : 'none'};"><label>Salary</label><select id="violEdit-sd">${o('pending', 'Waiting for my approval in the salary sheet', st)}${o('applied', 'Already added to salary', st)}${o('skipped', 'Do not deduct from salary', st)}</select></div>`;
+    <div class="field" id="violEdit-sdField" style="display:${v.deduction && v.deduction.yes && !v.inst ? 'block' : 'none'};"><label>Salary</label><select id="violEdit-sd">${o('pending', 'Waiting for my approval in the salary sheet', st)}${o('applied', 'Already added to salary', st)}${o('skipped', 'Do not deduct from salary', st)}</select></div>`;
 }
 function viEditRead(id, up){
   const old = (profileCache.violations || []).find(x => x._id === id) || {}, sg = $('violEdit-sg') ? $('violEdit-sg').value : '', out = {};
   out.signed = sg ? { yes: true, how: sg, at: (old.signed && old.signed.at) || Date.now(), by: (old.signed && old.signed.by) || state.user.loginId } : { yes: false };
-  if(up.deduction.yes && $('violEdit-sd')){ const st = $('violEdit-sd').value; out.sd = { st, ym: st === 'pending' ? '' : ((old.sd && old.sd.ym) || ''), at: Date.now(), by: state.user.loginId }; }
+  if(up.deduction.yes && $('violEdit-sd') && !old.inst){ const st = $('violEdit-sd').value; out.sd = { st, ym: st === 'pending' ? '' : ((old.sd && old.sd.ym) || ''), at: Date.now(), by: state.user.loginId }; }
   out.kind = viKind(up);
   return out;
 }
@@ -25807,7 +25812,9 @@ function aiSaveViolation(){
       <div class="field"><label>Date</label><input type="date" id="vi-date" value="${aiEsc(aiU.date || aiToday())}"></div>
       <div class="field"><label>Type</label><select id="vi-type"><option value="w" ${amt > 0 ? '' : 'selected'}>Warning only</option><option value="d" ${amt > 0 ? 'selected' : ''}>Warning with a salary deduction (cut automatically)</option></select></div>
       <div class="field" id="vi-amtF" style="display:${amt > 0 ? 'block' : 'none'};"><label>Deduction amount (SAR)</label><input type="text" inputmode="decimal" id="vi-amt" value="${amt > 0 ? amt : ''}"><div class="hrNote" style="margin-top:4px;">This is cut from his salary automatically. It goes into the salary sheet of the month this date falls in, with the remark below. You do not need to deduct it by hand.</div></div>
-      <div class="field" id="vi-ymF" style="display:${amt > 0 ? 'block' : 'none'};"><label>Cut from the salary of (month)</label><input type="month" id="vi-ym" value="${viYmOf(aiU.date || aiToday())}"><div class="hrNote" style="margin-top:4px;">Chosen from the date. Change it if the salary of that month is already paid, for example pick the earlier month.</div></div>
+      <div class="field" id="vi-instF" style="display:${amt > 0 ? 'block' : 'none'};"><label>How to cut it</label><select id="vi-mode"><option value="1">All in one month</option><option value="n">In installments (equal amount every month, cut automatically)</option></select>
+        <div id="vi-nF" style="display:none;margin-top:8px;"><label>Number of months</label><input type="number" id="vi-n" min="2" max="24" value="3"><div class="hrNote" id="vi-prev" style="margin-top:4px;"></div></div></div>
+      <div class="field" id="vi-ymF" style="display:${amt > 0 ? 'block' : 'none'};"><label id="viYmL">Cut from the salary of (month)</label><input type="month" id="vi-ym" value="${viYmOf(aiU.date || aiToday())}"><div class="hrNote" style="margin-top:4px;">Chosen from the date. Change it if the salary of that month is already paid, for example pick the earlier month.</div></div>
       <div class="field" id="vi-remF" style="display:${amt > 0 ? 'block' : 'none'};"><label>Remark in the salary sheet (short)</label><input type="text" id="vi-rem" maxlength="40" placeholder="e.g. Absent without permission" value="${aiEsc(subj.length <= 40 ? subj : '')}"></div>
       <label class="viChk"><input type="checkbox" id="vi-sg"> Signed and kept in the employee file</label>
       <div class="field" id="vi-sgF" style="display:none;"><label>How was it signed?</label><select id="vi-how"><option value="physical">Physically signed (paper copy)</option><option value="esign">E-signed</option></select></div>
@@ -25830,7 +25837,8 @@ async function viSaveGo(){
   const rec = { employeeId: u.loginId, date, reason, deduction: { yes: amt > 0, amount: amt > 0 ? acR2(amt) + ' SAR' : '' }, attachments: [], kind: amt > 0 ? 'deduction' : 'warning',
     signed: sg ? { yes: true, how: document.getElementById('vi-how').value, at: Date.now(), by: state.user.loginId } : { yes: false },
     letter: { type: T.id, name: T.name, subject: aiSubject(), body: aiDocText(aiU.doc), date: aiLong(date) }, createdAt: Date.now(), createdBy: state.user.loginId };
-  if(amt > 0){ const tg = (document.getElementById('vi-ym') || {}).value; rec.sd = { st: 'pending', ym: '', target: /^\d{4}-\d{2}$/.test(tg || '') ? tg : viYmOf(date) }; const rm = (document.getElementById('vi-rem') || {}).value; rec.remark = String(rm || '').trim().slice(0, 40); }
+  if(amt > 0){ const tg = (document.getElementById('vi-ym') || {}).value; rec.sd = { st: 'pending', ym: '', target: /^\d{4}-\d{2}$/.test(tg || '') ? tg : viYmOf(date) }; const rm = (document.getElementById('vi-rem') || {}).value; rec.remark = String(rm || '').trim().slice(0, 40);
+    if((document.getElementById('vi-mode') || {}).value === 'n'){ const n = parseInt((document.getElementById('vi-n') || {}).value, 10); if(!(n >= 2 && n <= 24)){ toast('Installments: write a number of months from 2 to 24'); return; } rec.inst = { n, first: rec.sd.target }; } }
   aiU.busy = true;
   try{ await window.__db.saveViolation(rec); VI.list = null; const ov = document.getElementById('viOv'); if(ov) ov.remove(); toast('Saved in the file of ' + u.name + (amt > 0 ? '. The deduction waits for your approval in the salary sheet.' : '')); }
   catch(err){ console.error(err); toast('Could not save — check your connection'); }
@@ -25861,7 +25869,7 @@ function viDrawList(){
   const rows = L.filter(v => (!VI.ty || viKind(v) === VI.ty) && (!VI.sg || (VI.sg === 'yes') === !!(v.signed && v.signed.yes)) && (!q || [v.employeeId, (hrFind(v.employeeId) || {}).name, v.reason].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   if(!rows.length){ box.innerHTML = '<div class="hrEmpty">' + (L.length ? 'Nothing matches.' : 'No violations saved yet. Open Letters, write a warning letter and press the warning button.') + '</div>'; return; }
   box.innerHTML = `<div class="table-scroll"><table class="report-table viTbl"><thead><tr><th>Date</th><th>Employee</th><th>Reason</th><th>Type</th><th>Amount</th><th>Signed</th><th>Salary</th></tr></thead><tbody>${rows.map(v => { const u = hrFind(v.employeeId), p = per[v.employeeId], k = viKind(v);
-    return `<tr><td style="white-space:nowrap">${aiEsc(fmtDate(v.date))}</td><td>${aiEsc((u && u.name) || v.employeeId)}<div class="asgMute">ID ${aiEsc(v.employeeId)} &middot; ${p.w} warning${p.w === 1 ? '' : 's'}, ${p.d} deduction${p.d === 1 ? '' : 's'}</div></td><td>${aiEsc(v.reason || '')}${v.letter && v.letter.body ? `<details><summary class="asgMute" style="cursor:pointer">Letter</summary><div style="white-space:pre-wrap;font-size:12px;line-height:1.5;margin-top:4px;">${aiEsc((v.letter.subject ? v.letter.subject + '\\n\\n' : '') + v.letter.body)}</div></details>` : ''}</td><td>${k === 'deduction' ? 'Deduction' : 'Warning'}</td><td>${k === 'deduction' ? acMoney(viAmt(v)) + ' SAR' : '-'}</td><td>${aiEsc(viSigned(v).replace(' · kept in the employee file', ''))}</td><td>${aiEsc(viSal(v) || '-')}</td></tr>`; }).join('')}</tbody></table></div>`;
+    return `<tr><td style="white-space:nowrap">${aiEsc(fmtDate(v.date))}</td><td>${aiEsc((u && u.name) || v.employeeId)}<div class="asgMute">ID ${aiEsc(v.employeeId)} &middot; ${p.w} warning${p.w === 1 ? '' : 's'}, ${p.d} deduction${p.d === 1 ? '' : 's'}</div></td><td>${aiEsc(v.reason || '')}${v.letter && v.letter.body ? `<details><summary class="asgMute" style="cursor:pointer">Letter</summary><div style="white-space:pre-wrap;font-size:12px;line-height:1.5;margin-top:4px;">${aiEsc((v.letter.subject ? v.letter.subject + '\\n\\n' : '') + v.letter.body)}</div></details>` : ''}</td><td>${k === 'deduction' ? 'Deduction' : 'Warning'}</td><td>${k === 'deduction' ? acMoney(viAmt(v)) + ' SAR' + (v.inst ? '<div class="asgMute">' + v.inst.n + ' installments</div>' : '') : '-'}</td><td>${aiEsc(viSigned(v).replace(' · kept in the employee file', ''))}</td><td>${aiEsc(viSal(v) || '-')}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 document.addEventListener('input', (e) => { if(e.target && e.target.id === 'viQ'){ VI.q = e.target.value; viDrawList(); } });
 document.addEventListener('change', (e) => { if(!e.target) return; if(e.target.id === 'viTy'){ VI.ty = e.target.value; viDrawList(); } if(e.target.id === 'viSg'){ VI.sg = e.target.value; viDrawList(); } });
@@ -25871,6 +25879,12 @@ function a2VioItems(){
   const d = a2Doc(), out = { p: [], a: [] }; if(!d || !VI.list || !acCanEdit()) return out;
   const to = d.to || acDefaultRange(A2.ym).to, rows = {}; d.rows.forEach(r => { rows[r.id] = r; });
   VI.list.forEach(v => {
+    if(v.inst){   // installments: one part for this salary month
+      const r = rows[v.employeeId], pa = viPartAmt(v, A2.ym); if(!r || !(viAmt(v) > 0) || !(pa > 0)) return;
+      if((r.dl || []).some(l => l.vid === v._id)){ if(!a2Hid('vio', v._id)) out.a.push({ v, r, pa }); return; }
+      const sp = (v.sp || {})[A2.ym]; if(sp && sp.st === 'skipped') return;
+      out.p.push({ v, r, pa }); return;
+    }
     if(!v.sd || !(viAmt(v) > 0)) return; const r = rows[v.employeeId]; if(!r) return;
     if((r.dl || []).some(l => l.vid === v._id)){ if(!a2Hid('vio', v._id)) out.a.push({ v, r }); return; }
     if(v.sd.st === 'applied' ? v.sd.ym === A2.ym : (v.sd.st === 'pending' && (v.sd.target ? v.sd.target === A2.ym : true))){ if(v.sd.target || (v.date || '') <= to) out.p.push({ v, r }); }
@@ -25881,7 +25895,7 @@ function a2VioItems(){
 const a2VioShort = (dt) => fmtDate(dt).slice(0, 6).replace(/^0/, '');
 function a2VioInner(){
   const it = a2VioItems(); if(!it.p.length && !it.a.length) return '';
-  const row = (x, btns) => `<div class="a2VioR"><span><b>${acEsc(x.r.name)}</b> &middot; ${acEsc(a2VioShort(x.v.date))} &middot; ${acEsc(x.v.reason || 'Violation')} &middot; <b>${acMoney(viAmt(x.v))} SAR</b></span>${btns}</div>`;
+  const row = (x, btns) => `<div class="a2VioR"><span><b>${acEsc(x.r.name)}</b> &middot; ${acEsc(a2VioShort(x.v.date))} &middot; ${acEsc(x.v.reason || 'Violation')} &middot; <b>${acMoney(x.pa != null ? x.pa : viAmt(x.v))} SAR</b>${x.v.inst ? ' <i>(installment ' + (viYmIdx(x.v.inst.first, A2.ym) + 1) + ' of ' + x.v.inst.n + ')</i>' : ''}</span>${btns}</div>`;
   return `<div class="a2Chg a2Vio">
     ${it.p.length ? `<div class="a2ChgH"><b>${it.p.length} violation deduction${it.p.length === 1 ? '' : 's'} waiting for your decision</b></div>${it.p.map(x => row(x, `<span class="a2VioB"><button type="button" class="pillBtn ok" data-a2v="add" data-id="${acEsc(x.v._id)}">Add to salary</button>${state.user && state.user.role === 'admin' ? `<button type="button" class="pillBtn" data-a2v="skip" data-id="${acEsc(x.v._id)}">Don't add</button>` : ''}</span>`)).join('')}` : ''}
     ${it.a.length ? `<details class="a2VioD"><summary>${it.a.length} violation deduction${it.a.length === 1 ? '' : 's'} added in this sheet</summary>${it.a.map(x => row(x, `<span class="a2VioB"><button type="button" class="pillBtn ok" data-a2v="ok" data-id="${acEsc(x.v._id)}">OK</button>${state.user && state.user.role === 'admin' ? `<button type="button" class="pillBtn" data-a2v="rem" data-id="${acEsc(x.v._id)}">Undo deduction</button>` : ''}</span>`)).join('')}</details>` : ''}</div>`;
@@ -25922,11 +25936,13 @@ function a2DrawSheet(){
 const a2VioSum = (r) => acR2((r.dl || []).reduce((a, l) => a + acNum(l.a), 0)) || '';
 async function a2VioSet(id, st, ym, why){
   const v = (VI.list || []).find(x => x._id === id); if(!v) return;
+  if(v.inst){ v.sp = Object.assign({}, v.sp || {}); v.sp[A2.ym] = { st, at: Date.now(), by: state.user.loginId }; if(why){ v.sp[A2.ym].why = why; v.log = (v.log || []).concat([{ at: Date.now(), by: (state.user && (state.user.name || state.user.loginId)) || '', act: 'Removed from salary (' + acYmLabel(A2.ym) + ')', why }]); }
+    try{ await window.__db.updateViolation(id, why ? { sp: v.sp, log: v.log } : { sp: v.sp }); }catch(err){ console.error(err); toast('Done in the sheet, but the letter could not be marked. Check your connection.'); } return; }
   const old = v.sd || {}; v.sd = { st, ym: ym || '', at: Date.now(), by: state.user.loginId }; if(old.target) v.sd.target = old.target; if(why){ v.sd.why = why; v.log = (v.log || []).concat([{ at: Date.now(), by: (state.user && (state.user.name || state.user.loginId)) || '', act: 'Removed from salary', why }]); }
   try{ await window.__db.updateViolation(id, why ? { sd: v.sd, log: v.log } : { sd: v.sd }); }catch(err){ console.error(err); toast('Done in the sheet, but the letter could not be marked. Check your connection.'); }
 }
 async function a2VioAct(a, id){
-  if(a === 'ok'){ const d0 = a2Doc(), v0 = (VI.list || []).find(x => x._id === id); if(d0 && v0 && acCanEdit()){ const r0 = d0.rows.find(x => x.id === v0.employeeId); d0.keep = d0.keep || {}; d0.keep['h|vio|' + id] = { t: 'Deduction added: ' + (r0 ? r0.name + ' \u00b7 ' : '') + (v0.reason || 'Violation') + ' \u00b7 ' + acMoney(viAmt(v0)) + ' SAR', at: Date.now(), by: (state.user && state.user.loginId) || '' }; a2Touch(); a2Draw(); } return; }
+  if(a === 'ok'){ const d0 = a2Doc(), v0 = (VI.list || []).find(x => x._id === id); if(d0 && v0 && acCanEdit()){ const r0 = d0.rows.find(x => x.id === v0.employeeId); d0.keep = d0.keep || {}; d0.keep['h|vio|' + id] = { t: 'Deduction added: ' + (r0 ? r0.name + ' \u00b7 ' : '') + (v0.reason || 'Violation') + ' \u00b7 ' + acMoney(viPartAmt(v0, A2.ym)) + ' SAR', at: Date.now(), by: (state.user && state.user.loginId) || '' }; a2Touch(); a2Draw(); } return; }
   const d = a2Doc(), v = (VI.list || []).find(x => x._id === id); if(!d || !v || !acCanEdit()) return;
   let why = '';
   if(a === 'rem' || a === 'skip'){
@@ -25939,7 +25955,7 @@ async function a2VioAct(a, id){
   if(!r) return;
   if(a === 'add'){
     if(!(r.dl && r.dl.length) && acNum(r.ded) > 0) r.dl = [{ a: acR2(acNum(r.ded)), r: 0, n: '' }];
-    r.dl = (r.dl || []).concat([{ a: acR2(viAmt(v)), r: 0, n: (v.remark || v.reason || 'Violation'), vid: id, vd: v.date || '' }]); r.ded = a2VioSum(r);
+    r.dl = (r.dl || []).concat([{ a: acR2(viPartAmt(v, A2.ym)), r: 0, n: (v.remark || v.reason || 'Violation'), vid: id, vd: v.date || '' }]); r.ded = a2VioSum(r);
     a2Touch(); a2RefreshRow(r); a2DirtyUi(); a2VioSet(id, 'applied', A2.ym); a2VioFill(); a2VioCell(r); toast('Added to ' + acEsc(r.name) + "'s deduction. Press Save sheet to keep it.");
   } else if(a === 'rem'){
     r.dl = (r.dl || []).filter(l => l.vid !== id); r.ded = a2VioSum(r);
@@ -25952,7 +25968,7 @@ function a2VioAuto(){
   try{
     it.forEach(x => { const v = x.v, r = x.r;
       if(!(r.dl && r.dl.length) && acNum(r.ded) > 0) r.dl = [{ a: acR2(acNum(r.ded)), r: 0, n: '' }];
-      r.dl = (r.dl || []).concat([{ a: acR2(viAmt(v)), r: 0, n: (v.remark || v.reason || 'Violation'), vid: v._id, vd: v.date || '' }]); r.ded = a2VioSum(r);
+      r.dl = (r.dl || []).concat([{ a: acR2(viPartAmt(v, A2.ym)), r: 0, n: (v.remark || v.reason || 'Violation'), vid: v._id, vd: v.date || '' }]); r.ded = a2VioSum(r);
       a2VioSet(v._id, 'applied', A2.ym); });
     a2Touch(); a2Draw();
     toast(it.length + ' warning deduction' + (it.length === 1 ? '' : 's') + ' added to the salary automatically. Press Save sheet to keep ' + (it.length === 1 ? 'it' : 'them') + '.');
@@ -34599,6 +34615,23 @@ input[type="date"].dmyOn{ cursor:pointer; }
     const r=i.getBoundingClientRect(); if(e.clientX < r.right-34){ try{ i.showPicker(); }catch(_){} }
   },true);
   sweep();
+})();
+</script>
+<script>
+/* salary deduction in installments: preview and options in the "Save in the employee file" box */
+(function(){
+  const g = (id) => document.getElementById(id);
+  function prev(){
+    const n = Math.min(24, Math.max(2, parseInt((g('vi-n') || {}).value, 10) || 0)), tot = acNum((g('vi-amt') || {}).value), ym = (g('vi-ym') || {}).value, p = g('vi-prev'); if(!p) return;
+    if(!(tot > 0) || n < 2 || !/^\d{4}-\d{2}$/.test(ym || '')){ p.textContent = ''; return; }
+    const a = viSplit(tot, n); p.textContent = n + ' installments of ' + acMoney(a[0]) + ' SAR' + (a[n - 1] !== a[0] ? ' (the last one ' + acMoney(a[n - 1]) + ' SAR)' : '') + ', every salary month from ' + acYmLabel(ym) + ' to ' + acYmLabel(viYmAdd(ym, n - 1)) + '. Each one is added to that month\'s salary sheet automatically.';
+  }
+  function mode(){ const m = (g('vi-mode') || {}).value === 'n', f = g('vi-nF'), l = g('viYmL'); if(f) f.style.display = m ? 'block' : 'none'; if(l) l.textContent = m ? 'First installment is cut from the salary of (month)' : 'Cut from the salary of (month)'; prev(); }
+  document.addEventListener('change', (e) => { const t = e.target; if(!t || !t.id) return;
+    if(t.id === 'vi-type'){ const f = g('vi-instF'); if(f) f.style.display = t.value === 'd' ? 'block' : 'none'; }
+    if(t.id === 'vi-mode') mode();
+    if(t.id === 'vi-ym' || t.id === 'vi-date' || t.id === 'vi-n') setTimeout(prev, 0); });
+  document.addEventListener('input', (e) => { const t = e.target; if(t && (t.id === 'vi-n' || t.id === 'vi-amt')) prev(); });
 })();
 </script>
 </body>
