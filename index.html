@@ -23869,7 +23869,7 @@ function a2Cats(r){   // his machines sorted by pay group: machine-days and pick
   out.forEach(c => c.mc.sort((a, b) => a2Num(a.m, b.m)));
   return out.length ? out : null;
 }
-const a2TRow = (a, b, cl) => `<tr${cl ? ' class="' + cl + '"' : ''}><td>${acEsc(a)}</td><td>${acEsc(b)}</td></tr>`;
+const a2TRow = (a, b, cl) => '<tr' + (cl ? ' class="' + cl + '"' : '') + '>' + (b === '' ? '<td colspan="2">' + acEsc(a) + '</td>' : '<td>' + acEsc(a) + '</td><td>' + acEsc(b) + '</td>') + '</tr>';
 function a2CatPay(r, cs){
   const W = a2MonthDays(); let P = 0, X = 0, ph = '', xh = '';
   const d = a2Doc(), per = d && d.from ? ' (' + fmtDate(d.from) + ' to ' + fmtDate(d.to) + ')' : '';
@@ -23880,11 +23880,17 @@ function a2CatPay(r, cs){
     const avg = rates.length ? rates.reduce((x, y) => x + y, 0) / rates.length : 0, prem = c.P * avg, share = c.D / (L * W), exFull = c.g ? acLadderExtra(c.g, probable) : 0, ex = exFull * share;
     P += prem; X += ex;
     const gname = c.g ? c.g.name : 'No pay group', mn = c.mc.map(m => a2McName(m.m)).join(', ');
-    const mpd = c.D / (c.days || 1), dtxt = c.days + (c.days === 1 ? ' day' : ' days') + ' x ' + a2N1(mpd) + (mpd === 1 ? ' machine' : ' machines');
-    const base = a2TRow('Machines', mn) + a2TRow('Days he ran in this group', dtxt + ' = ' + c.D + ' machine-days') + a2TRow('Picks made', a2Nf(c.P)) + a2TRow('Average for one machine a day', a2Nf(c.P) + ' / ' + c.D + ' = ' + a2N1(a))
-      + a2TRow('Full operator, full month', a2N1(a) + ' x ' + L + ' machines x ' + W + ' days = ' + a2Nf(probable) + ' picks');
-    ph += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('Table level / rate', a2Nf(lv) + ' / ' + (Math.round(avg * 1e4) / 1e4))}${a2TRow('Premium', a2Nf(c.P) + ' picks x ' + (Math.round(avg * 1e4) / 1e4) + ' = ' + a2Nf(prem), 'b')}</table>`;
-    xh += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('Extra money for ' + a2Nf(probable) + ' picks', a2Nf(exFull))}${a2TRow('His part', c.D + ' of ' + (L * W) + ' (' + L + ' machines x ' + W + ' days) = ' + Math.round(share * 1000) / 10 + '%')}${a2TRow('Extra money', a2Nf(exFull) + ' x ' + Math.round(share * 1000) / 10 + '% = ' + a2Nf(ex), 'b')}</table>`;
+    const mpd = c.D / (c.days || 1), rt = Math.round(avg * 1e4) / 1e4, pc = Math.round(share * 1000) / 10;
+    const one = (x) => x === 1 ? '1 machine' : a2N1(x) + ' machines';
+    let base = a2TRow('1. What he ran in this group', '', 'sec');
+    c.mc.forEach(m => { base += a2TRow(a2McName(m.m), m.d + (m.d === 1 ? ' day' : ' days') + ', ' + a2Nf(m.p) + ' picks'); });
+    base += a2TRow('Together', c.days + (c.days === 1 ? ' day' : ' days') + ' with ' + one(mpd) + ' a day = ' + c.D + ' machine-days, ' + a2Nf(c.P) + ' picks')
+      + a2TRow('A machine-day = one machine running for one day', '', 'n')
+      + a2TRow('2. Picks of ONE machine in ONE day', a2Nf(c.P) + ' / ' + c.D + ' = ' + a2N1(a), 'sec')
+      + a2TRow('3. A full operator for the full month', a2N1(a) + ' x ' + L + ' machines x ' + W + ' days = ' + a2Nf(probable) + ' picks', 'sec')
+      + a2TRow('A full operator in this group runs ' + L + ' machines, every one of the ' + W + ' working days', '', 'n');
+    ph += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('4. Table for ' + a2Nf(probable) + ' picks', 'level ' + a2Nf(lv) + ', rate ' + rt, 'sec')}${a2TRow('5. Premium', a2Nf(c.P) + ' picks x ' + rt + ' = ' + a2Nf(prem), 'b')}</table>`;
+    xh += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('4. Extra money in the table for ' + a2Nf(probable) + ' picks', a2Nf(exFull), 'sec')}${a2TRow('5. His share of it', c.D + ' / ' + (L * W) + ' = ' + pc + '%', 'sec')}${a2TRow('He ran ' + c.D + ' machine-days. A full operator = ' + L + ' machines x ' + W + ' days = ' + (L * W), '', 'n')}${a2TRow('6. Extra money', a2Nf(exFull) + ' x ' + pc + '% = ' + a2Nf(ex), 'b')}</table>`;
   });
   const hd = (t) => `<div class="tH">${t}</div><div class="tS">${W} working days in the salary month${acEsc(per)}</div>`;
   r.pn = hd('Premium') + ph + (cs.length > 1 ? `<table class="tT">${a2TRow('Premium, all groups', a2Nf(P), 'b')}</table>` : '');
@@ -34707,7 +34713,7 @@ input[type="date"].dmyOn{ cursor:pointer; }
 #a2Tip{position:fixed;z-index:99999;display:none;width:max-content;max-width:600px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.2);padding:10px 12px;font-size:12px;color:#1e293b;line-height:1.45;pointer-events:none}
 #a2Tip .tH{font-weight:700;font-size:13px}#a2Tip .tS{color:#64748b;margin-bottom:2px}#a2Tip .tG{font-weight:700;color:#4f46e5;margin:9px 0 3px}
 #a2Tip table{border-collapse:collapse;width:100%}#a2Tip td{padding:2px 0;vertical-align:top;text-align:left}#a2Tip td:last-child{text-align:right;padding-left:18px;white-space:nowrap}
-#a2Tip tr.b td{font-weight:700;border-top:1px solid #e2e8f0;padding-top:3px}#a2Tip table.tT{margin-top:8px;border-top:2px solid #cbd5e1}</style>
+#a2Tip tr.b td{font-weight:700;border-top:1px solid #e2e8f0;padding-top:3px}#a2Tip tr.sec td{font-weight:700;color:#334155;padding-top:6px}#a2Tip tr.n td{color:#64748b;font-size:11px;padding-top:0}#a2Tip table.tT{margin-top:8px;border-top:2px solid #cbd5e1}</style>
 <script>(function(){ let tip; const T = () => { if(!tip){ tip = document.createElement('div'); tip.id = 'a2Tip'; document.body.appendChild(tip); } return tip; };
 document.addEventListener('mouseover', e => { const s = e.target.closest && e.target.closest('.a2Hv'); if(!s) return; const t = T(); t.innerHTML = s.getAttribute('data-hv'); t.style.display = 'block'; const r = s.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight; let x = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)), y = r.bottom + 6; if(y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 6); t.style.left = x + 'px'; t.style.top = y + 'px'; });
 document.addEventListener('mouseout', e => { const s = e.target.closest && e.target.closest('.a2Hv'); if(s && tip) tip.style.display = 'none'; });
