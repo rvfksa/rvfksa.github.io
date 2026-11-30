@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-083055">
+<meta name="rvf-build" content="20261130-100231">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -23702,7 +23702,7 @@ function tkXlsx(){
   const rows = list.map(t => { const f = tkFirst(t), r = t.kind === 'return' ? t.legs[1] : null; return [t.emp, tkName(t.emp), (TK_PUR.find(p => p[0] === t.pur) || [0, ''])[1], t.kind === 'return' ? 'Return' : (tkDir(t) === 'come' ? 'Coming only' : 'Going only'), f.al, f.fn, f.from, f.to, f.d, f.dep, f.arr, f.trm, f.bag, r ? r.d : (t.retBy || ''), r ? [r.al, r.fn, tkRoute(r)].filter(Boolean).join(' ') : '', t.pnr, t.last, t.vendor, tkBook(t), tkNum(t.fare) || '', tkNum(t.fees) || '', tkStatusText(t), tkRefInfo(t).txt, tkRefInfo(t).amt || '', t.note]; });
   const aoa = rvfNumRows([head].concat(rows)), ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = aoa[0].map((h, i) => ({ wch: i === 2 ? 22 : 15 }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Tickets');
-  { const pr = tkPayments(list), a2 = rvfNumRows([['Date', 'Employee ID', 'Name', 'PNR', 'Booked from', 'What', 'Amount (SAR)', 'Note']].concat(pr.map(x => [x.d, x.emp, x.name, x.pnr, x.vendor, x.type, x.amt, x.note]))), w2 = XLSX.utils.aoa_to_sheet(a2); w2['!cols'] = a2[0].map((h, i) => ({ wch: i === 7 ? 30 : 16 })); XLSX.utils.book_append_sheet(wb, w2, 'Payments by date'); } XLSX.writeFile(wb, 'tickets-' + rvfDateStamp() + '.xlsx'); toast('Excel file downloaded');
+  { const pr = tkPayments(list), a2 = rvfNumRows([['Date', 'Employee ID', 'Name', 'PNR', 'Booked from', 'What', 'Amount (SAR)', 'Note', 'Handed to accounts']].concat(pr.map(x => [x.d, x.emp, x.name, x.pnr, x.vendor, x.type, x.amt, x.note, x.accTxt || '']))), w2 = XLSX.utils.aoa_to_sheet(a2); w2['!cols'] = a2[0].map((h, i) => ({ wch: i === 7 ? 30 : 16 })); XLSX.utils.book_append_sheet(wb, w2, 'Payments by date'); } XLSX.writeFile(wb, 'tickets-' + rvfDateStamp() + '.xlsx'); toast('Excel file downloaded');
 }
 async function tkPdf(){
   const list = tkFiltered(); if(!list.length){ toast('Nothing to download'); return; }
@@ -34391,6 +34391,71 @@ document.addEventListener('click', async (ev) => {
     if(t && t.gn > 1) html = html.replace(/(<div class="tkQw">.*?)(<\/span>)/, '$1 &middot; <em class="tkGrpB">group of ' + t.gn + '</em>$2');
     return html;
   };
+})();
+</script>
+
+<style>
+.tkPr2{ grid-template-columns:96px 1fr 120px 205px !important; align-items:center; }
+.tkPr2 small{ display:block; font-size:11px; color:var(--muted); }
+.tkPr2 .tkAcc{ justify-self:end; font-size:11.5px; padding:4px 10px; white-space:nowrap; }
+.tkPr2 .tkAcc.on{ background:#dcfce7; color:#166534; border-color:#86efac; }
+.tkPayF{ display:flex; gap:6px; margin:4px 0 8px; }
+.tkPayF button{ border:1px solid rgba(15,23,42,.14); background:#fff; border-radius:999px; padding:4px 12px; font-size:12px; cursor:pointer; }
+.tkPayF button.on{ background:#eef0ff; border-color:#4f46e5; color:#3730a3; font-weight:600; }
+@media (max-width:700px){ .tkPr2{ grid-template-columns:78px 1fr 92px !important; } .tkPr2 .tkAcc{ grid-column:1 / -1; justify-self:start; } }
+</style>
+<script>
+/* Payments by date: one row per money transaction (a booking for several people, and any reschedule charge, is one row); hand-over to accounts. */
+(function(){
+  const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+  const extra = (t) => (t.chg && t.chg.length) ? sum(t.chg, c => tkNum(c.a)) : tkNum(t.fees);
+  tkPayments = function(list){
+    const G = new Map();
+    (list || []).forEach(t => { const k = t.grp || t.id; if(!G.has(k)) G.set(k, []); G.get(k).push(t); });
+    const out = [];
+    G.forEach((tix, k) => {
+      const t0 = tix[0], fare = sum(tix, t => tkNum(t.fare)), ex = sum(tix, extra), tot = fare + ex;
+      const names = tix.map(t => tkName(t.emp)), who = names.join(', ');
+      if(tot > 0){
+        const all = tix.every(t => t.acc), at = all ? tix[0].acc.at : '';
+        out.push({ key: k, ids: tix.map(t => t.id), d: tkBook(t0), emp: tix.map(t => t.emp).join(', '), name: who, n: tix.length, pnr: t0.pnr || '', vendor: t0.vendor || '', type: ex > 0 ? 'Ticket fare + reschedule' : 'Ticket fare', amt: tot,
+          note: tkRoute(tkFirst(t0)) + (tkFirst(t0).d ? ' · ' + tkDt(tkFirst(t0).d) : ''), brk: ex > 0 ? 'fare ' + tkMoney(fare) + ' + reschedule ' + tkMoney(ex) : '', acc: all, accAt: at, accTxt: all ? 'Handed ' + (at ? tkDt(at) : '') : '' });
+      }
+      const rf = {};
+      tix.forEach(t => { if(t.rf && t.rf.st === 'received' && tkNum(t.rf.amt) > 0){ const d = t.rf.rec || ''; (rf[d] = rf[d] || []).push(t); } });
+      Object.keys(rf).forEach(d => { const a = rf[d]; out.push({ key: k + '|' + d, ids: [], d, emp: a.map(t => t.emp).join(', '), name: a.map(t => tkName(t.emp)).join(', '), n: a.length, pnr: a[0].pnr || '', vendor: a[0].vendor || '', type: 'Refund received', amt: -sum(a, t => tkNum(t.rf.amt)), note: tkPartLong(a[0], a[0].rf.part), brk: '', acc: null, accTxt: '' }); });
+    });
+    return out.sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.name.localeCompare(b.name));
+  };
+  tkPayBlocks = function(list){
+    const pr = tkPayments(list); if(!pr.length) return [];
+    const rows = pr.map(x => `<tr><td>${tkE(x.d ? tkDt(x.d) : '-')}</td><td>${tkE(x.name)}${x.n > 1 ? ' (' + x.n + ' people)' : ''}</td><td>${tkE(x.pnr)}</td><td>${tkE(x.vendor)}</td><td>${tkE(x.type)}${x.brk ? '<br><span style="font-size:9px;color:#64748b;">' + tkE(x.brk) + '</span>' : ''}</td><td style="text-align:right">${tkE(tkMoney(x.amt))}</td><td>${tkE(x.accTxt || (x.acc === false ? 'Not yet' : ''))}</td></tr>`);
+    const tot = pr.reduce((a, x) => a + x.amt, 0);
+    rows.push(`<tr><td colspan="5"><b>Net total</b></td><td style="text-align:right"><b>${tkE(tkMoney(tot))}</b></td><td></td></tr>`);
+    return ['<div style="padding:14px 2px 6px;font-weight:700;font-size:14px;color:#0f172a;">Payments by date</div>'].concat(rvfTableBlocks('<tr><th>Date</th><th>Employee</th><th>PNR</th><th>Booked from</th><th>What</th><th>Amount</th><th>Accounts</th></tr>', rows, 24));
+  };
+  tkTableHtml = function(list){
+    const base = tkTableHtml1(list), pr = tkPayments(list); if(!list.length || !pr.length) return base;
+    const tot = pr.reduce((a, x) => a + x.amt, 0), pend = pr.filter(x => x.acc === false).length;
+    TK.payF = TK.payF || 'all';
+    const show = TK.payF === 'open' ? pr.filter(x => x.acc === false) : pr;
+    const rows = show.map(x => `<div class="tkVr tkPr tkPr2"><span>${tkE(x.d ? tkDt(x.d) : 'no date')}</span><span>${tkE(x.name)}${x.n > 1 ? ' <i style="font-style:normal;color:var(--muted)">(' + x.n + ' people)</i>' : ''} &middot; ${tkE(x.type)}${x.vendor ? ' &middot; ' + tkE(x.vendor) : ''}${x.brk ? '<small>' + tkE(x.brk) + '</small>' : ''}</span><b>${tkE(tkMoney(x.amt))}</b>${x.acc === null ? '<span></span>' : `<button type="button" class="pillBtn tkAcc ${x.acc ? 'on' : ''}" data-tkacc="${x.acc ? 0 : 1}" data-ids="${tkE(x.ids.join(','))}" title="${x.acc ? 'Click to undo' : 'Mark the document as handed over to accounts'}">${x.acc ? '&#10003; Handed to accounts' + (x.accAt ? ' &middot; ' + tkE(tkDt(x.accAt).slice(0, 6).replace(/^0/, '')) : '') : 'Handed to accounts'}</button>`}</div>`).join('');
+    const box = `<details class="tkDt tkPay" ${TK.payOpen ? 'open' : ''}><summary>Payments by date (${pr.length})</summary><div class="tkPayN">One row for each payment. A booking for several people, and any reschedule charge, is one row. Refunds are shown as minus.</div><div class="tkPayF"><button type="button" data-tkpf="all" class="${TK.payF === 'all' ? 'on' : ''}">All</button><button type="button" data-tkpf="open" class="${TK.payF === 'open' ? 'on' : ''}">Not handed to accounts (${pend})</button></div>${rows || '<div class="tkPayN">Everything is handed over to accounts.</div>'}<div class="tkVr tkPr tkPr2"><span></span><span><b>Net total</b></span><b>${tkE(tkMoney(tot))}</b><span></span></div></details>`;
+    const k = base.indexOf('</details>');
+    return k < 0 ? box + base : base.slice(0, k + 10) + box + base.slice(k + 10);
+  };
+  document.addEventListener('toggle', (e) => { const d = e.target; if(d && d.classList && d.classList.contains('tkPay') && window.TK) TK.payOpen = d.open; }, true);
+  document.addEventListener('click', async (e) => {
+    const f = e.target.closest && e.target.closest('[data-tkpf]');
+    if(f){ e.preventDefault(); e.stopPropagation(); TK.payF = f.dataset.tkpf; TK.payOpen = true; tkRender(); return; }
+    const b = e.target.closest && e.target.closest('[data-tkacc]'); if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const on = b.dataset.tkacc === '1', ids = (b.dataset.ids || '').split(',').filter(Boolean); if(!ids.length) return;
+    if(!on && !confirm('Remove the "handed to accounts" mark?')) return;
+    TK.payOpen = true;
+    const ok = await tkCommit(items => { ids.forEach(id => { const c = items.find(x => x.id === id); if(!c) return; if(on){ c.acc = { at: tkToday(), by: state.user.loginId }; tkLog(c, 'acc', 'Document handed over to accounts'); } else { delete c.acc; tkLog(c, 'acc', 'Handed-over mark removed'); } }); });
+    if(ok){ toast(on ? 'Marked as handed to accounts' : 'Mark removed'); tkRender(); }
+  }, true);
 })();
 </script>
 </body>
