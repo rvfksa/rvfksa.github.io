@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261129-145248">
+<meta name="rvf-build" content="20261130-075213">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -430,6 +430,7 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
     }
   }
   const EMP_B = 6;
+  const EMP_LITE = 'empLite';
   const empBucketOf = (id) => { let s = 0; const t = String(id); for (let i = 0; i < t.length; i++) s = (s * 31 + t.charCodeAt(i)) >>> 0; return 'emp_' + (s % EMP_B); };
   const EMP_PIX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   function empSlimRow(u) {
@@ -480,6 +481,46 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
       try { const tk = await cg('myTasks_' + oldId); if (tk && Array.isArray(tk.items) && tk.items.length) { const nt = await cg('myTasks_' + newId); if (!nt || !Array.isArray(nt.items) || !nt.items.length) await cs('myTasks_' + newId, tk); } } catch (e) { console.error(e); }   // personal task list follows the person to the new ID (the old copy stays)
       return out;
     },
+    /* Pre-calculated "light" people list for the Dashboard: one small document, kept up to date by every change to a person.
+       Same fields as a person, without the photo and without ID pictures. */
+    empLiteRow(u) {
+      const o = JSON.parse(JSON.stringify(u)); delete o.password; delete o.authUid; delete o.authEmail; delete o.lastLoginAt;
+      const cut = (v, d) => { if (v && typeof v === 'object') { Object.keys(v).forEach(k => { const x = v[k]; if (typeof x === 'string') { if (x.length > 20000) { delete v[k]; o.liteCut = true; } } else if (d < 4) cut(x, d + 1); }); } };
+      if (o.profile) { if (o.profile.photoDataUrl) { o.profile.hasPhoto = true; } delete o.profile.photoDataUrl; }
+      cut(o, 0);
+      return o;
+    },
+    async empLiteLoad() {
+      if (!dbReady) throw new Error('NOT_CONFIGURED');
+      const s = await getDoc(doc(db, 'config', EMP_LITE)); if (!s.exists()) return null; const d = s.data(); return d && d.v === 1 && d.r ? d : null;
+    },
+    // live: called with the document at once and again whenever a person changes (only the changed document is read)
+    watchEmpLite(cb, errcb) {
+      return onSnapshot(doc(db, 'config', EMP_LITE), (s) => { if (s.metadata.fromCache) return; cb(s.exists() ? s.data() : null); }, errcb || (() => {}));
+    },
+    async empLiteBuild(users) {
+      if (!dbReady) throw new Error('NOT_CONFIGURED');
+      const r = {}; users.forEach(u => { if (u && u.loginId && !u.hiddenAccount) r[String(u.loginId)] = window.__db.empLiteRow(u); });
+      let n = users.length; try { n = (await getCountFromServer(collection(db, 'users'))).data().count; } catch (e) {}
+      const body = { r, v: 1, at: Date.now(), n }; if (JSON.stringify(body).length > 950000) return null;
+      await setDoc(doc(db, 'config', EMP_LITE), body); return body;
+    },
+    // after a write to a person: copy that one person into the light list (never throws, never waits)
+    empLiteTouch(loginId, mode) {
+      (async () => {
+        const id = String(loginId), ref = doc(db, 'config', EMP_LITE);
+        try {
+          if (mode === 'gone') { await updateDoc(ref, new FieldPath('r', id), deleteField()); await updateDoc(ref, 'n', increment(-1)); return; }
+          const snap = await getDoc(doc(db, 'users', id));
+          if (!snap.exists() || (snap.data() || {}).hiddenAccount) await updateDoc(ref, new FieldPath('r', id), deleteField());
+          else await updateDoc(ref, new FieldPath('r', id), window.__db.empLiteRow(snap.data()));
+          if (mode === 'new') await updateDoc(ref, 'n', increment(1));
+        } catch (e) {
+          if (e && e.code === 'not-found') return;
+          console.error('light people list', e); try { await updateDoc(ref, 'at', 0); } catch (e2) {}
+        }
+      })();
+    },
     async empLoad() {
       if (!dbReady) throw new Error('NOT_CONFIGURED');
       const snaps = await Promise.all(Array.from({ length: EMP_B }, (_, i) => getDoc(doc(db, 'config', 'emp_' + i))));
@@ -501,6 +542,7 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
     },
     // after a write to a person: copy that one person into the saved list (never throws)
     async empTouch(loginId, mode) {
+      window.__db.empLiteTouch(loginId, mode);
       try {
         const id = String(loginId), bref = doc(db, 'config', empBucketOf(id));
         if (mode === 'gone') {
@@ -14204,7 +14246,7 @@ async function loadCeoDashboard(){
     mountEmployeeOverview('employeeOverviewMountCeo');
     $('ceoWelcomeH1').textContent = `Welcome Back, ${(state.user.name||'').split(' ')[0]}! \uD83D\uDC4B`;
 
-    const users = await window.__db.listUsersOnce();
+    const users = await dashUsers();
     state.users = users;
     state.cachedRecords = null; // only fetched lazily now, by the drill-down click handler
     state.cachedMonthly = undefined; // the 12-month chart re-loads its own small data only if that section is opened
@@ -34191,5 +34233,73 @@ function apTimingText(u){
 }
 </style>
 
+<script>
+/* ---------- Dashboard people: pre-calculated light list, live from the database ----------
+   First paint reads ONE small document (no photos, no ID pictures). It stays live (a change to a person arrives by itself).
+   Photos and the full list are loaded only when something on the Dashboard needs them (a click), or when another page needs them. */
+const LTE = { unsub: null, t: 0 };
+LTE.stop = function(){ if(LTE.unsub){ try{ LTE.unsub(); }catch(e){} LTE.unsub = null; } };
+const lteRows = (d) => { const rows = Object.keys(d.r || {}).sort().map(k => d.r[k]); Object.defineProperty(rows, '__slim', { value: true, enumerable: false }); return rows; };
+async function dashUsers(){
+  const db = window.__db, admin = !!(state.user && state.user.role === 'admin');
+  if(!db.watchEmpLite) return db.listUsersOnce();
+  let first = null;
+  try{
+    LTE.stop();
+    first = await Promise.race([db.empLiteLoad().catch(() => null), new Promise(r => setTimeout(() => r(null), 8000))]);
+    if(first && first.v === 1 && first.r && Object.keys(first.r).length){
+      let stale = false;
+      if(admin){ stale = !first.at || Date.now() - first.at > 86400000; if(!stale){ try{ stale = (await db.countUsersDirectly()) !== first.n; }catch(e){} } }
+      if(!stale){
+        state.usersLite = true;
+        let skip = true;   // the first server snapshot repeats what was just read
+        LTE.unsub = db.watchEmpLite((d) => { if(skip){ skip = false; return; } LTE.changed(d); }, () => {});
+        return lteRows(first);
+      }
+    }
+  }catch(err){ console.error(err); }
+  LTE.stop(); state.usersLite = false;
+  const full = await db.listUsersOnce();
+  if(admin && db.empLiteBuild){ db.empLiteBuild(full).catch(err => console.error('light list', err)); }   // saved once, in the background; kept up to date from then on
+  return full;
+}
+let lteTimer = null;
+LTE.changed = function(d){
+  if(!state.usersLite || !d || !d.r) return;
+  clearTimeout(lteTimer); lteTimer = setTimeout(() => {
+    state.users = lteRows(d);
+    const sc = $('screen-ceo'); if(!sc || !sc.classList.contains('active')) return;
+    try{ renderEmployeeOverviewBox(state.users); renderDocumentRenewalsBox(state.users); }catch(e){ console.error(e); }
+    try{ renderAssignSummary('asumDash', 'dash', false); }catch(e){ console.error(e); }
+    try{ flrRender(); }catch(e){ console.error(e); }
+  }, 400);
+};
+let lteUp = null;
+function dashUsersFull(){
+  if(!state.usersLite) return Promise.resolve();
+  return lteUp || (lteUp = (async () => {
+    const full = await window.__db.listUsersOnce(); const cur = state.users;
+    if(Array.isArray(cur)){ cur.length = 0; full.forEach(u => cur.push(u)); try{ Object.defineProperty(cur, '__slim', { value: !!full.__slim, enumerable: false, configurable: true }); }catch(e){} } else state.users = full;
+    state.usersLite = false; LTE.stop();
+  })().finally(() => { lteUp = null; }));
+}
+// a click on something that lists people (tiles, downloads, document copies) loads the full list first, then the click goes through
+document.addEventListener('click', async (ev) => {
+  if(!state.usersLite || window.__lteGo) return;
+  const t = ev.target, box = t && t.closest && t.closest('#employeeOverviewBlock, #documentRenewalsBlock, #asumDash, #flrBox');
+  if(!box || !t.closest('button, a, [data-kind], .ceoEmpHighlight, summary, [role="button"]')) return;
+  ev.stopImmediatePropagation(); ev.preventDefault();
+  try{ toast('Loading people…'); await dashUsersFull(); }catch(err){ console.error(err); }
+  window.__lteGo = true; try{ t.click(); }finally{ setTimeout(() => { window.__lteGo = false; }, 0); }
+}, true);
+// pages that show photos get the full list; every other page loads what it needs itself (the shorter list never leaves the Dashboard)
+{ const g0 = goTo; goTo = function(key){
+  if(state.usersLite && key !== 'ceo'){
+    if(key === 'employees' || key === 'floor'){ const a = arguments, self = this; dashUsersFull().then(() => g0.apply(self, a)).catch(() => g0.apply(self, a)); return; }
+    state.usersLite = false; LTE.stop();
+  }
+  return g0.apply(this, arguments);
+}; }
+</script>
 </body>
 </html>
