@@ -34563,5 +34563,43 @@ document.addEventListener('click', async (ev) => {
 .tbFil3{ display:grid; grid-template-columns:1.1fr .9fr 1fr; gap:6px; margin:8px 0 6px; } .tbFil3 select{ width:100%; min-width:0; height:34px; font-size:12px !important; padding:0 6px !important; }
 .tbLinks{ margin:2px 0 8px; } .tbLinks a{ cursor:pointer; color:var(--primary, #4f46e5); font-size:12px; }
 </style>
+<style>
+input[type="date"].dmyOn::-webkit-datetime-edit{ opacity:0; }
+input[type="date"].dmyOn{ cursor:pointer; }
+</style>
+<script>
+/* Show every date field as DD-MM-YYYY (browser date fields follow the computer language, so we paint our own text) */
+(function(){
+  function paint(i){
+    try{
+      if(!i.offsetWidth || !i.offsetHeight) return;
+      const cs=getComputedStyle(i), v=i.value||'';
+      const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+      const txt=m? m[3]+'-'+m[2]+'-'+m[1] : 'dd-mm-yyyy';
+      const col=m? cs.color : '#9aa3b2';
+      const font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+      const h=Math.round(i.clientHeight), key=txt+'|'+col+'|'+font+'|'+h+'|'+cs.paddingLeft;
+      if(i.__dmyKey===key) return; i.__dmyKey=key;
+      const d=Math.min(window.devicePixelRatio||1,3), c=document.createElement('canvas'), x=c.getContext('2d');
+      x.font=font; const w=Math.ceil(x.measureText(txt).width)+4;
+      c.width=w*d; c.height=h*d; x.scale(d,d); x.font=font; x.fillStyle=col; x.textBaseline='middle'; x.fillText(txt,1,h/2+0.5);
+      const pl=parseFloat(cs.paddingLeft)||0;
+      i.classList.add('dmyOn');
+      i.style.backgroundImage='url('+c.toDataURL()+')';
+      i.style.backgroundRepeat='no-repeat';
+      i.style.backgroundSize=w+'px '+h+'px';
+      i.style.backgroundPosition=pl+'px center';
+    }catch(e){}
+  }
+  function sweep(){ document.querySelectorAll('input[type="date"]').forEach(paint); }
+  setInterval(sweep,400);
+  ['input','change','focusin'].forEach(ev=>document.addEventListener(ev,e=>{ if(e.target&&e.target.type==='date') paint(e.target); },true));
+  document.addEventListener('click',e=>{
+    const i=e.target; if(!i||i.type!=='date'||i.disabled||i.readOnly) return;
+    const r=i.getBoundingClientRect(); if(e.clientX < r.right-34){ try{ i.showPicker(); }catch(_){} }
+  },true);
+  sweep();
+})();
+</script>
 </body>
 </html>
