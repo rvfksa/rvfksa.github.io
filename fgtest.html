@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261130-074155">
+<meta name="rvf-build" content="20261130-074414">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -34237,64 +34237,64 @@ function apTimingText(u){
 /* ---------- Dashboard people: pre-calculated light list, live from the database ----------
    First paint reads ONE small document (no photos, no ID pictures). It stays live (a change to a person arrives by itself).
    Photos and the full list are loaded only when something on the Dashboard needs them (a click), or when another page needs them. */
-const DL = { unsub: null, t: 0 };
-DL.stop = function(){ if(DL.unsub){ try{ DL.unsub(); }catch(e){} DL.unsub = null; } };
-const dlRows = (d) => { const rows = Object.keys(d.r || {}).sort().map(k => d.r[k]); Object.defineProperty(rows, '__slim', { value: true, enumerable: false }); return rows; };
+const LTE = { unsub: null, t: 0 };
+LTE.stop = function(){ if(LTE.unsub){ try{ LTE.unsub(); }catch(e){} LTE.unsub = null; } };
+const lteRows = (d) => { const rows = Object.keys(d.r || {}).sort().map(k => d.r[k]); Object.defineProperty(rows, '__slim', { value: true, enumerable: false }); return rows; };
 async function dashUsers(){
   const db = window.__db, admin = !!(state.user && state.user.role === 'admin');
   if(!db.watchEmpLite) return db.listUsersOnce();
   let first = null;
   try{
-    DL.stop();
+    LTE.stop();
     first = await new Promise((resolve) => {
       let done = false; const t = setTimeout(() => { if(!done){ done = true; resolve(null); } }, 7000);
-      DL.unsub = db.watchEmpLite((d) => { if(!done){ done = true; clearTimeout(t); resolve(d); } else DL.changed(d); }, () => { if(!done){ done = true; clearTimeout(t); resolve(null); } });
+      LTE.unsub = db.watchEmpLite((d) => { if(!done){ done = true; clearTimeout(t); resolve(d); } else LTE.changed(d); }, () => { if(!done){ done = true; clearTimeout(t); resolve(null); } });
     });
     if(first && first.v === 1 && first.r && Object.keys(first.r).length){
       let stale = false;
       if(admin){ stale = !first.at || Date.now() - first.at > 86400000; if(!stale){ try{ stale = (await db.countUsersDirectly()) !== first.n; }catch(e){} } }
-      if(!stale){ state.usersLite = true; return dlRows(first); }
+      if(!stale){ state.usersLite = true; return lteRows(first); }
     }
   }catch(err){ console.error(err); }
-  DL.stop(); state.usersLite = false;
+  LTE.stop(); state.usersLite = false;
   const full = await db.listUsersOnce();
   if(admin && db.empLiteBuild){ db.empLiteBuild(full).catch(err => console.error('light list', err)); }   // saved once, in the background; kept up to date from then on
   return full;
 }
-let dlTimer = null;
-DL.changed = function(d){
+let lteTimer = null;
+LTE.changed = function(d){
   if(!state.usersLite || !d || !d.r) return;
-  clearTimeout(dlTimer); dlTimer = setTimeout(() => {
-    state.users = dlRows(d);
+  clearTimeout(lteTimer); lteTimer = setTimeout(() => {
+    state.users = lteRows(d);
     const sc = $('screen-ceo'); if(!sc || !sc.classList.contains('active')) return;
     try{ renderEmployeeOverviewBox(state.users); renderDocumentRenewalsBox(state.users); }catch(e){ console.error(e); }
     try{ renderAssignSummary('asumDash', 'dash', false); }catch(e){ console.error(e); }
     try{ flrRender(); }catch(e){ console.error(e); }
   }, 400);
 };
-let dlUp = null;
+let lteUp = null;
 function dashUsersFull(){
   if(!state.usersLite) return Promise.resolve();
-  return dlUp || (dlUp = (async () => {
+  return lteUp || (lteUp = (async () => {
     const full = await window.__db.listUsersOnce(); const cur = state.users;
     if(Array.isArray(cur)){ cur.length = 0; full.forEach(u => cur.push(u)); try{ Object.defineProperty(cur, '__slim', { value: !!full.__slim, enumerable: false, configurable: true }); }catch(e){} } else state.users = full;
-    state.usersLite = false; DL.stop();
-  })().finally(() => { dlUp = null; }));
+    state.usersLite = false; LTE.stop();
+  })().finally(() => { lteUp = null; }));
 }
 // a click on something that lists people (tiles, downloads, document copies) loads the full list first, then the click goes through
 document.addEventListener('click', async (ev) => {
-  if(!state.usersLite || window.__dlGo) return;
+  if(!state.usersLite || window.__lteGo) return;
   const t = ev.target, box = t && t.closest && t.closest('#employeeOverviewBlock, #documentRenewalsBlock, #asumDash, #flrBox');
   if(!box || !t.closest('button, a, [data-kind], .ceoEmpHighlight, summary, [role="button"]')) return;
   ev.stopImmediatePropagation(); ev.preventDefault();
   try{ toast('Loading people…'); await dashUsersFull(); }catch(err){ console.error(err); }
-  window.__dlGo = true; try{ t.click(); }finally{ setTimeout(() => { window.__dlGo = false; }, 0); }
+  window.__lteGo = true; try{ t.click(); }finally{ setTimeout(() => { window.__lteGo = false; }, 0); }
 }, true);
 // pages that show photos get the full list; every other page loads what it needs itself (the shorter list never leaves the Dashboard)
 { const g0 = goTo; goTo = function(key){
   if(state.usersLite && key !== 'ceo'){
     if(key === 'employees' || key === 'floor'){ const a = arguments, self = this; dashUsersFull().then(() => g0.apply(self, a)).catch(() => g0.apply(self, a)); return; }
-    state.usersLite = false; DL.stop();
+    state.usersLite = false; LTE.stop();
   }
   return g0.apply(this, arguments);
 }; }
