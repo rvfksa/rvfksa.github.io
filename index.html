@@ -25687,9 +25687,14 @@ function tkNowBox(t, id){
 function tkTableHtml0(list){
   if(!list.length) return `<div class="hrEmpty">${TK.items.length ? 'No ticket matches.' : 'No tickets yet. Press <b>New ticket</b> after you book a flight.'}</div>`;
   const act = list.filter(tkAct), up = list.filter(t => !tkAct(t) && t.st !== 'cancelled' && !tkIsPast(t)), done = list.filter(t => !tkAct(t) && (t.st === 'cancelled' || tkIsPast(t)));
-  let n = 0;
+  const all = act.concat(up, done), per = 20, key = JSON.stringify([TK.q, TK.seg, TK.pur, TK.df, TK.dt, TK.dby, all.length]);
+  if(TK.pgKey !== key){ TK.pgKey = key; TK.pg = 0; }
+  const pages = Math.max(1, Math.ceil(all.length / per)); TK.pg = Math.min(Math.max(0, TK.pg || 0), pages - 1);
+  const a0 = TK.pg * per, part = all.slice(a0, a0 + per), has = (arr) => part.filter(t => arr.indexOf(t) >= 0);
+  let n = a0;
   const g = (title, sub, arr, cls) => arr.length ? `<div class="tkGrp ${cls}"><b>${title}</b><i>${arr.length}</i><span>${sub}</span></div><div class="tkL">${arr.map(t => tkRowHtml(t, n++)).join('')}</div>` : '';
-  return g('Needs your action', 'Return ticket to book, refund to collect, or waiting for the agent', act, 'act') + g('Upcoming', 'Booked. Nothing to do until the flight', up, 'up') + g('Finished', 'Flown or cancelled. No action needed', done, 'done');
+  const pager = all.length > per ? `<div class="mpPg"><span>${a0 + 1} to ${Math.min(a0 + per, all.length)} of ${all.length}</span><span class="mpPb"><button type="button" class="pcBtnSoft sm" data-tkpg="-1" ${TK.pg <= 0 ? 'disabled' : ''}>Previous</button><b>${TK.pg + 1} / ${pages}</b><button type="button" class="pcBtnSoft sm" data-tkpg="1" ${TK.pg >= pages - 1 ? 'disabled' : ''}>Next</button></span></div>` : '';
+  return g('Needs your action', 'Return ticket to book, refund to collect, or waiting for the agent', has(act), 'act') + g('Upcoming', 'Booked. Nothing to do until the flight', has(up), 'up') + g('Finished', 'Flown or cancelled. No action needed', has(done), 'done') + pager;
 }
 function tkPartSel(t, id, label){
   if(t.kind !== 'return') return '';
@@ -31206,11 +31211,11 @@ function sxFinHist(){
 function sxReqHist(){
   const out = [];
   (SX.q || []).forEach(r => {
-    out.push({ t: Number(r.t) || 0, cells: [sxWhen(r), `<b>${skEsc(r.to)}</b> · ${sxCol(r.col)}`, '<span class="sxTag open">ASKED</span>', r.qty ? skEsc(r.qty) : '', `<span class="sxSm2 sxEll">${skEsc(r.n || '')}</span>`, sxByC(r)] });
-    if(r.st === 'done'){ const t = Number(r.doneT) || (Number(r.t) || 0) + 1; out.push({ t, cells: [sxWhen({ t: Number(r.doneT) || 0, d: r.doneD }), `<b>${skEsc(r.to)}</b> · ${sxCol(r.col)}`, '<span class="sxTag in">DONE</span>', r.qty ? skEsc(r.qty) : '', '', `<span class="sxSm2 sxEll">${skEsc(r.doneBy || '')}</span>`] }); }
+    out.push({ t: Number(r.t) || 0, cells: [sxWhen(r), `<b>${skEsc(r.to)}</b> · ${sxCol(r.col)}`, '<span class="sxTag open">ASKED</span>' + (r.ed ? ' <span class="sxSm2">edited</span>' : ''), r.qty ? skEsc(r.qty) : '', `<span class="sxSm2 sxEll">${skEsc(r.n || '')}</span>`, sxByC(r), (sxAdmin() || (String(r.by || '') === String(sxMe()) && r.st !== 'done')) ? `<button type="button" class="sxPen" data-sx="redit" data-v="${skEsc(r.id)}" title="Edit this request" aria-label="Edit this request">${sxIc('edit', 13)}</button>` : ''] });
+    if(r.st === 'done'){ const t = Number(r.doneT) || (Number(r.t) || 0) + 1; out.push({ t, cells: [sxWhen({ t: Number(r.doneT) || 0, d: r.doneD }), `<b>${skEsc(r.to)}</b> · ${sxCol(r.col)}`, '<span class="sxTag in">DONE</span>', r.qty ? skEsc(r.qty) : '', '', `<span class="sxSm2 sxEll">${skEsc(r.doneBy || '')}</span>`, ''] }); }
   });
   out.sort((a, b) => b.t - a.t);
-  return sxHistCard('rqh', 'History', [['When', ''], ['Request', '', 'k'], ['Type', '', 'a'], ['Quantity', ''], ['Note', ''], ['By', '']], out, 'No requests yet.');
+  return sxHistCard('rqh', 'History', [['When', ''], ['Request', '', 'k'], ['Type', '', 'a'], ['Quantity', ''], ['Note', ''], ['By', ''], ['', '', 'a']], out, 'No requests yet.');
 }
 
 /* ---------- Admin > Users: add one new employee by hand ---------- */
@@ -34824,5 +34829,32 @@ document.addEventListener('change', e => { if(e.target && (e.target.id === 'sxSi
 }
 </style>
 <style>.sxPen{ border:0; background:transparent; padding:4px; width:auto; height:auto; cursor:pointer; color:var(--muted); display:inline-flex; align-items:center; justify-content:center; } .sxPen:hover{ color:var(--text-strong); }</style>
+<script>
+document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-tkpg]'); if(!b || b.disabled || typeof TK === 'undefined') return; ev.preventDefault(); ev.stopPropagation(); TK.pg = (TK.pg || 0) + Number(b.dataset.tkpg); const l = document.getElementById('tkList'); if(l && typeof tkTableHtml === 'function') l.innerHTML = tkTableHtml(tkFiltered()); else if(typeof tkRender === 'function') tkRender(); if(l) l.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, true);
+</script>
+<script>
+/* Material requests: edit a request from the history (pencil) */
+(function(){
+  const _close = sxClose; sxClose = function(){ SX.redit = null; return _close(); };
+  window.sxReqEdit = function(id){
+    const r = (SX.q || []).find(x => x.id === id); if(!r) return;
+    if(!(sxAdmin() || (String(r.by || '') === String(sxMe()) && r.st !== 'done'))){ toast('Only the administrator, or the person who asked (before it is done), can edit a request'); return; }
+    sxOpenForm('req'); SX.redit = id;
+    const set = (i, v) => { const x = document.getElementById(i); if(x) x.value = v == null ? '' : v; };
+    set('sxRTo', r.to); set('sxRCol', r.col); set('sxRQty', r.qty); set('sxRN', r.n);
+    const t = document.querySelector('#sxModal .sxMT'); if(t) t.textContent = 'Edit request';
+    const b = document.querySelector('#sxModal [data-sx="savereq"]'); if(b) b.textContent = 'Save changes';
+  };
+  const _save = sxSaveReq;
+  sxSaveReq = async function(){
+    if(!SX.redit) return _save();
+    const r = (SX.q || []).find(x => x.id === SX.redit); if(!r){ SX.redit = null; return; }
+    const to = sxVal('sxRTo'), col = sxVal('sxRCol'); if(!col){ toast('Type the colour or item'); return; }
+    const old = JSON.stringify(r), next = SX.q.map(x => x.id === r.id ? Object.assign({}, x, { to, col, qty: sxVal('sxRQty'), n: sxVal('sxRN'), ed: Date.now() }) : x);
+    try{ await window.__db.invSet('sxq', { list: next }); SX.q = next; toast('Saved'); sxClose(); skRender(); }catch(err){ console.error(err); toast('Could not save'); }
+  };
+  document.addEventListener('click', ev => { const el = ev.target.closest && ev.target.closest('[data-sx="redit"]'); if(el){ ev.preventDefault(); window.sxReqEdit(el.dataset.v); } }, true);
+})();
+</script>
 </body>
 </html>
