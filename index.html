@@ -31716,18 +31716,18 @@ document.addEventListener('click', (ev) => { const el = ev.target.closest && ev.
 /* ---------- p262: one-time "clear" button in the Settings of each stock page (disappears after use) ---------- */
 const CLR = {
   raw: { name: 'Raw Yarn', pre: ['yr|', 'raw|'], ent: ['yr', 'raw'], what: 'all stock, all yarn items and all entries and history of Raw Yarn', after: 'Rewound Yarn uses the yarn items, so clear it too if you start again.' },
-  rew: { name: 'Rewound Yarn', pre: ['rew|', 'rewN|', 'rewR|', 'rewQ|', 'rewQN|', 'rewG|', 'rewT|', 'rewO|', 'rewI|', 'rewD|'], ent: ['rew'], what: 'all rewound stock and all entries and history of Rewound Yarn', after: '' },
+  rew: { again: true, name: 'Rewound Yarn', pre: ['rew|', 'rewN|', 'rewR|', 'rewQ|', 'rewQN|', 'rewG|', 'rewT|', 'rewO|', 'rewI|', 'rewD|'], ent: ['rew'], what: 'all rewound stock and all entries and history of Rewound Yarn', after: '' },
   wp: { name: 'Warp Beams', pre: ['wp|', 'wpN|', 'wpI|', 'wpD|'], ent: ['wp'], what: 'all beam stock and all entries and history of Warp Beams', after: '' },
   fst: { name: 'Finished Goods', pre: ['fl|', 'q2|', 'fc|', 'fp|', 'f2|', 'f2p|'], ent: [], what: 'all finished goods stock, all items and all entries and history (designs stay)', after: '' }
 };
 function clrSec(sec){
   const c = CLR[sec];
-  return `<details class="acSec admD" ${sxSecAttr('clr' + sec)}><summary>Clear ${c.name} (one time)</summary><div class="acSecB"><p class="sub">Removes ${c.what}, so you can start again from Excel. A backup copy is kept. This button disappears after use.</p><button type="button" class="pcBtnSoft" data-sx="clrgo" data-v="${sec}" style="color:#dc2626;">Clear ${c.name}</button></div></details>`;
+  return `<details class="acSec admD" ${sxSecAttr('clr' + sec)}><summary>${c.again ? 'Reset ' + c.name : 'Clear ' + c.name + ' (one time)'}</summary><div class="acSecB"><p class="sub">Removes ${c.what}, so you can start again from Excel. A backup copy is kept. ${c.again ? 'This button stays, so you can reset again if needed.' : 'This button disappears after use.'}</p><button type="button" class="pcBtnSoft" data-sx="clrgo" data-v="${sec}" style="color:#dc2626;">${c.again ? 'Reset' : 'Clear'} ${c.name}</button></div></details>`;
 }
-const _clrYSet = sxYSet; sxYSet = function(show){ let h = _clrYSet(show); if(sxAdmin() && CLR[SX.sfor] && !(SX.cfg.cleared || {})[SX.sfor]) h += clrSec(SX.sfor); return h; };
+const _clrYSet = sxYSet; sxYSet = function(show){ let h = _clrYSet(show); if(sxAdmin() && CLR[SX.sfor] && (CLR[SX.sfor].again || !(SX.cfg.cleared || {})[SX.sfor])) h += clrSec(SX.sfor); return h; };
 async function clrGo(sec){
-  const c = CLR[sec]; if(!c || !sxAdmin() || (SX.cfg.cleared || {})[sec] || SX.clrBusy) return;
-  if(!confirm('Clear ' + c.name + '?\n\nThis removes ' + c.what + '.' + (c.after ? '\n' + c.after : '') + '\n\nThis button works one time and then disappears. A backup copy is kept.')) return;
+  const c = CLR[sec]; if(!c || !sxAdmin() || (!c.again && (SX.cfg.cleared || {})[sec]) || SX.clrBusy) return;
+  if(!confirm('Clear ' + c.name + '?\n\nThis removes ' + c.what + '.' + (c.after ? '\n' + c.after : '') + (c.again ? '\n\nThis cannot be undone from the app. A backup copy is kept.' : '\n\nThis button works one time and then disappears. A backup copy is kept.'))) return;
   SX.clrBusy = true; toast('Clearing… please wait');
   try{
     const db = window.__db, ts = Date.now(), bak = {}, d = new Date(), months = [], fst = sec === 'fst', match = (e) => c.ent.indexOf(e && e.s) >= 0;
