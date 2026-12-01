@@ -30270,10 +30270,10 @@ async function sxFinLoad(){ const f = SX.fil, a = f.from || sxToday().slice(0, 7
 const fq1 = (e) => e.q1 != null ? Number(e.q1) || 0 : Number(e.qty) || 0, fq2 = (e) => Number(e.q2) || 0;
 /* square meters of an unrolling entry: pieces = pcs x (width x length of the size); meters = meters x width of the size */
 function fm2(e){
-  const m = String(e.size || '').match(/(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)/);
-  if(!m) return { a: 0, b: 0, ok: false, why: 'no size' };
-  const w = Number(m[1]) / 100, l = Number(m[2]) / 100, per = e.u === 'pcs' ? w * l : (e.u === 'm' ? w : 0);
-  if(!(per > 0)) return { a: 0, b: 0, ok: false, why: 'rolls' };
+  const sz = String(e.size || ''), m = sz.match(/(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)/), w1 = sz.match(/^\s*(\d+(?:\.\d+)?)\s*[xX×]?\s*$/);
+  if(!m && !w1) return { a: 0, b: 0, ok: false, why: 'no size' };
+  const w = Number(m ? m[1] : w1[1]) / 100, l = m ? Number(m[2]) / 100 : 0, per = e.u === 'pcs' ? w * l : (e.u === 'm' ? w : 0);
+  if(!(per > 0)) return { a: 0, b: 0, ok: false, why: e.u === 'pcs' ? 'no length' : 'rolls' };
   return { a: fq1(e) * per, b: fq2(e) * per, ok: true };
 }
 const fqS = (rows, u) => { const l = rows.filter(e => e.u === u); return '1st ' + sxN(l.reduce((a, e) => a + fq1(e), 0)) + ' · 2nd ' + sxN(l.reduce((a, e) => a + fq2(e), 0)); };
@@ -30405,7 +30405,7 @@ function sxOpenForm(kind){
     const o = sxFinOpts();
     sxModal('Unrolling entry', `<div class="sxF">${sxField('Date', `<input id="sxD" type="date" value="${skEsc(sxToday())}">`)}${sxField('Machine', `<select id="sxM">${sxOpt(o.ms.map(m => [m.id, m.name || m.id]), F.mc, 'Choose')}</select>`)}
       ${sxField('Item description', '<input id="sxItem" list="sxDesList" type="text" autocomplete="off" placeholder="Fills from the machine design">', 1)}
-      ${sxField('Size', sxAllSizes().length ? `<select id="sxSize">${sxOpt(sxAllSizes(), F.size, 'Choose')}</select>` : '<input id="sxSize" type="text" placeholder="e.g. 200 x 300">')}${sxField('Type', `<select id="sxType">${sxOpt(o.types, F.type, 'Choose')}</select>`)}
+      ${sxField('Size', sxAllSizes().length ? `<select id="sxSize">${sxOpt(sxAllSizes().concat([['__o', 'Other size (type it)…']]), F.size, 'Choose')}</select>` : '<input id="sxSize" type="text" placeholder="e.g. 200 x 300">')}<div class="field wide" id="sxOwnF" style="display:none;"><label>Own size in cm: width and length</label><div style="display:flex;gap:8px;"><input id="sxOw" type="number" inputmode="decimal" min="0" step="any" placeholder="Width cm"><input id="sxOl" type="number" inputmode="decimal" min="0" step="any" placeholder="Length cm"></div><div class="sxSm2" id="sxOwN">Pieces need width and length. Meters need only the width.</div></div>${sxField('Type', `<select id="sxType">${sxOpt(o.types, F.type, 'Choose')}</select>`)}
       ${sxField('From department', `<select id="sxDept">${sxOpt(o.depts, F.dept, 'Choose')}</select>`)}</div><div class="sxF">${sxField('1st quality', '<input id="sxQ1" type="number" inputmode="decimal" min="0" step="any" placeholder="0">')}${sxField('2nd quality', '<input id="sxQ2" type="number" inputmode="decimal" min="0" step="any" placeholder="0">')}
       ${sxField('In', `<select id="sxUnit">${sxOpt([['m', 'Meters'], ['pcs', 'Pcs']].concat(F.unit === 'roll' ? [['roll', 'Rolls']] : []), F.unit || 'm')}</select>`)}</div><datalist id="sxDesList">${SK.designs.map(d => `<option value="${skEsc(d.name)}">`).join('')}</datalist>`, sxSave('savefin', 'Save'));
     if(F.mc){ const e = $('sxM'); if(e && e.value) sxMachFill(e.value); }
@@ -30584,9 +30584,11 @@ async function sxSaveRw(){
 async function sxSaveFin(){
   if(!sxCan('fin')) return; const mid = sxVal('sxM'), m = (state.machines || []).find(x => String(x.id) === String(mid)), q1 = Number(sxVal('sxQ1')) || 0, q2 = Number(sxVal('sxQ2')) || 0, qty = q1 + q2, d = sxVal('sxD') || sxToday();
   if(!m){ toast('Choose the machine'); return; } if(!(qty > 0)){ toast('Type the quantity'); return; }
-  const e = { id: sxId(), t: Date.now(), d, mc: String(m.id), mcn: m.name || m.id, item: sxVal('sxItem'), size: sxVal('sxSize'), type: sxVal('sxType'), dept: sxVal('sxDept'), q1, q2, qty, u: sxVal('sxUnit') || 'm', by: sxMe(), uid: String(state.user.loginId), dl: {} };
+  const un = sxVal('sxUnit') || 'm', szv = sxSizeVal(); if(sxVal('sxSize') === '__o'){ if(!(Number(sxVal('sxOw')) > 0)){ toast('Type the width'); return; } if(un === 'pcs' && !(Number(sxVal('sxOl')) > 0)){ toast('Type the length'); return; } }
+  const e = { id: sxId(), t: Date.now(), d, mc: String(m.id), mcn: m.name || m.id, item: sxVal('sxItem'), size: szv, type: sxVal('sxType'), dept: sxVal('sxDept'), q1, q2, qty, u: sxVal('sxUnit') || 'm', by: sxMe(), uid: String(state.user.loginId), dl: {} };
   if(await sxSaveMove('f', e, false)){ sxKeep({ mc: String(m.id), size: e.size, type: e.type, dept: e.dept, unit: e.u }); toast('Saved'); sxClose(); skRender(); }
 }
+function sxSizeVal(){ const v = sxVal('sxSize'); if(v !== '__o') return v; const w = sxVal('sxOw'), l = sxVal('sxOl'); return w ? (l ? w + 'x' + l : w) : ''; }
 async function sxSaveReq(){
   const to = sxVal('sxRTo'), col = sxVal('sxRCol'); if(!col){ toast('Type the colour or item'); return; }
   const r = { id: sxId(), t: Date.now(), d: sxToday(), to, col, qty: sxVal('sxRQty'), n: sxVal('sxRN'), by: sxMe(), st: 'open' }; const next = [r].concat(SX.q).slice(0, 300);
@@ -34737,5 +34739,7 @@ input[type="date"].dmyOn{ cursor:pointer; }
 document.addEventListener('mouseover', e => { const s = e.target.closest && e.target.closest('.a2Hv'); if(!s) return; const t = T(); t.innerHTML = s.getAttribute('data-hv'); t.style.display = 'block'; const r = s.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight; let x = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)), y = r.bottom + 6; if(y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 6); t.style.left = x + 'px'; t.style.top = y + 'px'; });
 document.addEventListener('mouseout', e => { const s = e.target.closest && e.target.closest('.a2Hv'); if(s && tip) tip.style.display = 'none'; });
 })();</script>
+<script>(function(){ const tg = () => { const f = document.getElementById('sxOwnF'); if(!f) return; const sel = document.getElementById('sxSize'), u = document.getElementById('sxUnit'), on = sel && sel.value === '__o'; f.style.display = on ? '' : 'none'; const l = document.getElementById('sxOl'); if(l) l.style.display = (u && u.value === 'm') ? 'none' : ''; };
+document.addEventListener('change', e => { if(e.target && (e.target.id === 'sxSize' || e.target.id === 'sxUnit')) tg(); }); })();</script>
 </body>
 </html>
