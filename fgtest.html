@@ -30406,9 +30406,9 @@ function sxOpenForm(kind){
   } else if(kind === 'fin'){
     const o = sxFinOpts();
     sxModal('Unrolling entry', `<div class="sxF">${sxField('Date', `<input id="sxD" type="date" value="${skEsc(sxToday())}">`)}${sxField('Machine', `<select id="sxM">${sxOpt(o.ms.map(m => [m.id, m.name || m.id]), F.mc, 'Choose')}</select>`)}
-      ${sxField('Item description', '<input id="sxItem" type="text" autocomplete="off" placeholder="Type the item name. It is remembered for next time">', 1)}
+      ${sxField('Item description', '<input id="sxItem" type="text" autocomplete="off" placeholder="Type the item name">', 1)}
       ${sxField('Size', sxAllSizes().length ? `<select id="sxSize">${sxOpt(sxAllSizes().concat([['__o', 'Other size (type it)…']]), F.size, 'Choose')}</select>` : '<input id="sxSize" type="text" placeholder="e.g. 200 x 300">')}<div class="field wide" id="sxOwnF" style="display:none;"><label>Own size in cm: width and length</label><div style="display:flex;gap:8px;"><input id="sxOw" type="number" inputmode="decimal" min="0" step="any" placeholder="Width cm"><input id="sxOl" type="number" inputmode="decimal" min="0" step="any" placeholder="Length cm"></div><div class="sxSm2" id="sxOwN">Pieces need width and length. Meters need only the width.</div></div>${sxField('Type', `<select id="sxType">${sxOpt(o.types, F.type, 'Choose')}</select>`)}
-      ${sxField('Colour', '<input id="sxCol" list="sxColList" type="text" autocomplete="off" placeholder="Choose, or type a new one">')}</div><div class="sxF">${sxField('1st quality', '<input id="sxQ1" type="number" inputmode="decimal" min="0" step="any" placeholder="0">')}${sxField('2nd quality', '<input id="sxQ2" type="number" inputmode="decimal" min="0" step="any" placeholder="0">')}
+      ${sxField('Colour', '<input id="sxCol" list="sxColList" type="text" autocomplete="off" placeholder="Choose, or type a new one">', 1)}</div><div class="sxF">${sxField('1st quality', '<input id="sxQ1" type="number" inputmode="decimal" min="0" step="any" placeholder="0">')}${sxField('2nd quality', '<input id="sxQ2" type="number" inputmode="decimal" min="0" step="any" placeholder="0">')}
       ${sxField('In', `<select id="sxUnit">${sxOpt([['m', 'Meters'], ['pcs', 'Pcs']].concat(F.unit === 'roll' ? [['roll', 'Rolls']] : []), F.unit || 'm')}</select>`)}</div><datalist id="sxColList">${sxColors().map(c => `<option value="${skEsc(c)}">`).join('')}</datalist>`, sxSave('savefin', 'Save'));
     if(F.mc){ const e = $('sxM'); if(e && e.value) sxMachFill(e.value); }
   }
@@ -34812,5 +34812,13 @@ document.addEventListener('change', e => { if(e.target && (e.target.id === 'sxSi
   document.addEventListener('change', e => { if(e.target && e.target.id === 'sxType') window.sxUphTg(); });
 })();
 </script>
+<style>
+/* phones: bigger text in Stock boxes so the phone does not zoom in when a box is tapped; easier to tap */
+@media (max-width:820px){
+  #stockMount input, #stockMount select, #stockMount textarea, #sxModal input, #sxModal select, #sxModal textarea, .sxF .field input, .sxF .field select{ font-size:16px !important; }
+  .sxF .field input, .sxF .field select{ height:44px !important; }
+  #stockMount .sxQ{ height:40px !important; }
+}
+</style>
 </body>
 </html>
