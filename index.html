@@ -23890,8 +23890,12 @@ function a2CatPay(r, cs){
     const gname = c.g ? c.g.name : 'No pay group', rt = Math.round(avg * 1e4) / 1e4, pc = Math.round(ratio * 1000) / 10, full = days >= W, dtxt = a2N1(days) + (days === 1 ? ' day' : ' days');
     let base = a2TRow('1. What he ran in this group', '', 'sec');
     c.mc.forEach(m => { base += a2TRow(a2McName(m.m), m.d + (m.d === 1 ? ' day' : ' days') + ', ' + a2Nf(m.p) + ' picks'); });
-    base += a2TRow('Days counted in this group', dtxt) + (cs.length > 1 ? a2TRow('A day when his machines are a full job or more counts by the part of the job in this group (machines in this group / ' + a2Looms(c.g) + ' machines of a full operator). A day with less than a full job counts as one plain day.', '', 'n') : '')
-      + a2TRow('Picks in this group', a2Nf(c.P), 'sec')
+    { const md = Math.max.apply(null, c.mc.map(m => m.d || 0)), sd = c.mc.reduce((t, m) => t + (m.d || 0), 0), L = a2Looms(c.g), mpd = md ? sd / md : 0;
+      if(cs.length > 1 && md){ const same = Math.abs(days - md) < 0.06;
+        base += a2TRow('Days he worked in this group', md + (md === 1 ? ' day' : ' days')) + a2TRow('Machines he ran each day (a full operator runs ' + L + ')', a2N1(mpd) + ' of ' + L)
+          + a2TRow(same ? 'Counted days (he ran less than a full job, so each day counts as 1)' : 'Counted days = days x machines / ' + L, dtxt, 'sec'); }
+      else base += a2TRow('Days counted in this group', dtxt); }
+    base += a2TRow('Picks in this group', a2Nf(c.P), 'sec')
       + a2TRow('2. The benchmark is for a full month (' + W + ' working days)', '', 'sec')
       + a2TRow('His picks for a full month at his own pace', full ? 'full month: ' + a2Nf(probable) : a2Nf(c.P) + ' / ' + a2N1(days) + ' days x ' + W + ' = ' + a2Nf(probable), 'sec');
     ph += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('3. Table for ' + a2Nf(probable) + ' picks', rt > 0 ? 'level ' + a2Nf(lv) + ', rate ' + rt : 'level ' + a2Nf(lv) + ': no premium reached', 'sec')}${a2TRow('4. Premium', rt > 0 ? a2Nf(c.P) + ' picks x ' + rt + ' = ' + a2Nf(prem) : '0', 'b')}</table>`;
