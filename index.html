@@ -29595,6 +29595,7 @@ async function skLoadMonth(){
   if(SK.mvLoaded) return;
   try{ const d = await window.__db.invGet('mv_' + dateToStr(new Date()).slice(0, 7)); SK.mv = (d && d.entries) || []; SK.mvLoaded = true; }catch(e){ console.error(e); }
 }
+function skCanDes(){ return skCanAdd() || (typeof sxCan === 'function' && sxCan('dz')); }
 function skCanAdd(){ return !!(state.user && (state.user.role === 'admin' || state.user.role === 'supervisor')); }
 function skDesignId(name){ name = String(name || '').trim(); if(!name) return ''; let d = SK.designs.find(x => String(x.name).toLowerCase() === name.toLowerCase()); if(!d){ d = Object.assign({ id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), name, ar: '', code: '', picks: 0 }, skStamp(true)); SK.designs.push(d); SK._nd = true; } return d.id; }
 function skCover(i){ // days the stock will last, from this month's average OUT per day
@@ -29736,7 +29737,7 @@ async function skUndo(id, mk){
 /* ---- designs ---- */
 function skDesHtml(){
   const admin = skIsAdmin();
-  let h = `<div class="skBar"><input id="skQ" class="skSearch" type="text" placeholder="Search designs…" value="${skEsc(SK.q)}">${skCanAdd() ? '<span class="grow"></span><button class="pcBtnMain sm" data-sk="newdes">+ New design</button>' : ''}</div>`;
+  let h = `<div class="skBar"><input id="skQ" class="skSearch" type="text" placeholder="Search designs…" value="${skEsc(SK.q)}">${skCanDes() ? '<span class="grow"></span><button class="pcBtnMain sm" data-sk="newdes">+ New design</button>' : ''}</div>`;
   const q = SK.q.trim().toLowerCase();
   const l = SK.designs.filter(d => !q || (d.name + ' ' + (d.ar || '') + ' ' + (d.code || '')).toLowerCase().includes(q));
   if(!l.length) return h + '<div class="skEmpty">No designs yet.' + (admin ? '<br>Add a design, then add its colours and photos.' : '') + '</div>';
@@ -29918,6 +29919,7 @@ function skDesignForm(id){
     <div style="margin-top:14px;display:flex;gap:8px;"><button class="pcBtnMain" data-sk="savedes" data-v="${skEsc(id || '')}" style="flex:1;">Save</button></div></div>`);
 }
 async function skSaveDesign(id){
+  if(!skCanDes()){ toast('You do not have permission to change designs'); return; }
   const name = $('sdN').value.trim(); if(!name){ toast('Type a name'); return; }
   const o = { name, ar: $('sdA').value.trim(), code: $('sdC').value.trim(), picks: Number($('sdP').value) || 0 };
   if(id){ Object.assign(skDesign(id), o, skStamp()); } else SK.designs.push(Object.assign({ id: 'd' + Date.now().toString(36) }, o, skStamp(true)));
@@ -30038,11 +30040,11 @@ const sxMe = () => (state.user && (state.user.name || state.user.loginId)) || ''
 const sxAdmin = () => !!(state.user && state.user.role === 'admin');
 const SX_PK = { trk: 'stk_trk', mp: 'stk_mp', dz: 'stk_dz', raw: 'stk_raw', rew: 'stk_rew', wp: 'stk_wp', fin: 'stk_fin', fst: 'stk_fst', req: 'stk_req' };
 function sxForce(p){ if(p === 'dz'){ SX.mpt = 'des'; p = 'mp'; } else if(p === 'mp') SX.mpt = 'mach'; SX.sfor = ''; SX.force = p || ''; SX.tab = p || 'dash'; SK.tab = SX.tab; }
-function sxCan(stage){ if(sxAdmin()) return true; try{ if(SX_PK[stage] && userPages(state.user).includes(SX_PK[stage])) return true; }catch(e){} const as = SX.cfg.assign || {}; let a = as[stage]; if((stage === 'rew' || stage === 'wp') && a === undefined) a = as.rw; a = a || []; const me = String(state.user && state.user.loginId); if(stage === 'set' || stage === 'mach') return a.indexOf(me) >= 0; if(stage === 'req') return a.length ? a.indexOf(me) >= 0 : true; return a.length ? a.indexOf(me) >= 0 : !!(state.user && state.user.role === 'supervisor'); }
-const SX_PG = [['trk', 'Yarn track', 'Where the yarn went: raw store, rewinding, rewound stock and weaving, step by step', 'trk'], ['raw', 'Raw yarn', 'Yarn in the store: what came in, what went out, how much is left and for how many days', 'raw'], ['rew', 'Rewound yarn', 'Yarn rewound onto bobbins, and yarn recovered from weaving', 'rew'], ['wp', 'Warp beams', 'Warp beams made and used', 'wp'], ['fin', 'Unrolling report', 'Rolls from weaving are unrolled, repacked and counted by category in pieces and metres', 'fin'], ['fst', 'Finished goods', 'Carpets and Rugs, VIP, Upholstery and 2nd quality ready for sale', 'fst'], ['req', 'Material requests', 'Requests from the weaving manager', 'req'], ['mp', 'Machine plan', 'Which design and colour runs on each machine, with its category, and the list of designs with samples', 'mach'], ['dz', 'Designs', 'Design codes and samples, stock and where each design is running', 'mach'], ['dm', 'Machines and designs', 'Which design runs on which machine', 'mach'], ['set', 'Settings', 'Lists, truck size, minimums and who enters what', 'set']];
+function sxCan(stage){ if(sxAdmin()) return true; try{ if(SX_PK[stage] && userPages(state.user).includes(SX_PK[stage])) return true; }catch(e){} const as = SX.cfg.assign || {}; let a = as[stage]; if((stage === 'rew' || stage === 'wp') && a === undefined) a = as.rw; a = a || []; const me = String(state.user && state.user.loginId); if(stage === 'mp' || stage === 'dz') return a.indexOf(me) >= 0 || (as.mach || []).indexOf(me) >= 0; if(stage === 'set' || stage === 'mach') return a.indexOf(me) >= 0; if(stage === 'req') return a.length ? a.indexOf(me) >= 0 : true; return a.length ? a.indexOf(me) >= 0 : !!(state.user && state.user.role === 'supervisor'); }
+const SX_PG = [['trk', 'Yarn track', 'Where the yarn went: raw store, rewinding, rewound stock and weaving, step by step', 'trk'], ['raw', 'Raw yarn', 'Yarn in the store: what came in, what went out, how much is left and for how many days', 'raw'], ['rew', 'Rewound yarn', 'Yarn rewound onto bobbins, and yarn recovered from weaving', 'rew'], ['wp', 'Warp beams', 'Warp beams made and used', 'wp'], ['fin', 'Unrolling report', 'Rolls from weaving are unrolled, repacked and counted by category in pieces and metres', 'fin'], ['fst', 'Finished goods', 'Carpets and Rugs, VIP, Upholstery and 2nd quality ready for sale', 'fst'], ['req', 'Material requests', 'Requests from the weaving manager', 'req'], ['mp', 'Machine plan', 'Which design and colour runs on each machine, with its category, and the list of designs with samples', 'mp'], ['dz', 'Designs', 'Design codes and samples, stock and where each design is running', 'dz'], ['dm', 'Machines and designs', 'Which design runs on which machine', 'mp'], ['set', 'Settings', 'Lists, truck size, minimums and who enters what', 'set']];
 const sxPriv = () => sxAdmin() || !!(state.user && state.user.role === 'supervisor');
 function sxSee(pg){ if(pg === 'set') return sxAdmin() || sxCan('set'); if(sxPriv()) return true; const p = SX_PG.find(x => x[0] === pg); return !!p && sxCan(p[3]); }
-function sxWho(stage){ const as = SX.cfg.assign || {}; let a = as[stage]; if((stage === 'rew' || stage === 'wp') && a === undefined) a = as.rw; a = a || []; if(!a.length) return stage === 'req' ? 'Everybody' : (stage === 'set' || stage === 'mach') ? 'Administrator' : 'Administrator and supervisors'; return a.map(id => { const u = (state.users || []).find(x => String(x.loginId) === String(id)); return u ? u.name : id; }).join(', '); }
+function sxWho(stage){ const as = SX.cfg.assign || {}; let a = as[stage]; if((stage === 'rew' || stage === 'wp') && a === undefined) a = as.rw; a = a || []; if(!a.length) return stage === 'req' ? 'Everybody' : (stage === 'set' || stage === 'mach' || stage === 'mp' || stage === 'dz') ? 'Administrator' : 'Administrator and supervisors'; return a.map(id => { const u = (state.users || []).find(x => String(x.loginId) === String(id)); return u ? u.name : id; }).join(', '); }
 const sxOpt = (list, val, first) => (first == null ? '' : `<option value="">${skEsc(first)}</option>`) + list.map(x => { const v = Array.isArray(x) ? x[0] : x, l = Array.isArray(x) ? x[1] : x; return `<option value="${skEsc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${skEsc(l)}</option>`; }).join('');
 const sxVal = (id) => { const e = $(id); return e ? String(e.value).trim() : ''; };
 function sxColours(){ const s = {}; skColours().forEach(c => { s[String(c).toLowerCase()] = c; }); Object.keys(SX.bal).forEach(k => { const p = k.split('|'); if(p[0] === 'raw' || p[0] === 'rew' || p[0] === 'wp'){ const c = p[0] === 'raw' ? p[2] : p[1]; if(c && !s[c.toLowerCase()]) s[c.toLowerCase()] = c; } }); return Object.keys(s).map(k => s[k]).sort((a, b) => a.localeCompare(b)); }
@@ -30460,7 +30462,7 @@ async function sxFsSave(id, k){
 
 /* ---------- Settings: same look as Admin (collapsible sections, Add row, small list rows) ---------- */
 const SX_LISTS = [['stores', 'Stores', 'Where raw weft is kept.', 'e.g. Store 4'], ['cats', 'Weft categories', 'Shown when you enter raw weft.', 'e.g. Gama'], ['dests', 'Raw weft goes to', 'Shown when raw weft goes OUT.', 'e.g. Rewinding'], ['sizesC', 'Carpet sizes (cm)', 'Sizes for carpets. Used when you add a carpet and in the filter.', 'e.g. 140x200'], ['sizesM', 'Prayer mat sizes (cm)', 'Sizes for prayer mats (also VIP). Used when you add one and in the filter.', 'e.g. 70x115'], ['sizes', 'Other sizes (Finishing)', 'Extra sizes shown in Finishing. Carpet and prayer mat sizes are added automatically.', 'e.g. 200 x 300'], ['bundleSz', 'Bundle sizes (pcs)', 'Pieces in one bundle. You choose one when stock comes IN.', 'e.g. 25'], ['types', 'Types', 'VL, MR, VIP and so on.', 'e.g. VL'], ['depts', 'Departments for finishing', 'Which department finished the carpet.', 'e.g. RVF'], ['fcols', 'Unrolling colours', 'Colours for the Unrolling entry. A new colour you type there is added here by itself, so nobody types it twice. Delete a wrong one here.', 'e.g. Green']];
-const SX_ASG = [['raw', 'Raw yarn'], ['rew', 'Rewound yarn'], ['wp', 'Warp beams'], ['fin', 'Unrolling report'], ['fst', 'Finished goods'], ['req', 'Material requests (weaving manager)'], ['mach', 'Change the design on a machine'], ['set', 'Change these settings']];
+const SX_ASG = [['raw', 'Raw yarn'], ['rew', 'Rewound yarn'], ['wp', 'Warp beams'], ['fin', 'Unrolling report'], ['fst', 'Finished goods'], ['req', 'Material requests (weaving manager)'], ['mp', 'Machine plan: change the design and colour on a machine'], ['dz', 'Designs: add and change designs'], ['set', 'Change these settings']];
 const sxIcB = (a, ic, t, extra) => `<button type="button" class="mini-icon-btn${extra || ''}" data-sx="${a}" title="${t}">${sxIc(ic, 13)}</button>`;
 function sxSecAttr(k){ const o = SX.open || {}; return `data-sec="${k}" ${o[k] || (SX.sfor && !(k in o)) ? 'open' : ''}`; }
 function sxListSec(key, title, hint, ph){
@@ -30479,7 +30481,7 @@ function sxItemsSec(){
   return `<details class="acSec admD" ${sxSecAttr('items')}><summary>Items</summary><div class="acSecB"><p class="sub">Add a new item, or pick one to change its code, size, colour, designs or truck capacity.</p><div class="sxTop">${adm ? `<select id="sxEdSel" class="sxPs" style="flex:1 1 220px;max-width:380px;">${sxOpt(opts, '', 'Choose an item to change')}</select><button type="button" class="pcBtnSoft sm" data-sx="editsel">Change</button>` : ''}${skCanAdd() ? `<button type="button" class="pcBtnMain sm" data-sk="newitem">${sxIc('plus', 14)}<span>New item</span></button>` : ''}</div><p class="sub" style="margin-top:8px;">${all.length} items saved. An item shows in Finished store only after stock is added.</p></div></details>`;
 }
 const SX_SM = { raw: ['stores', 'cats', 'dests', 'mins'], rew: [], wp: [], fin: ['sizes', 'types', 'depts', 'fcols'], fst: ['items', 'sizesC', 'sizesM', 'types', 'bundleSz', 'roll', 'truck', 'up'], req: [], dm: [] };
-const SX_SW = { raw: ['raw'], rew: ['rew'], wp: ['wp'], fin: ['fin'], fst: ['fst'], req: ['req'], dm: ['mach'] };
+const SX_SW = { raw: ['raw'], rew: ['rew'], wp: ['wp'], fin: ['fin'], fst: ['fst'], req: ['req'], mp: ['mp'], dz: ['dz'], dm: ['mp', 'dz'] };
 function sxSetHtml(){
   if(!SX.cfg.bundleSz) SX.cfg.bundleSz = ['10', '16', '20', '25', '50'];
   if(!(sxAdmin() || sxCan('set'))) return sxEmpty('Only the administrator or the people chosen for settings can change these.');
@@ -30607,7 +30609,7 @@ function sxDl(kind){
   else if(kind === 'stock'){ const b = document.querySelector('[data-sk="dl"][data-v="stock"]'); if(b) b.click(); else if(typeof skDl === 'function') skDl('stock'); }
 }
 /* design changes on a machine: the people chosen in Settings can do it (history is kept in the machine plan log) */
-function skCanMach(){ return skIsAdmin() || sxCan('mach'); }
+function skCanMach(){ return skIsAdmin() || sxCan('mp'); }
 
 function sxXToggle(){ const g = $('sfG') ? $('sfG').value : '', kd = $('sfXkind') ? $('sfXkind').value : '', tok = ' ' + g + ' ' + (g === 'q2' ? (kd === 'up' ? 'q2up' : 'q2mat') : '') + ' '; document.querySelectorAll('#skModal .sxXg').forEach(e => { e.style.display = e.dataset.for.split(' ').some(t => tok.indexOf(' ' + t + ' ') >= 0) ? '' : 'none'; }); const dl = $('sxSzL'); if(dl){ const l = g === 'vip' || kd === 'mat' ? (SX.cfg.sizesM || []) : g === 'up' || kd === 'up' ? [] : (SX.cfg.sizesC || []); dl.innerHTML = l.map(s => `<option value="${skEsc(sxFmtSize(s))}">`).join(''); } }
 (function(){ const o = skItemForm; skItemForm = function(){ const r = o.apply(this, arguments); sxXToggle(); return r; }; })();
@@ -30880,7 +30882,7 @@ function sxDzHtml(){
   let rows = all.filter(r => (!F.run || (F.run === 'yes') === (r.mc.length > 0)) && (!F.stk || r.tot > 0) && (!q || (r.d.name + ' ' + (r.d.ar || '') + ' ' + (r.d.code || '')).toLowerCase().indexOf(q) >= 0));
   const byName = (a, b) => String(a.d.name).localeCompare(String(b.d.name));
   rows.sort(mode === 'code' ? (a, b) => String(a.d.code || '~').localeCompare(String(b.d.code || '~'), undefined, { numeric: true }) || byName(a, b) : mode === 'big' ? (a, b) => (b.tot - a.tot) || byName(a, b) : mode === 'run' ? (a, b) => (b.mc.length - a.mc.length) || byName(a, b) : byName);
-  let h = sxTop(mpTabsHtml() + sxSearch('sxDq', SX.dq, 'Search design name or code…') + sxFilt('dz', flds) + ySortBtn('dz', ['name', 'code', 'big', 'run']) + sxDlBtn('dz') + (skCanAdd() ? `<button type="button" class="pcBtnMain sm" data-sk="newdes" title="New design">${sxIc('plus', 14)}<span class="sxAddL">New design</span></button>` : ''));
+  let h = sxTop(mpTabsHtml() + sxSearch('sxDq', SX.dq, 'Search design name or code…') + sxFilt('dz', flds) + ySortBtn('dz', ['name', 'code', 'big', 'run']) + sxDlBtn('dz') + (skCanDes() ? `<button type="button" class="pcBtnMain sm" data-sk="newdes" title="New design">${sxIc('plus', 14)}<span class="sxAddL">New design</span></button>` : '') + sxGear('dz'));
   const mcn = (r) => r.mc.map(k => ((state.machines || []).find(m => String(m.id) === String(k)) || {}).name || k).join(', ');
   const body = rows.map((r, i) => {
     const sub = [r.d.ar, r.d.code ? 'Code ' + r.d.code : ''].filter(Boolean).map(skEsc).join(' · ');
@@ -31022,7 +31024,7 @@ function mpPanelHtml(){
 skFloorSvg = function(dept, first){
   const canEd = typeof skCanMach === 'function' && skCanMach(), edit = !!(SX.mpEdit && canEd), F = sxFget('mp'), n = mpoBadge();
   const seg = `<div class="seg">${['RVF', 'SSTM'].map(d => `<button type="button" class="${(F.dept === 'SSTM' ? 'SSTM' : 'RVF') === d ? 'active' : ''}" data-mpo="dept:${d}">${d}</button>`).join('')}</div>`;
-  const bar = first ? `<div class="asumTop flrTop"><button type="button" class="iconBtn${MPO.open || n ? ' on' : ''}" data-mpo="open" title="Filters" aria-label="Filters" aria-expanded="${MPO.open ? 'true' : 'false'}">${FLR_IC_FILTER}${n ? `<span class="iconBadge">${n}</span>` : ''}</button>${seg}<span style="flex:1;"></span><button type="button" class="pillBtn" data-mp="pdf" title="Download as PDF" aria-label="Download PDF">${FLR_IC_DL}PDF</button><button type="button" class="pillBtn" data-mp="xls" title="Download as Excel" aria-label="Download Excel">${FLR_IC_DL}Excel</button>${canEd ? `<button type="button" class="pillBtn${edit ? ' on' : ''}" data-sx="mpedit" title="${edit ? 'Finish editing' : 'Change the design on a machine'}">${edit ? MP_IC_OK + 'Done' : MP_IC_EDIT + 'Edit'}</button>` : ''}</div>${MPO.open ? mpPanelHtml() : ''}` : '';
+  const bar = first ? `<div class="asumTop flrTop"><button type="button" class="iconBtn${MPO.open || n ? ' on' : ''}" data-mpo="open" title="Filters" aria-label="Filters" aria-expanded="${MPO.open ? 'true' : 'false'}">${FLR_IC_FILTER}${n ? `<span class="iconBadge">${n}</span>` : ''}</button>${seg}<span style="flex:1;"></span><button type="button" class="pillBtn" data-mp="pdf" title="Download as PDF" aria-label="Download PDF">${FLR_IC_DL}PDF</button><button type="button" class="pillBtn" data-mp="xls" title="Download as Excel" aria-label="Download Excel">${FLR_IC_DL}Excel</button>${sxGear('mp')}${canEd ? `<button type="button" class="pillBtn${edit ? ' on' : ''}" data-sx="mpedit" title="${edit ? 'Finish editing' : 'Change the design on a machine'}">${edit ? MP_IC_OK + 'Done' : MP_IC_EDIT + 'Edit'}</button>` : ''}</div>${MPO.open ? mpPanelHtml() : ''}` : '';
   return `<div class="card" style="margin-bottom:22px;">${bar}<div style="overflow-x:auto;">${mpSvg(mpModel(dept), edit)}</div></div>`;
 };
 async function mpPdf(){
@@ -31183,11 +31185,11 @@ document.addEventListener('click', (ev) => { const el = ev.target.closest && ev.
 /* Unrolling: added and removed */
 function sxFinHist(){
   const ym = sxYm(), out = [];
-  const row = (e, t, by, rem) => ({ t, cells: [sxWhen({ t, d: rem ? sxTodayOf(t) : e.d }), `<b>${skEsc(e.mcn || '')}</b>`, rem ? '<span class="sxTag out">REMOVED</span>' : '<span class="sxTag in">ADDED</span>', `<b>${sxN(e.qty)}</b> <small>${e.u === 'm' ? 'm' : e.u === 'pcs' ? 'pcs' : 'roll'}</small>` + (fq2(e) ? `<small class="sxSm">1st ${sxN(fq1(e))} · 2nd ${sxN(fq2(e))}</small>` : ''), `<span class="sxSm2 sxEll">${skEsc([e.item, e.size, e.type, e.dept].filter(Boolean).join(' · '))}</span>`, `<span class="sxSm2 sxEll">${skEsc(by || '')}</span>`] });
-  sxEnt('f', ym).forEach(e => out.push(row(e, Number(e.t) || 0, e.by)));
+  const row = (e, t, by, rem, live) => ({ t, cells: [sxWhen({ t, d: rem ? sxTodayOf(t) : e.d }), `<b>${skEsc(e.mcn || '')}</b>`, rem ? (e.ed ? '<span class="sxTag open">EDITED</span>' : '<span class="sxTag out">REMOVED</span>') : '<span class="sxTag in">ADDED</span>' + (e.edOf ? ' <span class="sxSm2">edited</span>' : ''), `<b>${sxN(e.qty)}</b> <small>${e.u === 'm' ? 'm' : e.u === 'pcs' ? 'pcs' : 'roll'}</small>` + (fq2(e) ? `<small class="sxSm">1st ${sxN(fq1(e))} · 2nd ${sxN(fq2(e))}</small>` : ''), `<span class="sxSm2 sxEll">${skEsc([e.item, e.size, e.type, e.dept].filter(Boolean).join(' · '))}</span>`, `<span class="sxSm2 sxEll">${skEsc(by || '')}</span>`, (live && (sxAdmin() || String(e.uid) === String(state.user && state.user.loginId))) ? `<button type="button" class="mini-icon-btn" data-sx="fedit" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Edit this entry" aria-label="Edit this entry">${sxIc('edit', 13)}</button>` : ''] });
+  sxEnt('f', ym).forEach(e => out.push(row(e, Number(e.t) || 0, e.by, 0, 1)));
   sxHEnsure().filter(h => h.p === 'f' && h.e).forEach(h => { out.push(row(h.e, Number(h.e.t) || 0, h.e.by)); out.push(row(h.e, h.t, h.by, 1)); });
   out.sort((a, b) => b.t - a.t);
-  return sxHistCard('fnh', 'History', [['When', ''], ['Machine', '', 'k'], ['Type', '', 'a'], ['Quantity', '', 'r'], ['Details', ''], ['By', '']], out);
+  return sxHistCard('fnh', 'History', [['When', ''], ['Machine', '', 'k'], ['Type', '', 'a'], ['Quantity', '', 'r'], ['Details', ''], ['By', ''], ['', '', 'a']], out);
 }
 /* Material requests: asked and done */
 function sxReqHist(){
@@ -34744,5 +34746,32 @@ document.addEventListener('mouseout', e => { const s = e.target.closest && e.tar
 })();</script>
 <script>(function(){ const tg = () => { const f = document.getElementById('sxOwnF'); if(!f) return; const sel = document.getElementById('sxSize'), u = document.getElementById('sxUnit'), on = sel && sel.value === '__o'; f.style.display = on ? '' : 'none'; const l = document.getElementById('sxOl'); if(l) l.style.display = (u && u.value === 'm') ? 'none' : ''; };
 document.addEventListener('change', e => { if(e.target && (e.target.id === 'sxSize' || e.target.id === 'sxUnit')) tg(); }); })();</script>
+<script>
+/* Unrolling history: edit an entry. The old line stays in the history as EDITED, the new line is added. */
+(function(){
+  const _close = sxClose; sxClose = function(){ SX.fedit = null; return _close(); };
+  const _move = sxSaveMove;
+  sxSaveMove = async function(p, e, strict){
+    const fe = SX.fedit; if(p !== 'f' || !fe) return _move(p, e, strict);
+    const old = sxEnt('f', fe.ym).find(x => x.id === fe.id); e.edOf = fe.id;
+    const ok = await _move(p, e, strict);
+    if(ok && old){ try{ SX.bal = await window.__db.sxUndo('f_' + fe.ym, fe.id); SX.mc['f_' + fe.ym] = sxEnt('f', fe.ym).filter(x => x.id !== fe.id); await sxHAppend({ t: Date.now(), by: sxMe(), p: 'f', e: Object.assign(sxHSnap(old), { ed: 1 }) }); }catch(err){ console.error(err); toast('Saved, but the old line could not be replaced'); } SX.fedit = null; }
+    return ok;
+  };
+  window.sxFinEdit = function(id, ym){
+    const old = sxEnt('f', ym).find(x => x.id === id); if(!old) return;
+    if(!(sxAdmin() || String(old.uid) === String(state.user && state.user.loginId))){ toast('Only the administrator or the person who entered it can edit it'); return; }
+    sxOpenForm('fin'); SX.fedit = { id, ym };
+    const set = (i, v) => { const x = document.getElementById(i); if(x) x.value = v == null ? '' : v; };
+    set('sxD', old.d); set('sxM', old.mc); set('sxItem', old.item); set('sxType', old.type); set('sxCol', old.col); set('sxQ1', old.q1 || ''); set('sxQ2', old.q2 || ''); set('sxUnit', old.u === 'roll' ? 'm' : old.u);
+    const sel = document.getElementById('sxSize');
+    if(sel){ if(Array.prototype.some.call(sel.options, o => o.value === old.size)) sel.value = old.size; else if(old.size){ sel.value = '__o'; const m = String(old.size).match(/(\d+(?:\.\d+)?)\s*[xX×]?\s*(\d+(?:\.\d+)?)?/); set('sxOw', m ? m[1] : ''); set('sxOl', m && m[2] ? m[2] : ''); } sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    const u = document.getElementById('sxUnit'); if(u) u.dispatchEvent(new Event('change', { bubbles: true }));
+    const t = document.querySelector('#sxModal .sxMT'); if(t) t.textContent = 'Edit unrolling entry';
+    const b = document.querySelector('#sxModal [data-sx="savefin"]'); if(b) b.textContent = 'Save changes';
+  };
+  document.addEventListener('click', ev => { const el = ev.target.closest && ev.target.closest('[data-sx="fedit"]'); if(el){ ev.preventDefault(); window.sxFinEdit(el.dataset.v, el.dataset.ym); return; } const ad = ev.target.closest && ev.target.closest('[data-sx="add"][data-v="fin"]'); if(ad) SX.fedit = null; }, true);
+})();
+</script>
 </body>
 </html>
