@@ -23890,16 +23890,18 @@ function a2CatPay(r, cs){
     const gname = c.g ? c.g.name : 'No pay group', rt = Math.round(avg * 1e4) / 1e4, pc = Math.round(ratio * 1000) / 10, full = days >= W, dtxt = a2N1(days) + (days === 1 ? ' day' : ' days');
     let base = a2TRow('1. What he ran in this group', '', 'sec');
     c.mc.forEach(m => { base += a2TRow(a2McName(m.m), m.d + (m.d === 1 ? ' day' : ' days') + ', ' + a2Nf(m.p) + ' picks'); });
-    { const md = Math.max.apply(null, c.mc.map(m => m.d || 0)), sd = c.mc.reduce((t, m) => t + (m.d || 0), 0), L = a2Looms(c.g), mpd = md ? sd / md : 0;
-      if(cs.length > 1 && md){ const same = Math.abs(days - md) < 0.06;
-        base += a2TRow('Days he worked in this group', md + (md === 1 ? ' day' : ' days')) + a2TRow('Machines he ran each day (a full operator runs ' + L + ')', a2N1(mpd) + ' of ' + L)
-          + a2TRow(same ? 'Counted days (he ran less than a full job, so each day counts as 1)' : 'Counted days = days x machines / ' + L, dtxt, 'sec'); }
-      else base += a2TRow('Days counted in this group', dtxt); }
-    base += a2TRow('Picks in this group', a2Nf(c.P), 'sec')
-      + a2TRow('2. The benchmark is for a full month (' + W + ' working days)', '', 'sec')
-      + a2TRow('His picks for a full month at his own pace', full ? 'full month: ' + a2Nf(probable) : a2Nf(c.P) + ' / ' + a2N1(days) + ' days x ' + W + ' = ' + a2Nf(probable), 'sec');
-    ph += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('3. Table for ' + a2Nf(probable) + ' picks', rt > 0 ? 'level ' + a2Nf(lv) + ', rate ' + rt : 'level ' + a2Nf(lv) + ': no premium reached', 'sec')}${a2TRow('4. Premium', rt > 0 ? a2Nf(c.P) + ' picks x ' + rt + ' = ' + a2Nf(prem) : '0', 'b')}</table>`;
-    xh += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow('3. Extra money in the table for ' + a2Nf(probable) + ' picks', exFull > 0 ? a2Nf(exFull) : 'no step reached', 'sec')}${full ? '' : a2TRow('4. His part of the month', a2N1(days) + ' / ' + W + ' = ' + pc + '%', 'sec')}${a2TRow(full ? '4. Extra money' : '5. Extra money', exFull > 0 ? (full ? a2Nf(ex) : a2Nf(exFull) + ' x ' + pc + '% = ' + a2Nf(ex)) : '0', 'b')}</table>`;
+    const L = a2Looms(c.g), D = Number(c.D) || 0, mdm = cs.length > 1 && D > 0 && Math.abs(days - D / L) < 0.06, mpd = D / (c.days || 1), one = (x) => x === 1 ? '1 machine' : a2N1(x) + ' machines', apd = D ? c.P / D : 0;
+    if(mdm){
+      base += a2TRow('Together', a2N1(c.days) + (c.days === 1 ? ' day' : ' days') + ' with ' + one(mpd) + ' a day = ' + D + ' machine-days, ' + a2Nf(c.P) + ' picks') + a2TRow('A machine-day = one machine running for one day', '', 'n')
+        + a2TRow('2. Picks of ONE machine in ONE day', a2Nf(c.P) + ' / ' + D + ' = ' + a2N1(apd), 'sec')
+        + a2TRow('3. A full operator for the full month', a2N1(apd) + ' x ' + L + ' machines x ' + W + ' days = ' + a2Nf(probable) + ' picks', 'sec') + a2TRow('A full operator in this group runs ' + L + ' machines, every one of the ' + W + ' working days', '', 'n');
+    } else {
+      base += a2TRow('Days counted in this group', dtxt) + a2TRow('Picks in this group', a2Nf(c.P), 'sec') + a2TRow('2. The benchmark is for a full month (' + W + ' working days)', '', 'sec')
+        + a2TRow('His picks for a full month at his own pace', full ? 'full month: ' + a2Nf(probable) : a2Nf(c.P) + ' / ' + a2N1(days) + ' days x ' + W + ' = ' + a2Nf(probable), 'sec');
+    }
+    const sn = mdm ? 4 : 3, shareTxt = mdm ? a2TRow((sn + 1) + '. His share of it', D + ' / ' + (L * W) + ' = ' + pc + '%', 'sec') + a2TRow('He ran ' + D + ' machine-days. A full operator = ' + L + ' machines x ' + W + ' days = ' + (L * W), '', 'n') : (full ? '' : a2TRow('4. His part of the month', a2N1(days) + ' / ' + W + ' = ' + pc + '%', 'sec')), exN = mdm ? sn + 2 : (full ? 4 : 5);
+    ph += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow(sn + '. Table for ' + a2Nf(probable) + ' picks', rt > 0 ? 'level ' + a2Nf(lv) + ', rate ' + rt : 'level ' + a2Nf(lv) + ': no premium reached', 'sec')}${a2TRow((sn + 1) + '. Premium', rt > 0 ? a2Nf(c.P) + ' picks x ' + rt + ' = ' + a2Nf(prem) : '0', 'b')}</table>`;
+    xh += `<div class="tG">${acEsc(gname)}</div><table>${base}${a2TRow(sn + '. Extra money in the table for ' + a2Nf(probable) + ' picks', exFull > 0 ? a2Nf(exFull) : 'no step reached', 'sec')}${shareTxt}${a2TRow(exN + '. Extra money', exFull > 0 ? (full && !mdm ? a2Nf(ex) : a2Nf(exFull) + ' x ' + pc + '% = ' + a2Nf(ex)) : '0', 'b')}</table>`;
   });
   const hd = (t) => `<div class="tH">${t}</div><div class="tS">${W} working days in the salary month${acEsc(per)}</div>`;
   r.pn = hd('Premium') + ph + (cs.length > 1 ? `<table class="tT">${a2TRow('Premium, all groups', a2Nf(P), 'b')}</table>` : '');
