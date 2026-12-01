@@ -23871,9 +23871,11 @@ function a2Cats(r){   // his machines sorted by pay group: machine-days and pick
   if(!(r.pat && r.pat.length)) return null;
   const md = {}; r.pat.forEach(x => (x.mc || []).forEach(m => { const p = Number(m.p) || 0, o = md[m.m] = md[m.m] || { m: m.m, d: 0, p: 0 }; o.d += Number(x.n) || 0; o.p += p; }));   // a day with an entry counts as a day he ran the machine, even when it made 0 picks
   Object.keys(md).forEach(k => { if(!(md[k].p > 0)) delete md[k]; });
+  { const W0 = a2MonthDays(); Object.keys(md).forEach(k => { if(md[k].d > W0) md[k].d = W0; }); }   // a machine can never be counted for more days than the working days of the month
   const gid = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept); gid[k] = g ? g.id : ''; });
   const by = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept), id = gid[k], c = by[id] = by[id] || { g, mc: [], D: 0, P: 0, days: 0 }; c.mc.push(md[k]); c.D += md[k].d; c.P += md[k].p; });
   r.pat.forEach(x => { const run = (x.mc || []).filter(m => md[m.m]); if(!run.length) return; const cnt = {}; run.forEach(m => { cnt[gid[m.m]] = (cnt[gid[m.m]] || 0) + 1; }); const ids = Object.keys(cnt); ids.forEach(id => { if(by[id]) by[id].days += (Number(x.n) || 0) * (ids.length > 1 ? Math.min(1, cnt[id] / a2Looms(by[id].g)) : 1); }); });
+  Object.keys(by).forEach(k => { if(by[k].days > a2MonthDays()) by[k].days = a2MonthDays(); });
   const out = Object.keys(by).map(k => by[k]).filter(c => c.D > 0 && c.P > 0).sort((a, b) => b.D - a.D);
   out.forEach(c => c.mc.sort((a, b) => a2Num(a.m, b.m)));
   return out.length ? out : null;
