@@ -23869,10 +23869,11 @@ function a2GroupSeq(r){   // different pay groups on different days (for example
 }
 function a2Cats(r){   // his machines sorted by pay group: machine-days and picks of each group
   if(!(r.pat && r.pat.length)) return null;
-  const md = {}; r.pat.forEach(x => (x.mc || []).forEach(m => { const p = Number(m.p) || 0; if(p > 0){ const o = md[m.m] = md[m.m] || { m: m.m, d: 0, p: 0 }; o.d += Number(x.n) || 0; o.p += p; } }));
+  const md = {}; r.pat.forEach(x => (x.mc || []).forEach(m => { const p = Number(m.p) || 0, o = md[m.m] = md[m.m] || { m: m.m, d: 0, p: 0 }; o.d += Number(x.n) || 0; o.p += p; }));   // a day with an entry counts as a day he ran the machine, even when it made 0 picks
+  Object.keys(md).forEach(k => { if(!(md[k].p > 0)) delete md[k]; });
   const gid = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept); gid[k] = g ? g.id : ''; });
   const by = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept), id = gid[k], c = by[id] = by[id] || { g, mc: [], D: 0, P: 0, days: 0 }; c.mc.push(md[k]); c.D += md[k].d; c.P += md[k].p; });
-  r.pat.forEach(x => { const run = (x.mc || []).filter(m => (Number(m.p) || 0) > 0); if(!run.length) return; const cnt = {}; run.forEach(m => { cnt[gid[m.m]] = (cnt[gid[m.m]] || 0) + 1; }); const ids = Object.keys(cnt); ids.forEach(id => { if(by[id]) by[id].days += (Number(x.n) || 0) * (ids.length > 1 ? Math.min(1, cnt[id] / a2Looms(by[id].g)) : 1); }); });
+  r.pat.forEach(x => { const run = (x.mc || []).filter(m => md[m.m]); if(!run.length) return; const cnt = {}; run.forEach(m => { cnt[gid[m.m]] = (cnt[gid[m.m]] || 0) + 1; }); const ids = Object.keys(cnt); ids.forEach(id => { if(by[id]) by[id].days += (Number(x.n) || 0) * (ids.length > 1 ? Math.min(1, cnt[id] / a2Looms(by[id].g)) : 1); }); });
   const out = Object.keys(by).map(k => by[k]).filter(c => c.D > 0 && c.P > 0).sort((a, b) => b.D - a.D);
   out.forEach(c => c.mc.sort((a, b) => a2Num(a.m, b.m)));
   return out.length ? out : null;
@@ -24162,7 +24163,7 @@ async function a2Fetch(from, to){
   return { entries: list.length, ops };
 }
 function a2Pat(raw){   // the days of one operator, grouped by the set of machines he ran that day
-  const day = {}; Object.values(raw || {}).forEach(x => { const e = (Number(x.picks) || 0) + (Number(x.stopPicks) || 0); if(e > 0) (day[x.date] = day[x.date] || {})[x.machine] = ((day[x.date] || {})[x.machine] || 0) + e; });
+  const day = {}; Object.values(raw || {}).forEach(x => { const e = (Number(x.picks) || 0) + (Number(x.stopPicks) || 0); if(x.machine != null && x.machine !== '' && x.date) (day[x.date] = day[x.date] || {})[x.machine] = ((day[x.date] || {})[x.machine] || 0) + e; });
   const by = {}; Object.keys(day).forEach(dt => { const ms = Object.keys(day[dt]).sort(a2Num), k = ms.join(','); const c = by[k] = by[k] || { n: 0, mc: {} }; c.n++; ms.forEach(m => { c.mc[m] = (c.mc[m] || 0) + day[dt][m]; }); });
   return Object.keys(by).map(k => ({ n: by[k].n, mc: Object.keys(by[k].mc).map(m => ({ m, p: acR2(by[k].mc[m]) })) }));
 }
