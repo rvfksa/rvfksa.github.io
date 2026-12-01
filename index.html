@@ -23859,7 +23859,11 @@ function a2McGroup(mid, dept0){   // the pay group of ONE machine
   const gs = AC.set.ladders.groups, mach = (state.machines || []).find(q => String(q.id) === String(mid)), md = (mach && mach.department) || dept0 || '', ok = g => !(g.depts || []).length || g.depts.indexOf(md) >= 0;
   return gs.find(g => acGroupMode(g) !== 'any' && acGroupMachines(g).indexOf(String(mid)) >= 0 && ok(g)) || gs.find(g => acGroupMode(g) === 'any' && (g.depts || []).length && ok(g)) || gs.find(g => acGroupMode(g) === 'any' && !(g.depts || []).length) || null;
 }
-function a2GroupChange(r){   // did he work in a different set of pay groups on different days (for example VIP first, then RVF)?
+function a2GroupChange(r){   // does he have machines of two or more pay groups in the month (together or one after the other)?
+  const ids = {}; (r.pat || []).forEach(x => (x.mc || []).forEach(m => { if((Number(m.p) || 0) > 0){ const g = a2McGroup(m.m, r.dept); ids[g ? g.id : ''] = 1; } }));
+  return Object.keys(ids).length > 1;
+}
+function a2GroupSeq(r){   // different pay groups on different days (for example VIP first, then RVF)?
   const sets = {}; (r.pat || []).forEach(x => { const s = {}; (x.mc || []).forEach(m => { if((Number(m.p) || 0) > 0){ const g = a2McGroup(m.m, r.dept); s[g ? g.id : ''] = 1; } }); const k = Object.keys(s).sort().join('+'); if(k) sets[k] = 1; });
   return Object.keys(sets).length > 1;
 }
@@ -23868,7 +23872,7 @@ function a2Cats(r){   // his machines sorted by pay group: machine-days and pick
   const md = {}; r.pat.forEach(x => (x.mc || []).forEach(m => { const p = Number(m.p) || 0; if(p > 0){ const o = md[m.m] = md[m.m] || { m: m.m, d: 0, p: 0 }; o.d += Number(x.n) || 0; o.p += p; } }));
   const gid = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept); gid[k] = g ? g.id : ''; });
   const by = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept), id = gid[k], c = by[id] = by[id] || { g, mc: [], D: 0, P: 0, days: 0 }; c.mc.push(md[k]); c.D += md[k].d; c.P += md[k].p; });
-  r.pat.forEach(x => { const run = (x.mc || []).filter(m => (Number(m.p) || 0) > 0); if(!run.length) return; const cnt = {}; run.forEach(m => { cnt[gid[m.m]] = (cnt[gid[m.m]] || 0) + 1; }); Object.keys(cnt).forEach(id => { if(by[id]) by[id].days += (Number(x.n) || 0) * cnt[id] / run.length; }); });
+  r.pat.forEach(x => { const run = (x.mc || []).filter(m => (Number(m.p) || 0) > 0); if(!run.length) return; const cnt = {}; run.forEach(m => { cnt[gid[m.m]] = (cnt[gid[m.m]] || 0) + 1; }); const ids = Object.keys(cnt), job = ids.reduce((a, id) => a + (by[id] ? cnt[id] / a2Looms(by[id].g) : 0), 0); ids.forEach(id => { if(by[id]) by[id].days += (Number(x.n) || 0) * (job >= 0.995 ? Math.min(1, cnt[id] / a2Looms(by[id].g)) : 1); }); });
   const out = Object.keys(by).map(k => by[k]).filter(c => c.D > 0 && c.P > 0).sort((a, b) => b.D - a.D);
   out.forEach(c => c.mc.sort((a, b) => a2Num(a.m, b.m)));
   return out.length ? out : null;
@@ -23886,7 +23890,7 @@ function a2CatPay(r, cs){
     const gname = c.g ? c.g.name : 'No pay group', rt = Math.round(avg * 1e4) / 1e4, pc = Math.round(ratio * 1000) / 10, full = days >= W, dtxt = a2N1(days) + (days === 1 ? ' day' : ' days');
     let base = a2TRow('1. What he ran in this group', '', 'sec');
     c.mc.forEach(m => { base += a2TRow(a2McName(m.m), m.d + (m.d === 1 ? ' day' : ' days') + ', ' + a2Nf(m.p) + ' picks'); });
-    base += a2TRow('Days counted in this group', dtxt) + (cs.length > 1 ? a2TRow('A day with machines of two groups is shared between them by the number of machines', '', 'n') : '')
+    base += a2TRow('Days counted in this group', dtxt) + (cs.length > 1 ? a2TRow('A day when his machines are a full job or more counts by the part of the job in this group (machines in this group / ' + a2Looms(c.g) + ' machines of a full operator). A day with less than a full job counts as one plain day.', '', 'n') : '')
       + a2TRow('Picks in this group', a2Nf(c.P), 'sec')
       + a2TRow('2. The benchmark is for a full month (' + W + ' working days)', '', 'sec')
       + a2TRow('His picks for a full month at his own pace', full ? 'full month: ' + a2Nf(probable) : a2Nf(c.P) + ' / ' + a2N1(days) + ' days x ' + W + ' = ' + a2Nf(probable), 'sec');
@@ -23907,7 +23911,8 @@ function a2OpRates(r){
   (r.mc || []).forEach(m => { m.r = ''; });
   if(total > 0){
     const lad0 = AC.set.ladders, cs = (lad0 && lad0.groups.length && !r.gid && a2GroupChange(r)) ? a2Cats(r) : null;   // only a person who worked in different pay groups on different days is split by group; everyone else is paid the usual way on his real picks
-    if(cs){
+    const seq = !!cs;
+    if(cs && seq){
       const cp = a2CatPay(r, cs); r.prem = cp.prem; r.ax = cp.ax; r.avg = cp.prem ? Math.round(cp.prem / total * 1e6) / 1e6 : '';
       const g1 = cs[0].g; r.grp = g1 ? g1.name : ''; r.gm = g1 ? acGroupMode(g1) : '';
     } else {
@@ -23922,6 +23927,11 @@ function a2OpRates(r){
       const why = r.gid ? 'Pay group chosen by hand for this month: ' : '';
       if(rates.length) r.pn = `<div class="tH">Premium</div><div class="tS">${acEsc(why)}whole month in one group</div><table>${a2TRow('Total picks', a2Nf(total))}${a2TRow('Table level / rate', a2Nf(lv) + ' / ' + (r.avg || 0))}${a2TRow('Premium', a2Nf(total) + ' x ' + (r.avg || 0) + ' = ' + a2Nf(r.prem), 'b')}</table>`;
       if(r.ax) r.xn = `<div class="tH">Extra money</div><div class="tS">${acEsc(why)}whole month in one group</div><table>${a2TRow('Group', r.grp || '-')}${a2TRow('Real picks', a2Nf(total))}${a2TRow('Extra money', a2Nf(r.ax), 'b')}</table>`;
+      if(cs && !seq){   // machines of two pay groups on the same days: premium the usual way, the extra money group by group
+        const sp = r.pn, sm = r.mc.map(m => m.r), cp = a2CatPay(r, cs);
+        r.pn = sp; r.mc.forEach((m, i) => { m.r = sm[i]; }); r.ax = cp.ax; r.cs = cs.length;
+        r.grp = cs.map(c => c.g ? c.g.name : '').filter(Boolean).join(' + ');
+      }
     }
     r.cutPct = acNum(AC.set.premCut); r.cut = Math.round(r.prem * r.cutPct / 100); r.np = r.prem - r.cut;
   }
@@ -27648,7 +27658,7 @@ function acgHtml(){
     <li><b>Picks.</b> The approved daily picks of the salary month, plus the picks counted for stop time. They are added per machine.</li>
     <li><b>Premium level.</b> His total picks are rounded to the nearest ${step}. It rounds up when the leftover is ${acgE(from)} or more. ${live}</li>
     <li><b>Premium rate.</b> Each machine has a premium table (${tables.length} table${tables.length === 1 ? '' : 's'} now). The rate for his level is taken from the table of each machine he ran. The average of those rates x his total picks = Premium. A VIP group uses the VIP table for all of its machines. ${live}</li>
-    <li><b>Changing machines or group in the month.</b> A person who works the whole month in the same pay group is paid the <b>usual way</b>: his real picks of the month decide the level, the premium rate and the extra money. Nothing is guessed. Only a person who worked in <b>different pay groups on different days</b> (for example VIP first, then RVF or SSTM) is split by group. Each group is judged by the days he really worked in it: his picks in the group are moved to a full month at his own pace (picks / days worked x working days), and the rate and extra money are read from the tables for that. If no step is reached he gets nothing for that group. If it is reached, he gets only his part of the month (days worked / working days). Hover on the premium or extra number to see the working.</li>
+    <li><b>Machines of more than one pay group.</b> A person who works only in <b>one pay group</b> is paid the <b>usual way</b>: his real picks of the month give the level, the premium rate and the extra money. Nothing is guessed, and nobody gets money for machines he did not run. A person with machines of <b>two or more pay groups</b> (for example 2 RVF machines and 1 VIP machine, or VIP first and then RVF) is worked out <b>group by group</b>, each group by its own table. Each table is made for a full operator of that group (RVF 3 machines, VIP 2 machines), so his real picks in a group are compared with the part of the table he really worked. On a day when his machines together are a full job or more (for example 2 RVF + 1 VIP is 2/3 + 1/2), each group counts for its part of the job (RVF 2/3, VIP 1/2). On a day with less than a full job, the day counts as one plain day, so he must reach the table with his real picks. If a group does not reach a step of its table, he gets nothing for it. Hover on the premium or extra number to see the working.</li>
     <li><b>The cut.</b> ${cut > 0 ? acgE(cut) + '% of the premium is cut and he gets the rest.' : 'No cut is set now.'} ${live}</li>
     <li><b>Extra money.</b> ${groups.length ? 'It follows the ladder: groups (' + groups.map(g => acgE(g.name || 'Group')).join(', ') + ') and the picks steps. ' : 'It follows the extra money rules. '}${live}</li>
     <li><b>Who gets premium.</b> Everyone with the operator role. Anyone else only when <i>Premium eligible</i> is ticked in his profile.</li></ul>
@@ -27870,10 +27880,10 @@ function acgHtml(){
     <li><b>Cut.</b> ${cut > 0 ? '<b>' + acgE(cut) + '%</b> of the premium is taken. He gets the rest.' : 'No cut is set now.'}</li>
     <li><b>Extra money.</b> His group is found first (see the groups below). Then the app reads the highest step he reached with his <b>real</b> picks (not the level).</li>
     <li><b>Who gets premium.</b> Every operator. Anyone else only if "Eligible for premium money" is ticked in the profile.</li>
-    <li><b>Same pay group all month = the usual way.</b> If he worked in one pay group (or in the same groups on every day) his real picks of the month give the level, the premium rate and the extra money. Nothing is guessed, and a different number of machines does not change this.</li>
-    <li><b>Different pay groups on different days = each group by its days.</b> A machine belongs to VIP (the VIP machine list), RVF or SSTM (by the machine's department). For each group he worked in:<br>1. Count the <b>days he worked</b> in that group (a day with machines of two groups is shared between them by the number of machines).<br>2. His picks in the group / days worked x working days of the salary month = his picks for a <b>full month at his own pace</b>.<br>3. With those picks the app reads the <b>premium rate</b> (table level) and the <b>extra money</b> (ladder). <b>If no step is reached, he gets nothing for the group.</b><br>4. Premium = his real picks in the group x the rate. Extra money = the ladder amount x <b>his part</b>.<br>5. His part = days worked in the group / working days (never more than 1).<br>The groups are added. Hover on the premium or extra number in the sheet to see every step. Amounts are whole riyals. A pay group chosen by hand for the month is used for the whole month the usual way.</li></ol>
-    <div class="acgF">Only for different pay groups on different days:<br>Full month at his pace = picks in the group / days worked x working days<br>Part = days worked / working days<br>Extra money of the group = ladder amount for those picks x part</div>
-    <div class="acgEx"><b>Example (sample numbers).</b> A month of 27 working days. He ran VIP machines for 9 days (900 picks) and then RVF machines for 18 days (2,700 picks). <b>VIP:</b> 900 / 9 x 27 = 2,700 for a full month. The table gives, say, 300 for it, and his part is 9 / 27 = 33%, so VIP extra = 100. <b>RVF:</b> 2,700 / 18 x 27 = 4,050 for a full month. The table gives, say, 300, and his part is 18 / 27 = 67%, so RVF extra = 200. Extra money = 300. If the full-month figure of a group does not reach a step of the table, that group pays nothing. A person who stayed in the same pay group all month is not worked out like this: his real picks of the month are used directly.</div>
+    <li><b>One pay group = the usual way.</b> If all his machines are in one pay group, his real picks of the month give the level, the premium rate and the extra money. Nothing is guessed. If he ran fewer machines than a full operator, he does not get money for the machines he did not run: his real picks must reach the table.</li>
+    <li><b>Two or more pay groups = each group by its own table.</b> A machine belongs to VIP (the VIP machine list), RVF or SSTM (by the machine's department). For each group he worked in:<br>1. Count his <b>days</b> in the group. A day counts by the part of the job he did in the group (machines in the group / machines of a full operator: VIP 2, RVF 3, SSTM 3, from the group name), but only on a day when all his machines together are a full job or more (for example 2 RVF + 1 VIP = 2/3 + 1/2). A day with less than a full job counts as one plain day.<br>2. His real picks in the group / counted days x working days of the salary month = his picks for a <b>full month at his own speed</b>.<br>3. With those picks the app reads the <b>premium rate</b> (table level) and the <b>extra money</b> (ladder). <b>If no step is reached, he gets nothing for the group.</b><br>4. Premium = his real picks in the group x the rate. Extra money = the ladder amount x <b>his part</b>.<br>5. His part = counted days / working days (never more than 1).<br>The groups are added. Hover on the number in the sheet to see every step. Amounts are whole riyals. A pay group chosen by hand for the month is used for the whole month the usual way.</li></ol>
+    <div class="acgF">Only when he has machines of two or more pay groups:<br>Counted days of a group = his days there x part of the job in the group (machines in the group / machines of a full operator), only on days when his machines are a full job or more; otherwise 1 day = 1 plain day<br>Full month at his speed = picks in the group / counted days x working days<br>Part = counted days / working days<br>Premium of the group = his real picks in the group x the rate for those full-month picks<br>Extra money of the group = ladder amount for those picks x part</div>
+    <div class="acgEx"><b>Example (sample numbers).</b> 27 working days. He ran 2 RVF machines and 1 VIP machine all month. Together that is 2/3 + 1/2, a full job. <b>RVF:</b> 2,283 picks. Counted days = 27 x 2/3 = 18. Full month = 2,283 / 18 x 27 = 3,425. The RVF ladder gives, say, 200, and his part is 18 / 27 = 67%, so RVF extra = 133. <b>VIP:</b> 1,092 picks. Counted days = 27 x 1/2 = 13.5. Full month = 1,092 / 13.5 x 27 = 2,184. The VIP ladder gives, say, 200, and his part is 13.5 / 27 = 50%, so VIP extra = 100. Extra money = 233. If a group does not reach a step, that group pays nothing. <b>Not like this:</b> a person who ran only 1 RVF machine all month is paid the usual way on his real 1,121 picks. He gets no money for the 2 machines he did not run.</div>
     ${exOp}
     ${acgNow('Rounding and cut', '<p>Levels every <b>' + M(step) + '</b> &middot; move up from <b>' + M(from) + '</b> extra picks &middot; cut <b>' + acgE(cut || 0) + '%</b></p>')}
     ${acgNow('Premium rate tables', rateTables)}
