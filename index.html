@@ -23872,7 +23872,7 @@ function a2Cats(r){   // his machines sorted by pay group: machine-days and pick
   const md = {}; r.pat.forEach(x => (x.mc || []).forEach(m => { const p = Number(m.p) || 0; if(p > 0){ const o = md[m.m] = md[m.m] || { m: m.m, d: 0, p: 0 }; o.d += Number(x.n) || 0; o.p += p; } }));
   const gid = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept); gid[k] = g ? g.id : ''; });
   const by = {}; Object.keys(md).forEach(k => { const g = a2McGroup(k, r.dept), id = gid[k], c = by[id] = by[id] || { g, mc: [], D: 0, P: 0, days: 0 }; c.mc.push(md[k]); c.D += md[k].d; c.P += md[k].p; });
-  r.pat.forEach(x => { const run = (x.mc || []).filter(m => (Number(m.p) || 0) > 0); if(!run.length) return; const cnt = {}; run.forEach(m => { cnt[gid[m.m]] = (cnt[gid[m.m]] || 0) + 1; }); const ids = Object.keys(cnt), job = ids.reduce((a, id) => a + (by[id] ? cnt[id] / a2Looms(by[id].g) : 0), 0); ids.forEach(id => { if(by[id]) by[id].days += (Number(x.n) || 0) * (job >= 0.995 ? Math.min(1, cnt[id] / a2Looms(by[id].g)) : 1); }); });
+  r.pat.forEach(x => { const run = (x.mc || []).filter(m => (Number(m.p) || 0) > 0); if(!run.length) return; const cnt = {}; run.forEach(m => { cnt[gid[m.m]] = (cnt[gid[m.m]] || 0) + 1; }); const ids = Object.keys(cnt); ids.forEach(id => { if(by[id]) by[id].days += (Number(x.n) || 0) * (ids.length > 1 ? Math.min(1, cnt[id] / a2Looms(by[id].g)) : 1); }); });
   const out = Object.keys(by).map(k => by[k]).filter(c => c.D > 0 && c.P > 0).sort((a, b) => b.D - a.D);
   out.forEach(c => c.mc.sort((a, b) => a2Num(a.m, b.m)));
   return out.length ? out : null;
@@ -23892,7 +23892,7 @@ function a2CatPay(r, cs){
     c.mc.forEach(m => { base += a2TRow(a2McName(m.m), m.d + (m.d === 1 ? ' day' : ' days') + ', ' + a2Nf(m.p) + ' picks'); });
     const L = a2Looms(c.g), mdm = cs.length > 1 && !a2GroupSeq(r), Dd = Math.round(days * L * 100) / 100, apd = Dd ? c.P / Dd : 0;
     if(mdm){
-      base += a2TRow('Machine-days counted (one machine running for one day)', a2N1(Dd) + ' machine-days, ' + a2Nf(c.P) + ' picks') + a2TRow('A day when his machines are less than a full job counts as a full day', '', 'n')
+      base += a2TRow('Machine-days counted (one machine running for one day)', a2N1(Dd) + ' machine-days, ' + a2Nf(c.P) + ' picks')
         + a2TRow('2. Picks of ONE machine in ONE day', a2Nf(c.P) + ' / ' + a2N1(Dd) + ' = ' + a2N1(apd), 'sec')
         + a2TRow('3. A full operator for the full month', a2N1(apd) + ' x ' + L + ' machines x ' + W + ' days = ' + a2Nf(probable) + ' picks', 'sec') + a2TRow('A full operator in this group runs ' + L + ' machines, every one of the ' + W + ' working days', '', 'n');
     } else {
