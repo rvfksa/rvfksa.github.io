@@ -29824,8 +29824,8 @@ function skPlanHtml(nb){
   if(list.length) h += '<h3 style="margin:16px 0 8px;font-size:15px;">Other machines</h3>';
   h += '<div class="skMc">' + list.map(m => {
     const p = (SK.plan.m || {})[m.id] || {}, d = p.des ? skDesign(p.des) : null, it = p.it ? skItem(p.it) : null;
-    const cl = [p.c1, p.c2, p.c3].filter(Boolean).join(' / ');
-    return `<div class="skM ${p.st === 'stop' ? 'stop' : ''} ${d ? '' : 'empty'}" data-sk="mc" data-v="${skEsc(m.id)}"><b>${skEsc(m.name || m.id)}</b>${p.st === 'stop' ? ' <span class="skTag dim">Stopped</span>' : ''}<small>${d ? skEsc(d.name) + (p.col ? ' · ' + skEsc(p.col) : '') : 'No design'}</small><small>${skEsc(cl)}</small>${p.respN ? '<small>Resp: ' + skEsc(p.respN) + '</small>' : ''}</div>`; }).join('') + '</div>';
+    const cl = [p.c1, p.c2, p.c3].filter(Boolean).join(' / '), stp = p.st === 'stop' || m.status === 'stopped';
+    return `<div class="skM ${stp ? 'stop' : ''} ${d ? '' : 'empty'}" data-sk="mc" data-v="${skEsc(m.id)}"><b>${skEsc(m.name || m.id)}</b>${stp ? ' <span class="skTag dim">Stopped</span>' : ''}<small>${d ? skEsc(d.name) + (p.col ? ' · ' + skEsc(p.col) : '') : 'No design'}</small><small>${skEsc(cl)}</small>${p.respN ? '<small>Resp: ' + skEsc(p.respN) + '</small>' : ''}</div>`; }).join('') + '</div>';
   const log = (SK.plan.log || []).slice(-8).reverse();
   if(log.length) h += '<h3 style="margin:18px 0 8px;font-size:15px;">Recent changes</h3><div class="skList">' + log.map(l => `<div class="skRow"><div class="nm"><b>${skEsc(l.mc)}: ${skEsc(l.to || 'cleared')}</b><small>${skEsc(l.d)} · ${skEsc(l.by || '')}${l.from ? ' · was ' + skEsc(l.from) : ''}</small></div></div>`).join('') + '</div>';
   return h;
@@ -29841,7 +29841,7 @@ function skFloorSvg(dept){
   let b = `<rect x="0" y="0" width="${totalW + 2 * PAD}" height="${totalH + 2 * PAD}" rx="14" fill="#f1f3f8"/><rect x="${PAD + lw + 2}" y="${PAD}" width="${AW - 4}" height="${totalH}" rx="6" fill="#e6e9f2"/><text x="${PAD + lw + AW / 2}" y="${PAD + totalH / 2}" font-size="${8 * K}" fill="#6b7694" text-anchor="middle" letter-spacing="3" transform="rotate(-90 ${PAD + lw + AW / 2} ${PAD + totalH / 2})">MIDDLE AISLE</text>`;
   sp.rows.forEach((r, t) => { if(t < sp.rows.length - 1 && !sp.back(t)){ const gy = PAD + ys[t] + H; [[0, lw], [rx, rw]].forEach(bk => { b += `<rect x="${PAD + bk[0]}" y="${gy + 4}" width="${bk[1] - G}" height="${WG - 8}" rx="4" fill="#e6e9f2"/><text x="${PAD + bk[0] + (bk[1] - G) / 2}" y="${gy + WG / 2 + 2.6}" font-size="${7.5 * K}" fill="#6b7694" text-anchor="middle" letter-spacing="2.4">WALKWAY</text>`; }); } });
   const cell = (id, x, y0) => {
-    const m = (state.machines || []).find(q => String(q.id) === String(id)), p = m ? ((SK.plan.m || {})[m.id] || {}) : {}, d = p.des ? skDesign(p.des) : null, stop = !m || p.st === 'stop' || (m && m.status === 'stopped' && false);
+    const m = (state.machines || []).find(q => String(q.id) === String(id)), p = m ? ((SK.plan.m || {})[m.id] || {}) : {}, d = p.des ? skDesign(p.des) : null, stop = !m || p.st === 'stop' || (m && m.status === 'stopped');
     const cx = PAD + x, cy = PAD + y0, mid = m ? m.id : id, label = m ? (m.name || ('M/C ' + id)) : 'M/C ' + id;
     const ok = !window.__mpOk || window.__mpOk[String(mid)]; let g = `<g data-sk="mc" data-v="${E(mid)}" style="cursor:pointer;${ok ? '' : 'opacity:.22;'}"><rect x="${cx}" y="${cy}" width="${CW}" height="${H}" rx="7" fill="${stop ? '#f1f3f8' : '#fff'}" stroke="${stop ? '#aab3c2' : (d ? '#cdd4e0' : '#e0b84a')}" stroke-width="1" ${stop || !d ? 'stroke-dasharray="3.5 3"' : ''}/>`;
     g += `<text x="${cx + 9 * K}" y="${cy + 17 * K}" font-size="${9.5 * K}" fill="${stop ? '#7b8696' : '#1f2937'}">${E(label)}</text>`;
@@ -30883,7 +30883,7 @@ Object.assign(Y_SORT, { gdes: 'Design (grouped)', gcat: 'Category (grouped)', gc
 const MP_ST = { run: ['Running', 'in'], none: ['No design', 'open'], stop: ['Stopped', 'out'] };
 function mpRows(){
   const pm = SK.plan.m || {}, ms = (state.machines || []).slice().sort((a, b) => Number(a.id) - Number(b.id));
-  return ms.map(m => { const p = pm[m.id] || {}, d = p.des ? skDesign(p.des) : null, it = p.it ? skItem(p.it) : null, x = MP_XL[m.id] || [], st = p.st === 'stop' ? 'stop' : d ? 'run' : 'none';
+  return ms.map(m => { const p = pm[m.id] || {}, d = p.des ? skDesign(p.des) : null, it = p.it ? skItem(p.it) : null, x = MP_XL[m.id] || [], st = (p.st === 'stop' || m.status === 'stopped') ? 'stop' : d ? 'run' : 'none';
     return { m, p, d, it, st, dept: /^SSTM/i.test(String(m.name || '')) ? 'SSTM' : 'RVF', cat: p.cat || (st === 'stop' ? '' : x[1]) || '', col: p.col || (st === 'stop' ? '' : x[0]) || '', mix: [p.c1, p.c2, p.c3].filter(Boolean).join(' / '), nm: String(m.name || m.id) }; });
 }
 function sxMpMachHtml(){
@@ -30979,7 +30979,7 @@ function mpModel(dept, edit){
   const text = (x, y, s, o) => prims.push(Object.assign({ k: 'text', x, y, s }, o));
   const blank = !MPO.des && !MPO.col && !MPO.mix && !MPO.cat && !MPO.det.length;
   const info = (id) => {
-    const m = (state.machines || []).find(q => String(q.id) === String(id)), p = m ? ((SK.plan.m || {})[m.id] || {}) : {}, d = p.des ? skDesign(p.des) : null, stop = !m || p.st === 'stop';
+    const m = (state.machines || []).find(q => String(q.id) === String(id)), p = m ? ((SK.plan.m || {})[m.id] || {}) : {}, d = p.des ? skDesign(p.des) : null, stop = !m || m.status === 'stopped' || p.st === 'stop';   // stopped = the machine list (same as the Dashboard) or stopped in the plan
     const mid = String(m ? m.id : id), xc = (typeof MP_XL !== 'undefined' && MP_XL[mid]) || [], cat = p.cat || (stop ? '' : xc[1]) || '', mix = [p.c1, p.c2, p.c3].filter(Boolean).join(' / ');
     const L = [];
     if(!stop){
