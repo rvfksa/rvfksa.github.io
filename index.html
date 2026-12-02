@@ -30987,7 +30987,10 @@ function mpModel(dept, edit){
       else {
         if(MPO.des) L.push({ z: 10, t: flrFit(d.name || '', 10, false, CW - 16), c: FLR_C.ink });
         if(MPO.col && p.col) L.push({ z: 9, t: p.col, dot: sxColHex(p.col).slice(0, 3), c: FLR_C.mute });
-        if(MPO.mix && mix) L.push({ z: 9, t: flrFit(mix, 9, false, CW - 14), c: FLR_C.mute });
+        if(MPO.mix && mix){   // several colours: they go on as many lines as needed inside the box, never over the edge
+          let cur = ''; const wmax = CW - 18, parts = [p.c1, p.c2, p.c3].filter(Boolean);
+          parts.forEach(pt => { const t = cur ? cur + ' / ' + pt : pt; if(cur && flrEst(t, 9, false) > wmax){ L.push({ z: 9, t: flrFit(cur, 9, false, wmax), c: FLR_C.mute }); cur = pt; } else cur = t; });
+          if(cur) L.push({ z: 9, t: flrFit(cur, 9, false, wmax), c: FLR_C.mute }); }
       }
       if(m && MPO.det.length) flrPack(flrDetails(m, MPO.det), 9, CW - 16).forEach(t => L.push({ z: 9, t, c: FLR_C.mute }));
     }
@@ -31014,7 +31017,7 @@ function mpModel(dept, edit){
     else T(x + 9, y0 + 21, 'M/C ' + id, { size: 9.5, color: stop ? FLR_C.off : FLR_C.mute });
     const isVip = !!(m && (m.vip || (typeof machineCat === 'function' && machineCat(m) === 'VIP'))) && !stop, catT = (MPO.cat && c.cat && !stop && String(c.cat).toUpperCase() !== 'VIP') ? flrFit(String(c.cat).toUpperCase(), 8.5, false, CW - 62) : '';
     if(catT && !blank) T(x + CW - 9, y0 + 21, catT, { size: 8.5, color: FLR_C.acc, anchor: 'end' });
-    if(isVip) prims.push(Object.assign({ k: 'star', x: x + CW - 13 - (catT && !blank ? flrEst(catT, 8.5, false) + 4 : 0), y: y0 + 18.5, r: 5.2, color: FLR_C.star }, tag));
+    if(isVip) prims.push(Object.assign({ k: 'star', x: x + CW - 14 - (catT && !blank ? flrEst(catT, 8.5, false) + 9 : 0), y: y0 + 18.5, r: 5.2, color: FLR_C.star }, tag));
     if(blank) return;
     if(stop){ T(x + CW / 2, y0 + H / 2 + 4, 'Stopped', { size: 9, color: FLR_C.off, anchor: 'middle' }); return; }
     let ty = 29 + Math.max(0, (H - 40 - c.L.reduce((a, l) => a + lhh(l), 0)) / 2);
