@@ -30180,7 +30180,8 @@ function sxTile(l, v, s, tab, ic, tone){
 }
 const sxTop = (inner) => `<div class="sxTop">${inner}</div>`;
 const sxAddBtn = (kind, label) => `<button type="button" class="pcBtnMain sm" data-sx="add" data-v="${kind}" title="${skEsc(label)}">${sxIc('plus', 14)}<span class="sxAddL">${skEsc(label)}</span></button>`;
-const sxGear = (pg) => (sxAdmin() || sxCan('set')) ? `<button type="button" class="iconBtn" data-sx="sfor" data-v="${pg}" title="Settings for this page" aria-label="Settings for this page">${sxIc('cog', 15)}</button>` : '';
+const sxGearOk = (pg) => sxAdmin() || sxCan('set') || (SX_SW[pg] || []).some(x => sxCan(x));
+const sxGear = (pg) => sxGearOk(pg) ? `<button type="button" class="iconBtn" data-sx="sfor" data-v="${pg}" title="Settings for this page" aria-label="Settings for this page">${sxIc('cog', 15)}</button>` : '';
 const sxDlBtn = (k) => `<button type="button" class="iconBtn" data-sx="dl" data-v="${k}" title="Download Excel" aria-label="Download Excel">${sxIc('dl', 15)}</button>`;
 const sxSearch = (id, val, ph) => `<input id="${id}" class="sxQ" type="text" placeholder="${skEsc(ph)}" value="${skEsc(val || '')}">`;
 const sxPSel = (id, list, val, first) => `<select id="${id}" class="sxPs">${sxOpt(list, val, first)}</select>`;
@@ -30518,7 +30519,7 @@ const SX_SM = { raw: ['stores', 'cats', 'dests', 'mins'], rew: [], wp: [], fin: 
 const SX_SW = { raw: ['raw'], rew: ['rew'], wp: ['wp'], fin: ['fin'], fst: ['fst'], req: ['req'], mp: ['mp'], dz: ['dz'], dm: ['mp', 'dz'] };
 function sxSetHtml(){
   if(!SX.cfg.bundleSz) SX.cfg.bundleSz = ['10', '16', '20', '25', '50'];
-  if(!(sxAdmin() || sxCan('set'))) return sxEmpty('Only the administrator or the people chosen for settings can change these.');
+  if(!(sxAdmin() || sxCan('set') || (SX.sfor && sxGearOk(SX.sfor)))) return sxEmpty('Only the administrator or the people chosen for settings can change these.');
   const pg = SX.sfor, cats = SX.cfg.cats, W = pg ? (SX_SM[pg] || []) : null, show = (k) => !W || W.indexOf(k) >= 0, P = pg ? SX_PG.find(x => x[0] === pg) : null;
   let h = P ? `<div class="sxPh"><button type="button" class="sxBack" data-sx="sback" title="Back">${sxIc('chev', 14).replace('style="', 'style="transform:rotate(180deg);')}<span>${P[1]}</span></button><div class="sxPhT"><h2>${P[1]} settings</h2><p>Saved on every change</p></div></div>` : sxHead('Stock settings', 'Saved on every change');
   if(show('items')) h += sxItemsSec();
@@ -30528,7 +30529,7 @@ function sxSetHtml(){
   if(show('truck')) h += `<details class="acSec admD" ${sxSecAttr('truck')}><summary>Truck loading (default)</summary><div class="acSecB"><p class="sub">How many bundles go on one truck when an item has no capacity of its own. Used for the "trucks" numbers.</p><div class="sxF">${sxField('Carpets and prayer mats (bundles)', `<input id="sxTB" type="number" inputmode="decimal" value="${SX.cfg.truckBundle || ''}" placeholder="665">`)}${sxField('VIP prayer mats (bundles)', `<input id="sxTV" type="number" inputmode="decimal" value="${SX.cfg.truckVip || ''}" placeholder="1000">`)}${sxField('Rolls per truck', `<input id="sxTR" type="number" inputmode="decimal" value="${SX.cfg.truckRoll || ''}" placeholder="0">`)}</div><button type="button" class="btn btn-primary btn-sm" data-sx="savenum" style="margin-top:10px;">Save</button></div></details>`;
   if(show('mins')) h += `<details class="acSec admD" ${sxSecAttr('mins')}><summary>Raw weft minimum (kg)</summary><div class="acSecB"><p class="sub">The Dashboard warns you when a category goes below its minimum. Leave empty for no warning.</p><div class="sxF">${cats.map(c => sxField(skEsc(c), `<input class="sxMin" data-c="${skEsc(c)}" type="number" inputmode="decimal" value="${(SX.cfg.mins || {})[c] || ''}" placeholder="No minimum">`)).join('') || '<span style="font-size:12px;color:var(--muted);">Add a weft category first.</span>'}</div>${cats.length ? '<button type="button" class="btn btn-primary btn-sm" data-sx="savenum" style="margin-top:10px;">Save</button>' : ''}</div></details>`;
   const asg = pg ? SX_ASG.filter(x => (SX_SW[pg] || []).indexOf(x[0]) >= 0) : SX_ASG;
-  h += `<details class="acSec admD" ${sxSecAttr('who')}><summary>Who enters ${pg ? 'here' : 'what'}</summary><div class="acSecB"><p class="sub">Choose who enters data${pg ? ' on this page' : ' on each page'}. The person gets that page as a button in their top menu. Administrator and supervisors see all pages from Stock.</p>${asg.map(x => sxPeopleRow(x[0], x[1])).join('')}</div></details>`;
+  if(sxAdmin() || sxCan('set')) h += `<details class="acSec admD" ${sxSecAttr('who')}><summary>Who enters ${pg ? 'here' : 'what'}</summary><div class="acSecB"><p class="sub">Choose who enters data${pg ? ' on this page' : ' on each page'}. The person gets that page as a button in their top menu. Administrator and supervisors see all pages from Stock.</p>${asg.map(x => sxPeopleRow(x[0], x[1])).join('')}</div></details>`;
   if(show('up')) h += `<details class="acSec admD" ${sxSecAttr('up')}><summary>Upholstery minimum stock</summary><div class="acSecB"><p class="sub">Set how many rolls of each upholstery design must always be in stock.</p><button type="button" class="pcBtnSoft" data-sk="bench" data-v="">Open minimum stock</button></div></details>`;
   return h;
 }
@@ -31204,7 +31205,7 @@ function yHRows(secs){
     const ret = e.k === 'ret' || (e.s === 'rew' && e.src === 'rc' && e.k !== 'out' && e.k !== 'ret');
     const tag = rem ? '<span class="sxTag out">REMOVED</span>' : `<span class="sxTag ${e.k === 'out' ? 'out' : (e.k === 'mv' || ret) ? 'open' : 'in'}">${e.k === 'out' ? 'OUT' : e.k === 'mv' ? 'MOVE' : ret ? 'RETURN' : 'IN'}</span>`;
     const dt = rem ? 'Entry of ' + skEsc(String(e.d || '').slice(5)) + (det ? ' · ' + det : '') : det;
-    return { t, cells: [sxWhen({ t, d: rem ? sxTodayOf(t) : e.d }), name, tag, `<b>${sxN(e.kg)}</b>`, `<span class="sxSm2 sxEll" title="${dt}">${dt}</span>`, `<span class="sxSm2 sxEll">${skEsc(by || '')}</span>`, (live && sxAdmin()) ? `<span style="display:inline-flex;gap:2px;">${e.open ? '' : `<button type="button" class="sxPen" data-sx="fixedit" data-v="${skEsc(e.id)}" data-ym="${ym}" title="Edit this entry" aria-label="Edit this entry">${sxIc('edit', 13)}</button>`}<button type="button" class="sxPen" data-sx="undo" data-p="w" data-v="${skEsc(e.id)}" data-ym="${ym}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button></span>` : ''] };
+    return { t, cells: [sxWhen({ t, d: rem ? sxTodayOf(t) : e.d }), name, tag, `<b>${sxN(e.kg)}</b>`, `<span class="sxSm2 sxEll" title="${dt}">${dt}</span>`, `<span class="sxSm2 sxEll">${skEsc(by || '')}</span>`, (live && (sxAdmin() || sxCan(e.s === 'yr' ? 'raw' : 'rew'))) ? `<span style="display:inline-flex;gap:2px;">${e.open ? '' : `<button type="button" class="sxPen" data-sx="fixedit" data-v="${skEsc(e.id)}" data-ym="${ym}" title="Edit this entry" aria-label="Edit this entry">${sxIc('edit', 13)}</button>`}${sxAdmin() ? `<button type="button" class="sxPen" data-sx="undo" data-p="w" data-v="${skEsc(e.id)}" data-ym="${ym}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>` : ''}</span>` : ''] };
   };
   sxEnt('w', ym).filter(e => secs.indexOf(e.s) >= 0).forEach(e => out.push(row(e, Number(e.t) || 0, e.by, 0, 1)));
   sxHEnsure().filter(h => h.p === 'w' && h.e && secs.indexOf(h.e.s) >= 0).forEach(h => { out.push(row(h.e, Number(h.e.t) || 0, h.e.by)); out.push(row(h.e, h.t, h.by, 1)); });
@@ -31229,7 +31230,7 @@ document.addEventListener('click', (ev) => { const el = ev.target.closest && ev.
 /* Unrolling: added and removed */
 function sxFinHist(){
   const ym = sxYm(), out = [];
-  const row = (e, t, by, rem, live) => ({ t, cells: [sxWhen({ t, d: rem ? sxTodayOf(t) : e.d }), `<b>${skEsc(e.mcn || '')}</b>`, rem ? (e.ed ? '<span class="sxTag open">EDITED</span>' : '<span class="sxTag out">REMOVED</span>') : '<span class="sxTag in">ADDED</span>' + (e.edOf ? ' <span class="sxSm2">edited</span>' : ''), `<b>${sxN(e.qty)}</b> <small>${e.u === 'm' ? 'm' : e.u === 'pcs' ? 'pcs' : 'roll'}</small>` + (fq2(e) ? `<small class="sxSm">1st ${sxN(fq1(e))} · 2nd ${sxN(fq2(e))}</small>` : ''), `<span class="sxSm2 sxEll">${skEsc([e.item, e.size, e.type, e.dept].filter(Boolean).join(' · '))}</span>`, `<span class="sxSm2 sxEll">${skEsc(by || '')}</span>`, (live && (sxAdmin() || String(e.uid) === String(state.user && state.user.loginId))) ? `<button type="button" class="sxPen" data-sx="fedit" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Edit this entry" aria-label="Edit this entry">${sxIc('edit', 13)}</button>` : ''] });
+  const row = (e, t, by, rem, live) => ({ t, cells: [sxWhen({ t, d: rem ? sxTodayOf(t) : e.d }), `<b>${skEsc(e.mcn || '')}</b>`, rem ? (e.ed ? '<span class="sxTag open">EDITED</span>' : '<span class="sxTag out">REMOVED</span>') : '<span class="sxTag in">ADDED</span>' + (e.edOf ? ' <span class="sxSm2">edited</span>' : ''), `<b>${sxN(e.qty)}</b> <small>${e.u === 'm' ? 'm' : e.u === 'pcs' ? 'pcs' : 'roll'}</small>` + (fq2(e) ? `<small class="sxSm">1st ${sxN(fq1(e))} · 2nd ${sxN(fq2(e))}</small>` : ''), `<span class="sxSm2 sxEll">${skEsc([e.item, e.size, e.type, e.dept].filter(Boolean).join(' · '))}</span>`, `<span class="sxSm2 sxEll">${skEsc(by || '')}</span>`, (live && (sxAdmin() || sxCan('fin') || String(e.uid) === String(state.user && state.user.loginId))) ? `<button type="button" class="sxPen" data-sx="fedit" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Edit this entry" aria-label="Edit this entry">${sxIc('edit', 13)}</button>` : ''] });
   sxEnt('f', ym).forEach(e => out.push(row(e, Number(e.t) || 0, e.by, 0, 1)));
   sxHEnsure().filter(h => h.p === 'f' && h.e).forEach(h => { out.push(row(h.e, Number(h.e.t) || 0, h.e.by)); out.push(row(h.e, h.t, h.by, 1)); });
   out.sort((a, b) => b.t - a.t);
@@ -31239,7 +31240,7 @@ function sxFinHist(){
 function sxReqHist(){
   const out = [];
   (SX.q || []).forEach(r => {
-    out.push({ t: Number(r.t) || 0, cells: [sxWhen(r), `<b>${skEsc(r.to)}</b> · ${sxCol(r.col)}`, '<span class="sxTag open">ASKED</span>' + (r.ed ? ' <span class="sxSm2">edited</span>' : ''), r.qty ? skEsc(r.qty) : '', `<span class="sxSm2 sxEll">${skEsc(r.n || '')}</span>`, sxByC(r), (sxAdmin() || (String(r.by || '') === String(sxMe()) && r.st !== 'done')) ? `<button type="button" class="sxPen" data-sx="redit" data-v="${skEsc(r.id)}" title="Edit this request" aria-label="Edit this request">${sxIc('edit', 13)}</button>` : ''] });
+    out.push({ t: Number(r.t) || 0, cells: [sxWhen(r), `<b>${skEsc(r.to)}</b> · ${sxCol(r.col)}`, '<span class="sxTag open">ASKED</span>' + (r.ed ? ' <span class="sxSm2">edited</span>' : ''), r.qty ? skEsc(r.qty) : '', `<span class="sxSm2 sxEll">${skEsc(r.n || '')}</span>`, sxByC(r), (sxAdmin() || sxCan('req') || (String(r.by || '') === String(sxMe()) && r.st !== 'done')) ? `<button type="button" class="sxPen" data-sx="redit" data-v="${skEsc(r.id)}" title="Edit this request" aria-label="Edit this request">${sxIc('edit', 13)}</button>` : ''] });
     if(r.st === 'done'){ const t = Number(r.doneT) || (Number(r.t) || 0) + 1; out.push({ t, cells: [sxWhen({ t: Number(r.doneT) || 0, d: r.doneD }), `<b>${skEsc(r.to)}</b> · ${sxCol(r.col)}`, '<span class="sxTag in">DONE</span>', r.qty ? skEsc(r.qty) : '', '', `<span class="sxSm2 sxEll">${skEsc(r.doneBy || '')}</span>`, ''] }); }
   });
   out.sort((a, b) => b.t - a.t);
@@ -34804,7 +34805,7 @@ document.addEventListener('change', e => { if(e.target && (e.target.id === 'sxSi
   };
   window.sxFinEdit = function(id, ym){
     const old = sxEnt('f', ym).find(x => x.id === id); if(!old) return;
-    if(!(sxAdmin() || String(old.uid) === String(state.user && state.user.loginId))){ toast('Only the administrator or the person who entered it can edit it'); return; }
+    if(!(sxAdmin() || sxCan('fin') || String(old.uid) === String(state.user && state.user.loginId))){ toast('Only the administrator or the person who entered it can edit it'); return; }
     sxOpenForm('fin'); SX.fedit = { id, ym };
     const set = (i, v) => { const x = document.getElementById(i); if(x) x.value = v == null ? '' : v; };
     set('sxD', old.d); set('sxM', old.mc); set('sxItem', old.item); set('sxType', old.type); set('sxCol', old.col); set('sxQ1', old.q1 || ''); set('sxQ2', old.q2 || ''); set('sxUnit', old.u === 'roll' ? 'm' : old.u);
@@ -34866,7 +34867,7 @@ document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.t
   const _close = sxClose; sxClose = function(){ SX.redit = null; return _close(); };
   window.sxReqEdit = function(id){
     const r = (SX.q || []).find(x => x.id === id); if(!r) return;
-    if(!(sxAdmin() || (String(r.by || '') === String(sxMe()) && r.st !== 'done'))){ toast('Only the administrator, or the person who asked (before it is done), can edit a request'); return; }
+    if(!(sxAdmin() || sxCan('req') || (String(r.by || '') === String(sxMe()) && r.st !== 'done'))){ toast('Only the administrator, or the person who asked (before it is done), can edit a request'); return; }
     sxOpenForm('req'); SX.redit = id;
     const set = (i, v) => { const x = document.getElementById(i); if(x) x.value = v == null ? '' : v; };
     set('sxRTo', r.to); set('sxRCol', r.col); set('sxRQty', r.qty); set('sxRN', r.n);
