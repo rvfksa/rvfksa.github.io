@@ -30064,7 +30064,9 @@ const SX_TABS = [['dash', 'Stock'], ['trk', 'Track'], ['raw', 'Raw yarn'], ['rew
 const SX_CFG0 = () => ({ stores: ['Store 1', 'Store 2', 'Store 3'], cats: ['Gama', 'Polyspin thread', 'China', 'India'], dests: ['Rewinding', 'Warping', 'Weaving', 'Other'], fcols: [], sizes: [], sizesC: ['140x200', '160x250', '200x300', '90x190', '100x200', '80x150', '90x150'], sizesM: ['70x115', '70x110', '67x114', '65x115', '65x110', '30x60', '40x80', '80x120'], types: ['VL', 'MR', 'VIP'], depts: ['RVF', 'SSTM'], truckBundle: 0, truckVip: 0, truckRoll: 0, rollM: 30, mins: {}, assign: {} });
 const SX = { loaded: false, loading: false, cfg: SX_CFG0(), bal: {}, q: [], mc: {}, tab: 'dash', fsub: 'cr', rwsub: 'rew', dmsub: 'plan', rawk: 'in', rwk: 'in', ff: {}, fo: '', fil: { from: '', to: '', mc: '', size: '', type: '', dept: '', q: '' }, last: {}, busy: false };
 try{ SX.last = JSON.parse(localStorage.getItem('rvfSxLast') || '{}') || {}; }catch(e){}
-const sxKeep = (o) => { Object.assign(SX.last, o); try{ localStorage.setItem('rvfSxLast', JSON.stringify(SX.last)); }catch(e){} };
+/* entry forms always start empty: nothing typed last time is remembered. Only the way a list is sorted (ys_...) is kept. */
+(function(){ try{ Object.keys(SX.last).forEach(k => { if(!/^ys_/.test(k)) delete SX.last[k]; }); localStorage.setItem('rvfSxLast', JSON.stringify(SX.last)); }catch(e){} })();
+const sxKeep = (o) => { Object.keys(o || {}).forEach(k => { if(/^ys_/.test(k)) SX.last[k] = o[k]; }); try{ localStorage.setItem('rvfSxLast', JSON.stringify(SX.last)); }catch(e){} };
 const sxToday = () => dateToStr(new Date());
 const sxYm = (d) => String(d || sxToday()).slice(0, 7);
 const sxN = (n) => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString('en-US');
