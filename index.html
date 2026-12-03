@@ -10036,7 +10036,17 @@ function attachLightboxZoom(box){
   img.style.touchAction = 'none'; img.style.userSelect = 'none'; img.style.willChange = 'transform';
   const view = { s: 1, tx: 0, ty: 0 };
   let lastGesture = 0;
-  const apply = () => { img.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`; resetBtn.textContent = Math.round(view.s * 100) + '%'; };
+  box.insertAdjacentHTML('beforeend', '<div class="lb-sb" style="position:absolute;right:4px;top:70px;bottom:70px;width:14px;border-radius:7px;background:rgba(255,255,255,.18);display:none;z-index:5;touch-action:none;"><div class="lb-sbt" style="position:absolute;left:2px;right:2px;top:0;height:40px;border-radius:5px;background:rgba(255,255,255,.75);cursor:grab;"></div></div>');
+  const sb = box.querySelector('.lb-sb'), sbt = box.querySelector('.lb-sbt');
+  const sbLim = () => Math.max(0, (img.clientHeight * view.s - box.clientHeight) / 2);
+  const sbUpdate = () => { const lim = sbLim(); if(lim <= 0){ sb.style.display = 'none'; return; } sb.style.display = 'block'; const th = sb.clientHeight, H = img.clientHeight * view.s, h = Math.max(30, th * box.clientHeight / H); sbt.style.height = h + 'px'; sbt.style.top = ((lim - view.ty) / (2 * lim)) * (th - h) + 'px'; };
+  const sbSet = (clientY) => { const lim = sbLim(); if(lim <= 0) return; const r = sb.getBoundingClientRect(), h = sbt.offsetHeight, f = Math.max(0, Math.min(1, (clientY - r.top - h / 2) / Math.max(1, r.height - h))); view.ty = lim - f * 2 * lim; apply(); };
+  let sbDrag = false;
+  sb.addEventListener('pointerdown', (e) => { e.stopPropagation(); sbDrag = true; try{ sb.setPointerCapture(e.pointerId); }catch(_){} sbSet(e.clientY); });
+  sb.addEventListener('pointermove', (e) => { if(sbDrag) sbSet(e.clientY); });
+  sb.addEventListener('pointerup', () => { sbDrag = false; lastGesture = Date.now(); });
+  sb.addEventListener('click', (e) => e.stopPropagation());
+  const apply = () => { img.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`; resetBtn.textContent = Math.round(view.s * 100) + '%'; sbUpdate(); };
   const setView = (ns, cx, cy, panX, panY) => {
     const r = box.getBoundingClientRect();
     const next = lightboxZoomAt(view, ns, cx === undefined ? 0 : cx - (r.left + r.width / 2), cy === undefined ? 0 : cy - (r.top + r.height / 2), box.clientWidth, box.clientHeight, img.clientWidth, img.clientHeight, panX, panY);
