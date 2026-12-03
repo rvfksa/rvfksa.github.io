@@ -30453,7 +30453,10 @@ function sxOpenForm(kind){
   }
   setTimeout(() => { const e = $('sxCat') || $('sxCol') || $('sxM') || $('sxRTo'); if(e && !e.value) e.focus(); else { const k = $('sxKg') || $('sxQty'); if(k) k.focus(); } }, 60);
 }
-function sxMachFillX(id){ const m = (state.machines || []).find(x => String(x.id) === String(id)); if(!m) return; const p = (SK.plan.m || {})[m.id] || {}, d = p.des ? skDesign(p.des) : null; const it = $('sxItem'); if(it && !it.value) it.value = d ? d.name + (p.col ? ' ' + p.col : '') : ''; const ty = $('sxType'); if(ty && !ty.value && machineCat(m)) ty.value = machineCat(m); const de = $('sxDept'); if(de && !de.value && m.department) de.value = m.department; }
+function sxMachFillX(id){ const m = (state.machines || []).find(x => String(x.id) === String(id)); if(!m) return; const p = (SK.plan.m || {})[m.id] || {}, d = p.des ? skDesign(p.des) : null;
+  /* a box filled by the machine follows the machine when it is changed; a box the person typed or picked himself is left alone */
+  const fill = (el, v) => { if(!el) return; if(!el.value || (el.dataset.mAuto === '1' && el.value === el.dataset.mVal)){ el.value = v || ''; if(v){ el.dataset.mAuto = '1'; el.dataset.mVal = v; } else { delete el.dataset.mAuto; delete el.dataset.mVal; } } };
+  fill($('sxItem'), d ? d.name + (p.col ? ' ' + p.col : '') : ''); fill($('sxType'), machineCat(m) || ''); fill($('sxDept'), m.department || ''); }
 function sxMachFill(id){ sxMachFillX(id); if(window.sxUphTg) sxUphTg(); }
 function sxFsModal(id, k){
   if(SX.fsub === 'q2'){ SX.fsub = 'cr'; SX.fqual = '2'; }
