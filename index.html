@@ -30520,13 +30520,15 @@ function sxItemsSec(){
   const opts = all.map(i => [i.id, [i.code, sxPk(i).name, i.col].filter(Boolean).join(' · ')]);
   return `<details class="acSec admD" ${sxSecAttr('items')}><summary>Items</summary><div class="acSecB"><p class="sub">Add a new item, or pick one to change its code, size, colour, designs or truck capacity.</p><div class="sxTop">${adm ? `<select id="sxEdSel" class="sxPs" style="flex:1 1 220px;max-width:380px;">${sxOpt(opts, '', 'Choose an item to change')}</select><button type="button" class="pcBtnSoft sm" data-sx="editsel">Change</button>` : ''}${skCanAdd() ? `<button type="button" class="pcBtnMain sm" data-sk="newitem">${sxIc('plus', 14)}<span>New item</span></button>` : ''}</div><p class="sub" style="margin-top:8px;">${all.length} items saved. An item shows in Finished store only after stock is added.</p></div></details>`;
 }
-const SX_SM = { raw: ['stores', 'cats', 'dests', 'mins'], rew: [], wp: [], fin: ['sizes', 'types', 'depts', 'fcols'], fst: ['items', 'sizesC', 'sizesM', 'types', 'bundleSz', 'roll', 'truck', 'up'], req: [], dm: [] };
+const SX_SM = { raw: ['stores', 'cats', 'dests', 'mins'], rew: [], wp: [], fin: ['sizes', 'szunit', 'types', 'depts', 'fcols'], fst: ['items', 'sizesC', 'sizesM', 'types', 'bundleSz', 'roll', 'truck', 'up'], req: [], dm: [] };
 const SX_SW = { raw: ['raw'], rew: ['rew'], wp: ['wp'], fin: ['fin'], fst: ['fst'], req: ['req'], mp: ['mp'], dz: ['dz'], dm: ['mp', 'dz'] };
 function sxSetHtml(){
   if(!SX.cfg.bundleSz) SX.cfg.bundleSz = ['10', '16', '20', '25', '50'];
   if(!(sxAdmin() || sxCan('set') || (SX.sfor && sxGearOk(SX.sfor)))) return sxEmpty('Only the administrator or the people chosen for settings can change these.');
   const pg = SX.sfor, cats = SX.cfg.cats, W = pg ? (SX_SM[pg] || []) : null, show = (k) => !W || W.indexOf(k) >= 0, P = pg ? SX_PG.find(x => x[0] === pg) : null;
   let h = P ? `<div class="sxPh"><button type="button" class="sxBack" data-sx="sback" title="Back">${sxIc('chev', 14).replace('style="', 'style="transform:rotate(180deg);')}<span>${P[1]}</span></button><div class="sxPhT"><h2>${P[1]} settings</h2><p>Saved on every change</p></div></div>` : sxHead('Stock settings', 'Saved on every change');
+  if(show('szunit')){ const um = SX.cfg.szUnit || {}, sl = sxFinSizes();
+    h += `<details class="acSec admD" ${sxSecAttr('szunit')}><summary>Unit for each size</summary><div class="acSecB"><p class="sub">Choose the unit that is picked automatically when this size is chosen on the Unrolling entry. Leave "Ask each time" if it changes. Each department sets its own.</p>${sl.length ? sl.map(z => `<div class="card row" style="padding:8px 12px;margin-bottom:6px;"><span class="k">${skEsc(z)}</span><select data-szu="${skEsc(sxSzKey(z))}" style="max-width:150px;">${sxOpt([['m', 'Meters'], ['pcs', 'Pcs']], um[sxSzKey(z)] || '', 'Ask each time')}</select></div>`).join('') : '<div class="sxSm2">Add sizes first (Sizes (Unrolling)).</div>'}</div></details>`; }
   if(show('items')) h += sxItemsSec();
   h += sxYSet(show);
   h += SX_LISTS.filter(x => show(x[0])).map(x => sxListSec(x[0], x[1], x[2], x[3])).join('');
@@ -34890,5 +34892,11 @@ document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.t
   document.addEventListener('click', ev => { const el = ev.target.closest && ev.target.closest('[data-sx="redit"]'); if(el){ ev.preventDefault(); window.sxReqEdit(el.dataset.v); } }, true);
 })();
 </script>
+<script>(function(){
+  document.addEventListener('change', async e => { const t = e.target; if(!t) return;
+    if(t.dataset && t.dataset.szu !== undefined){ if(!(sxAdmin() || sxCan('fin') || sxCan('set'))) return; SX.cfg.szUnit = SX.cfg.szUnit || {}; if(t.value) SX.cfg.szUnit[t.dataset.szu] = t.value; else delete SX.cfg.szUnit[t.dataset.szu]; if(await sxPutCfg()) toast('Saved'); return; }
+    if(t.id === 'sxSize'){ const u = document.getElementById('sxUnit'), ty = document.getElementById('sxType'); if(!u || (ty && /uphol/i.test(ty.value))) return; const m = (SX.cfg.szUnit || {})[sxSzKey(t.value)]; if(m && u.value !== m){ u.value = m; u.dispatchEvent(new Event('change', { bubbles: true })); } }
+  });
+})();</script>
 </body>
 </html>
