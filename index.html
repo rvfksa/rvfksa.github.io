@@ -34912,5 +34912,17 @@ document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.t
     if(t.id === 'sxSize'){ const u = document.getElementById('sxUnit'), ty = document.getElementById('sxType'); if(!u || (ty && /uphol/i.test(ty.value))) return; const m = (SX.cfg.szUnit || {})[sxSzKey(t.value)]; if(m && u.value !== m){ u.value = m; u.dispatchEvent(new Event('change', { bubbles: true })); } }
   });
 })();</script>
+<script>(function(){
+  ['sxFsSave', 'sxSaveRaw', 'sxSaveRw', 'sxSaveFin', 'sxSaveReq'].forEach(function(n){
+    var f = window[n]; if(typeof f !== 'function') return; var busy = false;
+    window[n] = async function(){
+      if(busy) return;
+      busy = true;
+      var b = document.querySelector('#sxModal .pcBtnMain'); if(b){ b.style.opacity = '.55'; b.style.pointerEvents = 'none'; }
+      try{ return await f.apply(this, arguments); }
+      finally{ busy = false; var b2 = document.querySelector('#sxModal .pcBtnMain'); if(b2){ b2.style.opacity = ''; b2.style.pointerEvents = ''; } }
+    };
+  });
+})();</script>
 </body>
 </html>
