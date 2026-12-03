@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261203-112628">
+<meta name="rvf-build" content="20261203-112901">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -34368,7 +34368,7 @@ function apTimingText(u){
 const AD = { wait: null, sn: '', sec: 'people', q: '', users: null, log: [], unsub: [], ask: '', askT: 0 };
 const AD_NAMES = { BRC7222460101: 'Office', MFP3241700994: 'Finishing', MFP3241700507: 'Ladies', MFP3241700986: 'Polyspin', MFP3241700995: 'Weaving 1', AIOR180360568: 'SSTM' };
 function adIsAdmin(){ return !!(state.user && state.user.role === 'admin'); }
-function adStop(){ AD.unsub.forEach(f => { try{ f(); }catch(e){} }); AD.unsub = []; AD.sn = ''; }
+function adStop(){ AD.unsub.forEach(f => { try{ f(); }catch(e){} }); AD.unsub = []; AD.sn = ''; const sh = $('atSheet'); if(sh) sh.dataset.sn = ''; }
 function adOpen(sn){
   if(!adIsAdmin()) return;
   adStop(); Object.assign(AD, { sn, sec: 'people', q: '', users: null, log: [], ask: '' });
@@ -34410,6 +34410,13 @@ function adAddForm(){
 }
 function adRender(){
   if(!AD.sn) return; const sh = $('atSheet'); if(!sh) return;
+  // keep what was typed (and ticked) when the window is drawn again, e.g. after the first press of a button
+  const keep = {}; if(sh.dataset.sn === AD.sn) sh.querySelectorAll('input[id],select[id]').forEach(x => { keep[x.id] = x.type === 'checkbox' ? x.checked : x.value; });
+  adDraw(sh);
+  sh.dataset.sn = AD.sn;
+  Object.keys(keep).forEach(id => { const x = $(id); if(!x || id === 'adQ') return; if(x.type === 'checkbox') x.checked = keep[id]; else x.value = keep[id]; });
+}
+function adDraw(sh){
   if(AD.sn === '+new'){ sh.innerHTML = adAddForm(); return; }
   const d = adDev(), name = d.label || AD_NAMES[AD.sn] || d.name, U = (AD.users && AD.users.pins) || {}, n = Object.keys(U).length;
   const sec = (k, l) => `<button type="button" class="adTab${AD.sec === k ? ' on' : ''}" data-ad="sec:${k}">${l}</button>`;
@@ -34540,8 +34547,8 @@ document.addEventListener('click', async (e) => {
 .atBadN{ color:var(--danger); font-weight:700; } .atWarnN{ color:var(--warn); font-weight:700; }
 #screen-attendance .hrRow.clk{ cursor:pointer; margin:0 -8px; padding-left:8px; padding-right:8px; border-radius:12px; } #screen-attendance .hrRow.clk:hover{ background:var(--panel-2); }
 #screen-attendance .atAll{ flex-basis:100%; font-size:11px; color:var(--muted); margin-top:2px; }
-#screen-attendance .atSetBtn{ border:1px solid var(--line); background:#fff; color:var(--text-strong); border-radius:10px; padding:6px 10px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
-#screen-attendance .atSetBtn.main{ background:var(--amber); border-color:var(--amber); color:#fff; }
+#screen-attendance .atSetBtn, #atModal .atSetBtn{ border:1px solid var(--line); background:#fff; color:var(--text-strong); border-radius:10px; padding:6px 10px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
+#screen-attendance .atSetBtn.main, #atModal .atSetBtn.main{ background:var(--amber); border-color:var(--amber); color:#fff; }
 #screen-attendance .atTimSel{ height:32px; border-radius:10px; border:1px solid var(--line); padding:0 8px; font:inherit; font-size:12px; background:#fff; max-width:170px; }
 #screen-attendance .atNoSet{ display:flex; flex-wrap:wrap; gap:6px; }
 #screen-attendance .atNoSet span{ background:#fff; border-radius:10px; padding:4px 9px; font-size:12px; cursor:pointer; }
@@ -34701,6 +34708,7 @@ document.addEventListener('click', async (e) => {
 #atModal .adDanger{ border-color:var(--danger-soft); background:#fff; }
 #atModal .adSet{ display:grid; grid-template-columns:1fr 200px auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px; }
 #atModal .adSet .adIn{ width:100%; }
+#atModal .atSetBtn:disabled{ opacity:.55; cursor:default; }
 #atModal .atSetBtn.adAsk{ background:#fff4e5; border-color:#f5b25b; color:#9a5b00; }
 #atModal .adFacts{ grid-template-columns:repeat(3,1fr); }
 @media (max-width:600px){
