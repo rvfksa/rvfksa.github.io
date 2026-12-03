@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261203-113050">
+<meta name="rvf-build" content="20261203-113323">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -34411,10 +34411,10 @@ function adAddForm(){
 function adRender(){
   if(!AD.sn) return; const sh = $('atSheet'); if(!sh) return;
   // keep what was typed (and ticked) when the window is drawn again, e.g. after the first press of a button
-  const keep = {}; if(sh.dataset.sn === AD.sn) sh.querySelectorAll('input[id],select[id]').forEach(x => { keep[x.id] = x.type === 'checkbox' ? x.checked : x.value; });
+  const keep = {}; if(sh.dataset.sn === AD.sn) sh.querySelectorAll('input[id][data-ed],select[id][data-ed]').forEach(x => { keep[x.id] = x.type === 'checkbox' ? x.checked : x.value; });
   adDraw(sh);
   sh.dataset.sn = AD.sn;
-  Object.keys(keep).forEach(id => { const x = $(id); if(!x || id === 'adQ') return; if(x.type === 'checkbox') x.checked = keep[id]; else x.value = keep[id]; });
+  Object.keys(keep).forEach(id => { const x = $(id); if(!x || id === 'adQ') return; if(x.type === 'checkbox') x.checked = keep[id]; else x.value = keep[id]; x.dataset.ed = '1'; });
 }
 function adDraw(sh){
   if(AD.sn === '+new'){ sh.innerHTML = adAddForm(); return; }
@@ -34474,15 +34474,32 @@ function adActions(){
   return h;
 }
 function adSettings(d){
-  const ip = String(d.ip || '').split(',')[0];
-  const f = (key, label, ph, note) => `<div class="adSet"><div><b>${label}</b>${note ? `<div class="apDim">${note}</div>` : ''}</div><input class="adIn" id="adO_${key}" placeholder="${atEsc(ph)}">${adBtn('opt:' + key, 'Send', 'Confirm send?')}</div>`;
-  let h = `<div class="adBox" style="margin-top:0;"><div class="hrLabel" style="margin-top:0;">Name and area in the app</div><div class="adRow"><input class="adIn adGrow" id="adEdName" maxlength="24" placeholder="Name" value="${atEsc(d.label || '')}"><input class="adIn adGrow" id="adEdArea" list="adAreaL" maxlength="30" placeholder="Area (optional)" value="${atEsc(d.area || '')}">${adBtn('devedit', 'Save', 'Press again to save', true)}</div>${adAreaList()}<div class="hrNote">Changes only how the device is shown and grouped in the app. Old punches stay linked to it.</div></div>`;
-  h += '<div class="hrLabel">Settings on the device</div><div class="hrNote atLead" style="margin-bottom:10px;">Type the new value and press Send. Only the setting you send is changed. The device may restart to apply it.</div>';
-  h += '<div class="hrLabel" style="margin-top:0;">Device</div>' + f('DeviceName', 'Device name', 'e.g. Ladies') + f('VOLUME', 'Voice volume', '0 to 100') + f('IdleMinute', 'Screen sleep after (minutes)', 'e.g. 5 (0 = never)') + f('LockOn', 'Door lock open time (seconds)', 'e.g. 5') + f('DateFmt', 'Date format number', 'e.g. 0');
-  h += `<div class="hrLabel">Network</div><div class="hrNote atLead atWarn" style="margin-bottom:8px;">Careful: a wrong network value disconnects the device, and it can then only be fixed on the device itself. ${ip && !/^\d+\.\d+\.\d+\.\d+$/.test(ip) ? '' : ''}Current values on the device screen: Menu &rarr; Comm. &rarr; Ethernet.</div>`
-    + f('IPAddress', 'IP address', 'e.g. 10.10.10.63') + f('NetMask', 'Subnet mask', '255.255.255.0') + f('GATEIPAddress', 'Gateway', '10.10.10.1') + f('DNS', 'DNS', '8.8.8.8') + f('ICLOCKSVRURL', 'Server address', 'att.rvf.sa');
+  const inf = adInfo(), o = inf ? inf.o : {}, at = inf && inf.at && inf.at.toDate ? inf.at.toDate() : null;
+  const reading = AD.log.some(c => c.kind === 'info' && (c.status === 'queued' || c.status === 'sent'));
+  const waitOpt = AD.log.filter(c => c.kind === 'opt' && (c.status === 'queued' || c.status === 'sent')).length;
+  const val = (x) => atEsc(x == null ? '' : String(x));
+  const row = (id, label, v, note, extra) => `<label class="adFld"><b>${label}</b>${note ? `<span class="apDim">${note}</span>` : ''}<input class="adIn" id="${id}" value="${val(v)}" ${extra || ''}></label>`;
+  let h = `<div class="adRow adNow">${reading ? '<span class="atPill warn">Reading the current values from the device...</span>' : (at ? `<span class="apDim">Current values from the device, read ${atAgo(Date.now() - at.getTime())}</span>` : '<span class="apDim">The device has not sent its values yet.</span>')}<span class="atGrow"></span>${d.on && !reading ? adBtn('setread', 'Read again', 'Read now?') : ''}</div>`;
+  if(waitOpt) h += `<div class="hrNote atLead atWarn" style="margin-bottom:10px;">${waitOpt} change${waitOpt > 1 ? 's are' : ' is'} waiting for the device. It applies them within a minute, then the values below are read again.</div>`;
+  h += `<div class="adBox" style="margin-top:0;"><div class="adForm">`
+    + row('adSName', 'Name', d.label || '', 'Shown in the app and on the device screen', 'maxlength="24"')
+    + row('adSArea', 'Area', d.area || '', 'Optional, groups devices in the app (e.g. Factory, Office)', 'maxlength="30" list="adAreaL" placeholder="No area"') + adAreaList()
+    + row('adSVol', 'Voice volume', o.VOLUME != null ? o.VOLUME : '', '0 (silent) to 100', 'type="number" min="0" max="100" step="10" inputmode="numeric"')
+    + `</div><details class="adMore"${AD.netOpen ? ' open' : ''}><summary>Network (careful)</summary><div class="hrNote atLead atWarn" style="margin:8px 0;">A wrong value here disconnects the device, and it can then only be fixed on the device itself. Leave a box empty to keep it as it is.</div><div class="adForm">`
+    + row('adSIp', 'IP address', o.IPAddress || '', 'Now: ' + (o.IPAddress || 'not known'), 'inputmode="decimal"')
+    + row('adSMask', 'Subnet mask', '', 'The device does not report it. Empty = no change', 'placeholder="e.g. 255.255.255.0" inputmode="decimal"')
+    + row('adSGate', 'Gateway', '', 'The device does not report it. Empty = no change', 'placeholder="e.g. 10.10.10.1" inputmode="decimal"')
+    + row('adSDns', 'DNS', '', 'Empty = no change', 'placeholder="e.g. 8.8.8.8" inputmode="decimal"')
+    + `<div class="adFld"><b>Server address</b><span class="apDim">att.rvf.sa (this app). Change it only on the device itself.</span></div>`
+    + `</div></details><div class="adRow" style="margin-top:12px;">${adBtn('setsave', 'Save changes', 'Press again to save', true)}<span class="apDim">Only what you changed is sent.</span></div></div>`;
   h += `<div class="hrLabel">Remove this device</div><div class="adBox adDanger"><div class="hrNote" style="margin:0 0 10px;">Use this when the device is broken or replaced. The app stops taking punches from it and its waiting commands are dropped. <b>All its punches already in the app stay.</b> People and fingerprints on the device itself are not touched. You can add it again later with the same serial number.</div>${adBtn('devremove', 'Remove device from the app', 'Press again to remove')}</div>`;
   return h;
+}
+// read the current values when Settings is opened (if they are older than 10 minutes)
+function adAutoRead(){
+  const d = adDev(), inf = adInfo(), at = inf && inf.at && inf.at.toDate ? inf.at.toDate().getTime() : 0;
+  if(!d.on || d.via !== 'direct' || AD.log.some(c => c.kind === 'info' && (c.status === 'queued' || c.status === 'sent')) || (at && Date.now() - at < 600000)) return;
+  window.__att.cmd([AD.sn], 'info', {}, 'Read current settings').catch(e => console.error(e));
 }
 function adHistory(){
   const L = AD.log.slice().reverse(); if(!L.length) return '<div class="hrEmpty">No commands sent to this device yet.</div>';
@@ -34491,12 +34508,38 @@ function adHistory(){
   return '<div class="adList">' + L.map((c, i) => { const s = st[c.status] || [c.status, 'info'];
     return `<div class="adPer"><span class="apN">${i + 1}</span><span class="adNm">${atEsc(c.label || c.kind)}<div class="apDim">${tm(c.createdAt)} &middot; ${atEsc(c.byName || c.by || '')}${c.status === 'failed' ? (c.ret === 'skipped' ? ' &middot; ' + atEsc(c.reply || 'skipped') : ' &middot; device code ' + atEsc(c.ret)) : ''}</div></span><span class="atPill ${s[1]}">${s[0]}</span></div>`; }).join('') + '</div>';
 }
+// remember which boxes the person typed in (those are kept when the window is drawn again)
+['input', 'change'].forEach(ev => document.addEventListener(ev, (e) => { const x = e.target; if(x && x.id && x.id !== 'adQ' && $('atSheet') && $('atSheet').contains(x)) x.dataset.ed = '1'; }, true));
+document.addEventListener('toggle', (e) => { if(e.target && e.target.classList && e.target.classList.contains('adMore')) AD.netOpen = e.target.open; }, true);
 document.addEventListener('input', (e) => { if(e.target && e.target.id === 'adQ'){ AD.q = e.target.value; const pos = e.target.selectionStart; adRender(); const q = $('adQ'); if(q){ q.focus(); try{ q.setSelectionRange(pos, pos); }catch(x){} } } });
 document.addEventListener('click', async (e) => {
   const t = e.target.closest && e.target.closest('[data-ad]'); if(!t || !$('atModal') || !$('atModal').contains(t) || !AD.sn || !adIsAdmin()) return;
   const a = t.dataset.ad, v = (id) => { const x = $(id); return x ? x.value.trim() : ''; };
-  if(a.startsWith('sec:')){ AD.sec = a.slice(4); AD.ask = ''; if(AD.sec === 'actions') adCount(); return adRender(); }
-  if(a === 'devadd' || a === 'devedit' || a === 'devremove'){
+  if(a.startsWith('sec:')){ AD.sec = a.slice(4); AD.ask = ''; if(AD.sec === 'actions') adCount(); if(AD.sec === 'settings') adAutoRead(); return adRender(); }
+  if(a === 'setread'){ if(!adAsk(a)) return; return adSend('info', {}, 'Read current settings'); }
+  if(a === 'setsave'){
+    const d = adDev(), o = (adInfo() || { o: {} }).o, name = v('adSName'), area = v('adSArea'), vol = v('adSVol');
+    const ipOk = x => /^(\d{1,3})(\.\d{1,3}){3}$/.test(x) && x.split('.').every(n => +n <= 255);
+    const opts = [];
+    if(!name){ toast('Type a name'); return; }
+    if(vol !== '' && String(vol) !== String(o.VOLUME == null ? '' : o.VOLUME)){ if(!(+vol >= 0 && +vol <= 100)){ toast('Volume is 0 to 100'); return; } opts.push(['VOLUME', String(Math.round(+vol))]); }
+    for(const [id, key, cur] of [['adSIp', 'IPAddress', o.IPAddress || ''], ['adSMask', 'NetMask', ''], ['adSGate', 'GATEIPAddress', ''], ['adSDns', 'DNS', '']]){ const x = v(id); if(x && x !== cur){ if(!ipOk(x)){ toast('Check the ' + ({ IPAddress: 'IP address', NetMask: 'subnet mask', GATEIPAddress: 'gateway', DNS: 'DNS' })[key] + ' (like 10.10.10.60)'); return; } opts.push([key, x]); } }
+    const nameCh = name !== (d.label || ''), areaCh = area !== (d.area || '');
+    if(nameCh) opts.unshift(['DeviceName', name]);
+    if(!nameCh && !areaCh && !opts.length){ toast('Nothing was changed'); return; }
+    if(!adAsk(a)) return;
+    t.disabled = true; t.textContent = 'Saving...';
+    try{
+      if(nameCh || areaCh){ await window.__att.device('edit', AD.sn, name, area); AT.dev = await window.__att.devStatus().catch(() => AT.dev); if($('atTabs')) atRender(); }
+      if(opts.length && d.on && d.via === 'direct'){
+        for(const [key, value] of opts) await window.__att.cmd([AD.sn], 'opt', { key, value }, ({ DeviceName: 'Name on the device', VOLUME: 'Voice volume', IPAddress: 'IP address', NetMask: 'Subnet mask', GATEIPAddress: 'Gateway', DNS: 'DNS' })[key] + ': ' + value);
+        await window.__att.cmd([AD.sn], 'info', {}, 'Read current settings');
+      }
+      toast(opts.length && !(d.on && d.via === 'direct') ? 'Saved in the app. The device is offline, so its own settings were not changed.' : 'Saved. The device applies it within a minute.');
+    }catch(err){ console.error(err); toast(adErr(err)); }
+    t.disabled = false; return adRender();
+  }
+  if(a === 'devadd' || a === 'devremove'){
     const sn = a === 'devadd' ? v('adNSn').toUpperCase().replace(/\s+/g, '') : AD.sn, name = v(a === 'devadd' ? 'adNName' : 'adEdName'), area = v(a === 'devadd' ? 'adNArea' : 'adEdArea');
     if(a === 'devadd' && !/^[A-Z0-9]{6,24}$/.test(sn)){ toast('Type the serial number (letters and numbers only)'); return; }
     if(a !== 'devremove' && !name){ toast('Type a name for the device'); return; }
@@ -34717,6 +34760,11 @@ document.addEventListener('click', async (e) => {
 #atModal .adGrid{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
 #atModal .adCard{ border:1px solid var(--line); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; background:#fff; }
 #atModal .adForm{ display:grid; gap:12px; }
+#atModal .adFld{ display:flex; flex-direction:column; gap:4px; font-size:13px; }
+#atModal .adFld .adIn{ width:100%; height:40px; }
+#atModal .adNow{ margin-bottom:10px; min-height:32px; }
+#atModal .adMore{ margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
+#atModal .adMore summary{ cursor:pointer; font-size:13px; font-weight:600; color:var(--text-strong); padding:6px 0; }
 #atModal .adForm label{ display:flex; flex-direction:column; gap:4px; font-size:13px; }
 #atModal .adForm .adIn{ width:100%; height:40px; }
 #atModal .adDanger{ border-color:var(--danger-soft); background:#fff; }
