@@ -33320,7 +33320,7 @@ document.addEventListener('change', (ev) => {
 <script type="module">
 /* Attendance data (punches from the attendance devices). Reads only; one document per day. */
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, getDoc, getDocs, collection, query, where, documentId, onSnapshot, orderBy, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, collection, query, where, documentId, onSnapshot, orderBy, limitToLast, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const ATT_SERVER = "https://attendance-526829266334.europe-west1.run.app";
 const fdb = () => getFirestore(getApp());
@@ -33359,6 +33359,9 @@ window.__att = {
     const s = await getDocs(query(collection(fdb(), 'attCmd'), where('sn', '==', sn), orderBy(documentId()), limitToLast(n || 15)));
     const out = []; s.forEach(d => { const x = d.data() || {}; delete x.full; delete x.sig; out.push(x); }); return out;
   },
+  // commands that the device has not done yet (waiting or sent), and cancelling them (like BioTime "Clear Pending Command")
+  async cmdWaiting(sn) { const out = []; for (const st of ['queued', 'sent']) { const s = await getDocs(query(collection(fdb(), 'attCmd'), where('sn', '==', sn), where('status', '==', st))); s.forEach(d => out.push(d.id)); } return out; },
+  async cmdClear(sn) { const ids = await this.cmdWaiting(sn); for (const id of ids) await updateDoc(doc(fdb(), 'attCmd', id), { status: 'cancelled' }); return ids.length; },
   watchCmd(sn, cb) { return onSnapshot(query(collection(fdb(), 'attCmd'), where('sn', '==', sn), orderBy(documentId()), limitToLast(15)), s => { const out = []; s.forEach(d => { const x = d.data() || {}; delete x.full; delete x.sig; out.push(x); }); cb(out); }, e => console.error(e)); },
   watchDevUsers(sn, cb) { return onSnapshot(doc(fdb(), 'attDevUsers', sn), s => cb(s.exists() ? s.data() : null), e => console.error(e)); }
 };
@@ -34336,7 +34339,7 @@ function apTimingText(u){
    Device management (Admins): commands go to the device at its next check-in (a few seconds).
    The server checks that the sender is an Admin and signs every command; each one is kept with who sent it.
    ============================================================ */
-const AD = { sn: '', sec: 'people', q: '', users: null, log: [], unsub: [], ask: '', askT: 0 };
+const AD = { wait: null, sn: '', sec: 'people', q: '', users: null, log: [], unsub: [], ask: '', askT: 0 };
 const AD_NAMES = { BRC7222460101: 'Office', MFP3241700994: 'Finishing', MFP3241700507: 'Ladies', MFP3241700986: 'Polyspin', MFP3241700995: 'Weaving 1', AIOR180360568: 'SSTM' };
 function adIsAdmin(){ return !!(state.user && state.user.role === 'admin'); }
 function adStop(){ AD.unsub.forEach(f => { try{ f(); }catch(e){} }); AD.unsub = []; AD.sn = ''; }
@@ -34347,6 +34350,7 @@ function adOpen(sn){
   AD.unsub.push(window.__att.watchCmd(sn, L => { AD.log = L; adRender(); }));
   adRender(); $('atModal').style.display = 'flex';
 }
+async function adCount(){ const sn = AD.sn; AD.wait = null; try{ const L = await window.__att.cmdWaiting(sn); if(AD.sn === sn) AD.wait = L.length; }catch(e){ console.error(e); if(AD.sn === sn) AD.wait = 0; } adRender(); }
 async function adSend(kind, params, label){
   try{ await window.__att.cmd([AD.sn], kind, params, label); toast('Sent. The device does it at its next check-in (a few seconds).'); }
   catch(e){ console.error(e); toast('Could not send: ' + (e.message || e)); }
@@ -34397,6 +34401,7 @@ function adActions(){
     + `<div class="adCard"><b>Device information</b><span class="apDim">People, fingerprints, faces, punches stored, firmware.</span>${adBtn('info', 'Get information', 'Get now?', true)}</div>`
     + `<div class="adCard"><b>Fetch punches again</b><span class="apDim">The device sends all punches between these dates again (nothing is doubled).</span><div class="adRow"><input type="date" class="adIn" id="adFrom" value="${atAdd(t, -2)}"><input type="date" class="adIn" id="adTo" value="${t}"></div>${adBtn('refetch', 'Fetch punches', 'Confirm fetch?', true)}</div>`
     + `<div class="adCard"><b>Reload settings</b><span class="apDim">The device reads its server settings again (time zone, upload).</span>${adBtn('check', 'Reload settings', 'Confirm?')}</div>`
+    + `<div class="adCard"><b>Waiting commands</b><span class="apDim">${AD.wait === null ? 'Counting...' : AD.wait ? AD.wait + ' command' + (AD.wait > 1 ? 's' : '') + ' waiting for this device. If it is stuck, clear them.' : 'Nothing is waiting for this device.'}</span>${AD.wait ? adBtn('clearwait', 'Clear waiting commands', 'Clear them?') : ''}</div>`
     + `<div class="adCard"><b>Restart device</b><span class="apDim">Restarts in about a minute. Punches during the restart are kept on the device.</span>${adBtn('reboot', 'Restart', 'Restart now?')}</div></div>`;
   if(inf){ const o = inf.o, k = Object.keys(o);
     h += `<div class="hrLabel">Last information from the device</div><div class="hrFacts atFacts adFacts">` + k.slice(0, 24).map(x => `<div class="hrFact"><div class="k">${atEsc(x)}</div><div class="v">${atEsc(o[x])}</div></div>`).join('') + '</div>'; }
@@ -34422,7 +34427,8 @@ document.addEventListener('input', (e) => { if(e.target && e.target.id === 'adQ'
 document.addEventListener('click', async (e) => {
   const t = e.target.closest && e.target.closest('[data-ad]'); if(!t || !$('atModal') || !$('atModal').contains(t) || !AD.sn || !adIsAdmin()) return;
   const a = t.dataset.ad, v = (id) => { const x = $(id); return x ? x.value.trim() : ''; };
-  if(a.startsWith('sec:')){ AD.sec = a.slice(4); AD.ask = ''; return adRender(); }
+  if(a.startsWith('sec:')){ AD.sec = a.slice(4); AD.ask = ''; if(AD.sec === 'actions') adCount(); return adRender(); }
+  if(a === 'clearwait'){ if(!adAsk(a)) return; try{ const n = await window.__att.cmdClear(AD.sn); toast(n + ' waiting command' + (n === 1 ? '' : 's') + ' cleared'); }catch(e){ console.error(e); toast('Could not clear'); } return adCount(); }
   if(a === 'read'){ if(!adAsk(a)) return; return adSend('users', {}, 'Read people from the device'); }
   if(a === 'info'){ if(!adAsk(a)) return; return adSend('info', {}, 'Get device information'); }
   if(a === 'check'){ if(!adAsk(a)) return; return adSend('check', {}, 'Reload settings'); }
