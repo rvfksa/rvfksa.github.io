@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261203-055143">
+<meta name="rvf-build" content="20261203-112628">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -10049,7 +10049,17 @@ function attachLightboxZoom(box){
   img.style.touchAction = 'none'; img.style.userSelect = 'none'; img.style.willChange = 'transform';
   const view = { s: 1, tx: 0, ty: 0 };
   let lastGesture = 0;
-  const apply = () => { img.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`; resetBtn.textContent = Math.round(view.s * 100) + '%'; };
+  box.insertAdjacentHTML('beforeend', '<div class="lb-sb" style="position:absolute;right:4px;top:70px;bottom:70px;width:14px;border-radius:7px;background:rgba(255,255,255,.18);display:none;z-index:5;touch-action:none;"><div class="lb-sbt" style="position:absolute;left:2px;right:2px;top:0;height:40px;border-radius:5px;background:rgba(255,255,255,.75);cursor:grab;"></div></div>');
+  const sb = box.querySelector('.lb-sb'), sbt = box.querySelector('.lb-sbt');
+  const sbLim = () => Math.max(0, (img.clientHeight * view.s - box.clientHeight) / 2);
+  const sbUpdate = () => { const lim = sbLim(); if(lim <= 0){ sb.style.display = 'none'; return; } sb.style.display = 'block'; const th = sb.clientHeight, H = img.clientHeight * view.s, h = Math.max(30, th * box.clientHeight / H); sbt.style.height = h + 'px'; sbt.style.top = ((lim - view.ty) / (2 * lim)) * (th - h) + 'px'; };
+  const sbSet = (clientY) => { const lim = sbLim(); if(lim <= 0) return; const r = sb.getBoundingClientRect(), h = sbt.offsetHeight, f = Math.max(0, Math.min(1, (clientY - r.top - h / 2) / Math.max(1, r.height - h))); view.ty = lim - f * 2 * lim; apply(); };
+  let sbDrag = false;
+  sb.addEventListener('pointerdown', (e) => { e.stopPropagation(); sbDrag = true; try{ sb.setPointerCapture(e.pointerId); }catch(_){} sbSet(e.clientY); });
+  sb.addEventListener('pointermove', (e) => { if(sbDrag) sbSet(e.clientY); });
+  sb.addEventListener('pointerup', () => { sbDrag = false; lastGesture = Date.now(); });
+  sb.addEventListener('click', (e) => e.stopPropagation());
+  const apply = () => { img.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`; resetBtn.textContent = Math.round(view.s * 100) + '%'; sbUpdate(); };
   const setView = (ns, cx, cy, panX, panY) => {
     const r = box.getBoundingClientRect();
     const next = lightboxZoomAt(view, ns, cx === undefined ? 0 : cx - (r.left + r.width / 2), cy === undefined ? 0 : cy - (r.top + r.height / 2), box.clientWidth, box.clientHeight, img.clientWidth, img.clientHeight, panX, panY);
@@ -29776,6 +29786,7 @@ async function skSave(){
   }
 }
 async function skUndo(id, mk){
+  if(!confirm('Remove this entry? The stock goes back as before.')) return;
   try{ const e = await window.__db.invUndo(mk, id); SK.bal[e.i] = (Number(SK.bal[e.i]) || 0) + (e.k === 'out' ? e.q : -e.q); SK.mv = SK.mv.filter(x => x.id !== id); toast('Entry removed'); skRender(); }
   catch(err){ console.error(err); toast('Could not undo'); }
 }
@@ -31182,8 +31193,8 @@ function sxFsHist(){
   const a = (SK.mv || []).map(e => ({ e, ty: e.k === 'out' ? 'OUT' : 'IN', c: e.k === 'out' ? 'out' : 'in', i: e.i, q: e.q, n: e.n }));
   const b = sxEnt('s', ym).filter(e => e.s !== 'fc').map(e => e.s === 'q2' ? ({ e, ty: e.k === 'out' ? '2ND OUT' : '2ND IN', c: e.k === 'out' ? 'out' : 'in', i: e.i, q: e.q, n: e.n }) : ({ e, ty: e.k === 'pack' ? 'PACKED' : 'FLOOR', c: 'open', i: e.i, q: e.q, n: e.k === 'pack' ? 'Packed from floor stock' : 'Finished, not packed yet' }));
   const g = SX.fsub, l = a.concat(b).filter(r => { const i = skItem(r.i); return i && sxQCat(i) === g; }).sort((x, y) => (Number(y.e.t) || 0) - (Number(x.e.t) || 0)), pgi = sxPgInfo('fsh:' + g, l.length, 10);
-  const rows = l.slice(pgi.a, pgi.b).map(r => [sxWhen(r.e), `<span class="sxYc">${nm(r.i)}</span>`, `<span class="sxTag ${r.c}">${r.ty}</span>`, `<b>${skNum(r.q)}</b>`, `<span class="sxSm2 sxEll" title="${skEsc(r.n || '')}">${skEsc(r.n || '')}</span>`, sxByC(r.e)]);
-  return sxHead('History', '') + '<div class="card sxCard sxLg sxHs">' + sxTbl([['When', ''], ['Item', '', 'k'], ['Type', '', 'a'], ['Qty', '', 'r'], ['Note', ''], ['By', '']], rows, null, 'No entries yet this month.') + pgi.html + '</div>';
+  const rows = l.slice(pgi.a, pgi.b).map(r => [sxWhen(r.e), `<span class="sxYc">${nm(r.i)}</span>`, `<span class="sxTag ${r.c}">${r.ty}</span>`, `<b>${skNum(r.q)}</b>`, `<span class="sxSm2 sxEll" title="${skEsc(r.n || '')}">${skEsc(r.n || '')}</span>`, sxByC(r.e)].concat(sxAdmin() ? [r.e.s ? `<button type="button" class="mini-icon-btn" data-sx="undo" data-p="s" data-v="${skEsc(r.e.id)}" data-ym="${ym}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>` : `<button type="button" class="mini-icon-btn" data-sk="undo" data-v="${skEsc(r.e.id)}" data-m="${skEsc(String(r.e.d).slice(0, 7))}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>`] : []));
+  return sxHead('History', '') + '<div class="card sxCard sxLg sxHs">' + sxTbl([['When', ''], ['Item', '', 'k'], ['Type', '', 'a'], ['Qty', '', 'r'], ['Note', ''], ['By', '']].concat(sxAdmin() ? [['', '']] : []), rows, null, 'No entries yet this month.') + pgi.html + '</div>';
 }
 
 /* =====================================================================
@@ -33347,6 +33358,14 @@ window.__att = {
   async syncInfo() { const s = await getDoc(doc(fdb(), 'attDevices', '_biotimeSync')); return s.exists() ? s.data() : null; },
   async devStatus() { const s = await getDoc(doc(fdb(), 'attDevices', '_status')); return s.exists() ? s.data() : null; },
   /* ---- device commands (Admins only; the server checks the sign-in and signs each command) ---- */
+  // add / change (name, area) / remove a device. The server checks that the person is an Admin.
+  async device(action, sn, name, area) {
+    const u = getAuth(getApp()).currentUser; if (!u) throw new Error('Please sign in again');
+    const tok = await u.getIdToken();
+    const r = await fetch(ATT_SERVER + '/admin/device', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ action, sn, name: name || '', area: area || '' }) });
+    const t = await r.text(); if (!r.ok) throw new Error(t || ('Error ' + r.status));
+    return JSON.parse(t);
+  },
   async cmd(sn, kind, params, label) {
     const u = getAuth(getApp()).currentUser; if (!u) throw new Error('Please sign in again');
     const tok = await u.getIdToken();
@@ -33973,12 +33992,15 @@ const atAgo = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'just n
 function atDevList(){
   const S = AT.dev && AT.dev.devices ? AT.dev.devices : {}, nowMs = Date.now();
   const names = { BRC7222460101: 'office', MFP3241700994: 'finishing', MFP3241700507: 'ladies', MFP3241700986: 'polyspin', MFP3241700995: 'weaving 1', AIOR180360568: 'sstm' };
+  const LI = AT.dev && AT.dev.list ? AT.dev.list : {};   // devices added / renamed / removed in the app
   Object.keys(S).forEach(sn => { if(!names[sn]) names[sn] = S[sn].name || sn; });
+  Object.keys(LI).forEach(sn => { if(LI[sn].removed) delete names[sn]; else names[sn] = LI[sn].key || names[sn] || String(LI[sn].name || sn).toLowerCase(); });
   return Object.keys(names).map(sn => {
     const d = S[sn] || {}, seen = d.seenAt && d.seenAt.toDate ? d.seenAt.toDate().getTime() : 0;
     const on = !!d.online && seen && nowMs - seen < AT_DEV_FRESH * 60000;
     let last = seen; if(!on && d.lastActivity){ const t = new Date(String(d.lastActivity).replace(' ', 'T') + '+03:00').getTime(); if(!isNaN(t)) last = Math.max(last, t); }
-    return { sn, name: d.name || names[sn], on, last, ip: d.ip || '', users: d.users || 0, fp: d.fp || 0, face: d.face || 0, via: d.via || '', known: !!S[sn] };
+    const key = names[sn] || d.name, li = LI[sn] || {};
+    return { sn, name: key, label: li.name || (key.charAt(0).toUpperCase() + key.slice(1)), area: li.area || '', on, last, ip: d.ip || '', users: d.users || 0, fp: d.fp || 0, face: d.face || 0, via: d.via || '', known: !!S[sn] };
   }).sort((a, b) => (a.on === b.on ? a.name.localeCompare(b.name) : (a.on ? 1 : -1)));
 }
 function atDevView(){
@@ -33986,15 +34008,18 @@ function atDevView(){
   // punches today per device, from the day document already loaded (no extra reads)
   const cnt = {}, lastP = {}; const p = AT.today || {};
   Object.keys(p).forEach(pin => p[pin].forEach(x => { const a = String(x).split('|'), dv = a[1] || ''; cnt[dv] = (cnt[dv] || 0) + 1; if(!lastP[dv] || a[0] > lastP[dv]) lastP[dv] = a[0]; }));
-  let h = `<div class="hrToolbar atBar"><span class="atDate">${L.length - off.length} of ${L.length} online</span><span class="atGrow"></span><button type="button" class="refreshBtn atRef" data-at="refresh">${atSvg('ref', 15)}Refresh</button></div>`;
+  let h = `<div class="hrToolbar atBar"><span class="atDate">${L.length - off.length} of ${L.length} online</span><span class="atGrow"></span>${adIsAdmin() ? '<button type="button" class="atSetBtn main atAddDev" data-at="devadd">+ Add device</button>' : ''}<button type="button" class="refreshBtn atRef" data-at="refresh">${atSvg('ref', 15)}Refresh</button></div>`;
   h += `<div class="hrTiles atTiles" style="grid-template-columns:repeat(2,1fr)">${atTile('came', L.length - off.length, 'Online', 'ok', 'noop')}${atTile('miss', off.length, 'Offline', off.length ? 'late' : 'info', 'noop')}</div>`;
   if(!AT.dev) h += '<div class="hrNote atLead" style="margin-top:10px;">No device status yet. It appears after the copy program on the BioTime PC runs (or once the devices send straight to the app).</div>';
   else if(AT.dev.reportedBy === 'biotime' && upd && Date.now() - upd > AT_DEV_FRESH * 60000) h += `<div class="hrNote atLead atWarn" style="margin-top:10px;">Status last updated ${atAgo(Date.now() - upd)}. The copy program on the BioTime PC may be off, so this list may be out of date.</div>`;
-  h += '<div class="hrLabel">Devices</div>' + L.map(d => {
+  const areas = [...new Set(L.map(d => d.area))].sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b)), useAreas = areas.some(a => a);
+  const one = d => {
     const cls = d.on ? 'ok' : 'late', stat = d.on ? 'Online' : 'Offline', sub = d.on ? 'Checked ' + atAgo(Date.now() - d.last) : (d.last ? 'Last heard ' + fmtDate(dateToStr(new Date(d.last))) + ' ' + pad(new Date(d.last).getHours()) + ':' + pad(new Date(d.last).getMinutes()) + ' (' + atAgo(Date.now() - d.last) + ')' : 'Never heard from');
     const tp = cnt[d.name] || 0;
-    return `<div class="hrRow"><div class="hrIco lv-${cls === 'ok' ? 'ok' : 'late'} atDevIco">${atSvg('dev', 16)}</div><div class="hrBody"><div class="hrTitle">${atEsc(d.name.charAt(0).toUpperCase() + d.name.slice(1))} <span class="id">${atEsc(d.sn)}</span></div><div class="hrSub">${sub}${d.ip ? ' &middot; ' + atEsc(d.ip) : ''}${d.users ? ' &middot; ' + d.users + ' people' : ''}</div></div><div class="hrSide"><span class="atPill ${cls === 'ok' ? 'ok' : 'bad'}">${stat}</span><span class="hrStat info">${tp ? tp + ' punches today' + (lastP[d.name] ? ', last ' + lastP[d.name].slice(0, 5) : '') : 'No punches today'}</span>${adIsAdmin() ? `<button type="button" class="atSetBtn main" data-at="devman" data-v="${atEsc(d.sn)}">Manage</button>` : ''}</div></div>`;
-  }).join('');
+    return `<div class="hrRow"><div class="hrIco lv-${cls === 'ok' ? 'ok' : 'late'} atDevIco">${atSvg('dev', 16)}</div><div class="hrBody"><div class="hrTitle">${atEsc(d.label)} <span class="id">${atEsc(d.sn)}</span></div><div class="hrSub">${sub}${d.ip ? ' &middot; ' + atEsc(d.ip) : ''}${d.users ? ' &middot; ' + d.users + ' people' : ''}${d.fp ? ' &middot; ' + d.fp + ' fingerprints' : ''}${d.face ? ' &middot; ' + d.face + ' faces' : ''}</div></div><div class="hrSide"><span class="atPill ${cls === 'ok' ? 'ok' : 'bad'}">${stat}</span><span class="hrStat info">${tp ? tp + ' punches today' + (lastP[d.name] ? ', last ' + lastP[d.name].slice(0, 5) : '') : 'No punches today'}</span>${adIsAdmin() ? `<button type="button" class="atSetBtn main" data-at="devman" data-v="${atEsc(d.sn)}">Manage</button>` : ''}</div></div>`;
+  };
+  if(!useAreas) h += '<div class="hrLabel">Devices</div>' + L.map(one).join('');
+  else areas.forEach(a => { const g = L.filter(d => d.area === a); h += `<div class="hrLabel">${a ? 'Area: ' + atEsc(a) : 'No area'} <span class="atCount">${g.length}</span></div>` + g.map(one).join(''); });
   h += `<div class="hrNote" style="margin-top:10px;">A device shows Offline when it has not been heard from for ${AT_DEV_FRESH} minutes. An offline device keeps every punch inside and sends them when it is back online, so nothing is lost.</div>`;
   return h;
 }
@@ -34132,6 +34157,7 @@ document.addEventListener('click', async (e) => {
   const a = t.dataset.at;
   if(a === 'close') return atClose();
   if(a === 'devman') return adOpen(t.dataset.v);
+  if(a === 'devadd') return adOpenAdd();
   if(a === 'person') return atOpenPerson(t.dataset.v);
   if(a === 'tab'){ AT.tab = t.dataset.v; AT.show = ''; atRender(); await atLoadTab(false); }
   else if(a === 'show'){ AT.show = AT.show === t.dataset.v || t.dataset.v === 'came' || t.dataset.v === 'ppl' ? '' : t.dataset.v; atRender(); }
@@ -34363,11 +34389,31 @@ function adInfo(){   // latest INFO answer of this device
   const x = AD.log.slice().reverse().find(c => c.kind === 'info' && c.status === 'done' && c.reply); if(!x) return null;
   const o = {}; String(x.reply).split(/\r?\n/).forEach(l => { const m = l.replace(/^~/, '').match(/^([^=]+)=(.*)$/); if(m) o[m[1].trim()] = m[2].trim(); }); return { at: x.doneAt, o };
 }
+const AD_ERR = { 'ALREADY ADDED': 'This serial number is already in the list.', 'NAME ALREADY USED': 'Another device already has this name.', 'BAD SERIAL NUMBER': 'Check the serial number (letters and numbers only).', 'NAME NEEDED': 'Type a name for the device.', 'NOT FOUND': 'This device is not in the list any more.', 'ADMIN ONLY': 'Only an Admin can do this.' };
+const adErr = (e) => { const m = String((e && e.message) || e || ''); return AD_ERR[m.replace(/^ERROR: /, '')] || m || 'Something went wrong'; };
+function adAreas(){ return [...new Set(atDevList().map(d => d.area).filter(Boolean))].sort(); }
+const adAreaList = () => `<datalist id="adAreaL">${adAreas().map(a => `<option value="${atEsc(a)}">`).join('')}</datalist>`;
+function adOpenAdd(){
+  if(!adIsAdmin()) return;
+  adStop(); Object.assign(AD, { sn: '+new', sec: 'add', ask: '' });
+  adRender(); $('atModal').style.display = 'flex';
+}
+function adAddForm(){
+  let h = `<div class="hrSheetHead"><div class="hrIco lv-ok atDevIco">${atSvg('dev', 16)}</div><div style="flex:1;min-width:0;"><div class="hrTitle" style="font-size:15px;">Add a device</div><div class="hrSub">A new attendance device that sends punches to the app</div></div><button type="button" class="iconBtn" data-at="close" title="Close">&times;</button></div>`;
+  h += `<div class="adBox" style="margin-top:4px;"><div class="adForm">`
+    + `<label><b>Serial number</b><span class="apDim">On the device: Menu &rarr; System Info &rarr; Device Info (also on the sticker on the back)</span><input class="adIn" id="adNSn" placeholder="e.g. MFP3241700507" autocomplete="off" style="text-transform:uppercase;"></label>`
+    + `<label><b>Name</b><span class="apDim">How it is shown in the app, e.g. SSTM</span><input class="adIn" id="adNName" maxlength="24" placeholder="Device name"></label>`
+    + `<label><b>Area</b><span class="apDim">Optional. Groups devices, e.g. Factory, Office. Pick one or type a new one.</span><input class="adIn" id="adNArea" list="adAreaL" maxlength="30" placeholder="Area"></label>${adAreaList()}`
+    + `</div><div class="adRow" style="margin-top:12px;">${adBtn('devadd', 'Add device', 'Press again to add', true)}</div></div>`;
+  h += `<div class="hrNote atLead">Then on the device itself: Menu &rarr; Comm. &rarr; Cloud Server Setting &rarr; Server Address <b>att.rvf.sa</b> (the same as the other devices). It appears Online here within a few minutes, and the people of the other devices are copied to it automatically.</div>`;
+  return h;
+}
 function adRender(){
   if(!AD.sn) return; const sh = $('atSheet'); if(!sh) return;
-  const d = adDev(), name = AD_NAMES[AD.sn] || d.name, U = (AD.users && AD.users.pins) || {}, n = Object.keys(U).length;
+  if(AD.sn === '+new'){ sh.innerHTML = adAddForm(); return; }
+  const d = adDev(), name = d.label || AD_NAMES[AD.sn] || d.name, U = (AD.users && AD.users.pins) || {}, n = Object.keys(U).length;
   const sec = (k, l) => `<button type="button" class="adTab${AD.sec === k ? ' on' : ''}" data-ad="sec:${k}">${l}</button>`;
-  let h = `<div class="hrSheetHead"><div class="hrIco lv-${d.on ? 'ok' : 'late'} atDevIco">${atSvg('dev', 16)}</div><div style="flex:1;min-width:0;"><div class="hrTitle" style="font-size:15px;">${atEsc(name)} <span class="id">${atEsc(AD.sn)}</span></div><div class="hrSub">${d.on ? 'Online' : 'Offline'}${d.via === 'direct' ? ' &middot; sends straight to the app' : (d.via ? ' &middot; through BioTime' : '')}${d.ip ? ' &middot; ' + atEsc(String(d.ip).split(',')[0]) : ''}</div></div><button type="button" class="iconBtn" data-at="close" title="Close">&times;</button></div>`;
+  let h = `<div class="hrSheetHead"><div class="hrIco lv-${d.on ? 'ok' : 'late'} atDevIco">${atSvg('dev', 16)}</div><div style="flex:1;min-width:0;"><div class="hrTitle" style="font-size:15px;">${atEsc(name)} <span class="id">${atEsc(AD.sn)}</span></div><div class="hrSub">${d.on ? 'Online' : 'Offline'}${d.via === 'direct' ? ' &middot; sends straight to the app' : (d.via ? ' &middot; through BioTime' : '')}${d.ip ? ' &middot; ' + atEsc(String(d.ip).split(',')[0]) : ''}${d.area ? ' &middot; Area: ' + atEsc(d.area) : ''}</div></div><button type="button" class="iconBtn" data-at="close" title="Close">&times;</button></div>`;
   if(d.via && d.via !== 'direct') h += `<div class="hrNote atLead atWarn" style="margin-bottom:10px;">This device still goes through BioTime, so the app cannot send it commands. Switch it to the app first (Server Address att.rvf.sa).</div>`;
   h += `<div class="adTabs">${sec('people', 'People' + (n ? ' (' + n + ')' : ''))}${sec('actions', 'Actions')}${sec('settings', 'Settings')}${sec('history', 'History')}</div>`;
   if(AD.sec === 'people') h += adPeople(U);
@@ -34410,10 +34456,12 @@ function adActions(){
 function adSettings(d){
   const ip = String(d.ip || '').split(',')[0];
   const f = (key, label, ph, note) => `<div class="adSet"><div><b>${label}</b>${note ? `<div class="apDim">${note}</div>` : ''}</div><input class="adIn" id="adO_${key}" placeholder="${atEsc(ph)}">${adBtn('opt:' + key, 'Send', 'Confirm send?')}</div>`;
-  let h = '<div class="hrNote atLead" style="margin-bottom:10px;">Type the new value and press Send. Only the setting you send is changed. The device may restart to apply it.</div>';
+  let h = `<div class="adBox" style="margin-top:0;"><div class="hrLabel" style="margin-top:0;">Name and area in the app</div><div class="adRow"><input class="adIn adGrow" id="adEdName" maxlength="24" placeholder="Name" value="${atEsc(d.label || '')}"><input class="adIn adGrow" id="adEdArea" list="adAreaL" maxlength="30" placeholder="Area (optional)" value="${atEsc(d.area || '')}">${adBtn('devedit', 'Save', 'Press again to save', true)}</div>${adAreaList()}<div class="hrNote">Changes only how the device is shown and grouped in the app. Old punches stay linked to it.</div></div>`;
+  h += '<div class="hrLabel">Settings on the device</div><div class="hrNote atLead" style="margin-bottom:10px;">Type the new value and press Send. Only the setting you send is changed. The device may restart to apply it.</div>';
   h += '<div class="hrLabel" style="margin-top:0;">Device</div>' + f('DeviceName', 'Device name', 'e.g. Ladies') + f('VOLUME', 'Voice volume', '0 to 100') + f('IdleMinute', 'Screen sleep after (minutes)', 'e.g. 5 (0 = never)') + f('LockOn', 'Door lock open time (seconds)', 'e.g. 5') + f('DateFmt', 'Date format number', 'e.g. 0');
   h += `<div class="hrLabel">Network</div><div class="hrNote atLead atWarn" style="margin-bottom:8px;">Careful: a wrong network value disconnects the device, and it can then only be fixed on the device itself. ${ip && !/^\d+\.\d+\.\d+\.\d+$/.test(ip) ? '' : ''}Current values on the device screen: Menu &rarr; Comm. &rarr; Ethernet.</div>`
     + f('IPAddress', 'IP address', 'e.g. 10.10.10.63') + f('NetMask', 'Subnet mask', '255.255.255.0') + f('GATEIPAddress', 'Gateway', '10.10.10.1') + f('DNS', 'DNS', '8.8.8.8') + f('ICLOCKSVRURL', 'Server address', 'att.rvf.sa');
+  h += `<div class="hrLabel">Remove this device</div><div class="adBox adDanger"><div class="hrNote" style="margin:0 0 10px;">Use this when the device is broken or replaced. The app stops taking punches from it and its waiting commands are dropped. <b>All its punches already in the app stay.</b> People and fingerprints on the device itself are not touched. You can add it again later with the same serial number.</div>${adBtn('devremove', 'Remove device from the app', 'Press again to remove')}</div>`;
   return h;
 }
 function adHistory(){
@@ -34428,6 +34476,21 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest && e.target.closest('[data-ad]'); if(!t || !$('atModal') || !$('atModal').contains(t) || !AD.sn || !adIsAdmin()) return;
   const a = t.dataset.ad, v = (id) => { const x = $(id); return x ? x.value.trim() : ''; };
   if(a.startsWith('sec:')){ AD.sec = a.slice(4); AD.ask = ''; if(AD.sec === 'actions') adCount(); return adRender(); }
+  if(a === 'devadd' || a === 'devedit' || a === 'devremove'){
+    const sn = a === 'devadd' ? v('adNSn').toUpperCase().replace(/\s+/g, '') : AD.sn, name = v(a === 'devadd' ? 'adNName' : 'adEdName'), area = v(a === 'devadd' ? 'adNArea' : 'adEdArea');
+    if(a === 'devadd' && !/^[A-Z0-9]{6,24}$/.test(sn)){ toast('Type the serial number (letters and numbers only)'); return; }
+    if(a !== 'devremove' && !name){ toast('Type a name for the device'); return; }
+    if(!adAsk(a)) return;
+    t.disabled = true; t.textContent = 'Working...';
+    try{
+      await window.__att.device(a === 'devadd' ? 'add' : a === 'devedit' ? 'edit' : 'remove', sn, name, area);
+      AT.dev = await window.__att.devStatus().catch(() => AT.dev);
+      toast(a === 'devadd' ? 'Device added. Now set the server address on the device.' : a === 'devedit' ? 'Saved' : 'Device removed from the app');
+      if(a === 'devremove' || a === 'devadd'){ atClose(); } else adRender();
+      if($('atTabs')) atRender();
+    }catch(err){ console.error(err); toast(adErr(err)); t.disabled = false; adRender(); }
+    return;
+  }
   if(a === 'clearwait'){ if(!adAsk(a)) return; try{ const n = await window.__att.cmdClear(AD.sn); toast(n + ' waiting command' + (n === 1 ? '' : 's') + ' cleared'); }catch(e){ console.error(e); toast('Could not clear'); } return adCount(); }
   if(a === 'read'){ if(!adAsk(a)) return; return adSend('users', {}, 'Read people from the device'); }
   if(a === 'info'){ if(!adAsk(a)) return; return adSend('info', {}, 'Get device information'); }
@@ -34453,6 +34516,7 @@ document.addEventListener('click', async (e) => {
 #screen-attendance .atDate{ font-size:13px; font-weight:600; color:var(--text-strong); white-space:nowrap; padding:0 2px; }
 #screen-attendance .atLive{ font-style:normal; margin-left:6px; font-size:9.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ok); background:var(--lcd-dim); border-radius:999px; padding:2px 8px; vertical-align:1px; }
 #screen-attendance .atRef{ height:34px; padding:0 14px; }
+#screen-attendance .atAddDev{ height:34px; margin-right:8px; }
 #screen-attendance .atTiles{ grid-template-columns:repeat(4,1fr); }
 #screen-attendance .hrTile.lv-ok .ic, #screen-attendance .hrIco.lv-ok{ background:var(--lcd-dim); color:var(--ok); }
 #screen-attendance .atWarn{ background:var(--warn-soft); color:var(--warn); }
@@ -34631,6 +34695,10 @@ document.addEventListener('click', async (e) => {
 #atModal .apDim{ color:var(--muted); font-size:11px; }
 #atModal .adGrid{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
 #atModal .adCard{ border:1px solid var(--line); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; background:#fff; }
+#atModal .adForm{ display:grid; gap:12px; }
+#atModal .adForm label{ display:flex; flex-direction:column; gap:4px; font-size:13px; }
+#atModal .adForm .adIn{ width:100%; height:40px; }
+#atModal .adDanger{ border-color:var(--danger-soft); background:#fff; }
 #atModal .adSet{ display:grid; grid-template-columns:1fr 200px auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px; }
 #atModal .adSet .adIn{ width:100%; }
 #atModal .atSetBtn.adAsk{ background:#fff4e5; border-color:#f5b25b; color:#9a5b00; }
@@ -35073,6 +35141,18 @@ document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.t
   document.addEventListener('change', async e => { const t = e.target; if(!t) return;
     if(t.dataset && t.dataset.szu !== undefined){ if(!(sxAdmin() || sxCan('fin') || sxCan('set'))) return; SX.cfg.szUnit = SX.cfg.szUnit || {}; if(t.value) SX.cfg.szUnit[t.dataset.szu] = t.value; else delete SX.cfg.szUnit[t.dataset.szu]; if(await sxPutCfg()) toast('Saved'); return; }
     if(t.id === 'sxSize'){ const u = document.getElementById('sxUnit'), ty = document.getElementById('sxType'); if(!u || (ty && /uphol/i.test(ty.value))) return; const m = (SX.cfg.szUnit || {})[sxSzKey(t.value)]; if(m && u.value !== m){ u.value = m; u.dispatchEvent(new Event('change', { bubbles: true })); } }
+  });
+})();</script>
+<script>(function(){
+  ['sxFsSave', 'sxSaveRaw', 'sxSaveRw', 'sxSaveFin', 'sxSaveReq'].forEach(function(n){
+    var f = window[n]; if(typeof f !== 'function') return; var busy = false;
+    window[n] = async function(){
+      if(busy) return;
+      busy = true;
+      var b = document.querySelector('#sxModal .pcBtnMain'); if(b){ b.style.opacity = '.55'; b.style.pointerEvents = 'none'; }
+      try{ return await f.apply(this, arguments); }
+      finally{ busy = false; var b2 = document.querySelector('#sxModal .pcBtnMain'); if(b2){ b2.style.opacity = ''; b2.style.pointerEvents = ''; } }
+    };
   });
 })();</script>
 </body>
