@@ -30501,7 +30501,7 @@ async function sxFsSave(id, k){
 }
 
 /* ---------- Settings: same look as Admin (collapsible sections, Add row, small list rows) ---------- */
-const SX_LISTS = [['stores', 'Stores', 'Where raw weft is kept.', 'e.g. Store 4'], ['cats', 'Weft categories', 'Shown when you enter raw weft.', 'e.g. Gama'], ['dests', 'Raw weft goes to', 'Shown when raw weft goes OUT.', 'e.g. Rewinding'], ['sizesC', 'Carpet sizes (cm)', 'Sizes for carpets. Used when you add a carpet and in the filter.', 'e.g. 140x200'], ['sizesM', 'Prayer mat sizes (cm)', 'Sizes for prayer mats (also VIP). Used when you add one and in the filter.', 'e.g. 70x115'], ['sizes', 'Sizes (Unrolling)', 'The sizes shown on the Unrolling page. Finished Goods has its own size lists, changing one never changes the other.', 'e.g. 200 x 300'], ['bundleSz', 'Bundle sizes (pcs)', 'Pieces in one bundle. You choose one when stock comes IN.', 'e.g. 25'], ['types', 'Types', 'VL, MR, VIP and so on.', 'e.g. VL'], ['depts', 'Departments for finishing', 'Which department finished the carpet.', 'e.g. RVF'], ['fcols', 'Unrolling colours', 'Colours for the Unrolling entry. A new colour you type there is added here by itself, so nobody types it twice. Delete a wrong one here.', 'e.g. Green']];
+const SX_LISTS = [['stores', 'Stores', 'Where raw weft is kept.', 'e.g. Store 4'], ['cats', 'Weft categories', 'Shown when you enter raw weft.', 'e.g. Gama'], ['dests', 'Raw weft goes to', 'Shown when raw weft goes OUT.', 'e.g. Rewinding'], ['sizesC', 'Carpet sizes (cm)', 'Sizes for carpets. Used when you add a carpet and in the filter.', 'e.g. 140x200'], ['sizesM', 'Prayer mat sizes (cm)', 'Sizes for prayer mats (also VIP). Used when you add one and in the filter.', 'e.g. 70x115'], ['thick', 'Thickness', 'Thickness choices for Finished Goods items, for example 6 mm. Pick one when you add an item.', 'e.g. 6 mm'], ['sizes', 'Sizes (Unrolling)', 'The sizes shown on the Unrolling page. Finished Goods has its own size lists, changing one never changes the other.', 'e.g. 200 x 300'], ['bundleSz', 'Bundle sizes (pcs)', 'Pieces in one bundle. You choose one when stock comes IN.', 'e.g. 25'], ['types', 'Types', 'VL, MR, VIP and so on.', 'e.g. VL'], ['depts', 'Departments for finishing', 'Which department finished the carpet.', 'e.g. RVF'], ['fcols', 'Unrolling colours', 'Colours for the Unrolling entry. A new colour you type there is added here by itself, so nobody types it twice. Delete a wrong one here.', 'e.g. Green']];
 const SX_ASG = [['raw', 'Raw yarn'], ['rew', 'Rewound yarn'], ['wp', 'Warp beams'], ['fin', 'Unrolling report'], ['fst', 'Finished goods'], ['req', 'Material requests (weaving manager)'], ['mp', 'Machine plan: change the design and colour on a machine'], ['dz', 'Designs: add and change designs'], ['set', 'Change these settings']];
 const sxIcB = (a, ic, t, extra) => `<button type="button" class="mini-icon-btn${extra || ''}" data-sx="${a}" title="${t}">${sxIc(ic, 13)}</button>`;
 function sxSecAttr(k){ const o = SX.open || {}; return `data-sec="${k}" ${o[k] || (SX.sfor && !(k in o)) ? 'open' : ''}`; }
@@ -30520,7 +30520,7 @@ function sxItemsSec(){
   const opts = all.map(i => [i.id, [i.code, sxPk(i).name, i.col].filter(Boolean).join(' · ')]);
   return `<details class="acSec admD" ${sxSecAttr('items')}><summary>Items</summary><div class="acSecB"><p class="sub">Add a new item, or pick one to change its code, size, colour, designs or truck capacity.</p><div class="sxTop">${adm ? `<select id="sxEdSel" class="sxPs" style="flex:1 1 220px;max-width:380px;">${sxOpt(opts, '', 'Choose an item to change')}</select><button type="button" class="pcBtnSoft sm" data-sx="editsel">Change</button>` : ''}${skCanAdd() ? `<button type="button" class="pcBtnMain sm" data-sk="newitem">${sxIc('plus', 14)}<span>New item</span></button>` : ''}</div><p class="sub" style="margin-top:8px;">${all.length} items saved. An item shows in Finished store only after stock is added.</p></div></details>`;
 }
-const SX_SM = { raw: ['stores', 'cats', 'dests', 'mins'], rew: [], wp: [], fin: ['sizes', 'szunit', 'types', 'depts', 'fcols'], fst: ['items', 'sizesC', 'sizesM', 'types', 'bundleSz', 'roll', 'truck', 'up'], req: [], dm: [] };
+const SX_SM = { raw: ['stores', 'cats', 'dests', 'mins'], rew: [], wp: [], fin: ['sizes', 'szunit', 'types', 'depts', 'fcols'], fst: ['items', 'sizesC', 'sizesM', 'thick', 'types', 'bundleSz', 'roll', 'truck', 'up'], req: [], dm: [] };
 const SX_SW = { raw: ['raw'], rew: ['rew'], wp: ['wp'], fin: ['fin'], fst: ['fst'], req: ['req'], mp: ['mp'], dz: ['dz'], dm: ['mp', 'dz'] };
 function sxSetHtml(){
   if(!SX.cfg.bundleSz) SX.cfg.bundleSz = ['10', '16', '20', '25', '50'];
@@ -32539,7 +32539,7 @@ function fgName(i){
 const fgSizeTxt = (i) => { const s = sxSizeOf(i); return s ? sxFmtSize(s) : ''; };
 function fgLabel(i, g){
   const nm = g === 'vip' ? fgName(i) : sxPk(i).name, sz = fgSizeTxt(i), has = /\d+\s*[xX×]\s*\d+/.test(nm);
-  return [i.code, nm, g !== 'up' && sz && !has ? sz : '', i.col].filter(Boolean).join(' · ');
+  return [i.code, nm, g !== 'up' && sz && !has ? sz : '', (i.x || {}).thick || '', i.col].filter(Boolean).join(' · ');
 }
 
 sxFsCols = function(g){
@@ -32645,7 +32645,7 @@ sxFsModal = function(id, k){
   const noC = g === 'up' || MM || st;   // no Colour box in the quantity part: the new item asks for it
   const nw = g === 'up'
     ? `<div id="fsNew" style="display:${isNew ? '' : 'none'};"><div class="sxF">${sxField('Item name', '<input id="fsNn" type="text" autocomplete="off" placeholder="e.g. Abha Two">', 1)}${sxField('Code (optional)', '<input id="fsNc" type="text">')}${sxField('Colour', '<input id="fsNcol" type="text" autocomplete="off" placeholder="e.g. LBLU SF129">')}${sxField('Quality (optional)', '<input id="fsNq" type="text">')}${MM ? '' : sxField('Metres per roll', `<input id="fsNm" type="number" inputmode="decimal" min="0" step="any" placeholder="${sxRollM({})}">`)}</div></div>`
-    : `<div id="fsNew" style="display:${isNew ? '' : 'none'};"><div class="sxF">${sxField('Item name', '<input id="fsNn" type="text" autocomplete="off" placeholder="e.g. Andalus">', 1)}${sxField('Code (optional)', '<input id="fsNc" type="text">')}${sxField('Size (cm)', szIn)}${sxField('Type (MR / VL)', `<select id="fsNt">${sxOpt(SX.cfg.types || [], '', 'Choose')}</select>`)}${MM ? sxField('Colour', '<input id="fsNcol" type="text" autocomplete="off" placeholder="e.g. BRN">') : ''}</div></div>`;
+    : `<div id="fsNew" style="display:${isNew ? '' : 'none'};"><div class="sxF">${sxField('Item name', '<input id="fsNn" type="text" autocomplete="off" placeholder="e.g. Andalus">', 1)}${sxField('Code (optional)', '<input id="fsNc" type="text">')}${sxField('Size (cm)', szIn)}${(SX.cfg.thick || []).length ? sxField('Thickness', `<select id="fsNth">${sxOpt(SX.cfg.thick, '', 'Choose')}</select>`) : ''}${sxField('Type (MR / VL)', `<select id="fsNt">${sxOpt(SX.cfg.types || [], '', 'Choose')}</select>`)}${MM ? sxField('Colour', '<input id="fsNcol" type="text" autocomplete="off" placeholder="e.g. BRN">') : ''}</div></div>`;
   const isC = g === 'cr' || g === 'vip', inC = isC && k === 'in' && !MM, dlist = `<datalist id="fsCL">${sxColTokens(SK.items.filter(x => x.g === g)).map(t => `<option value="${skEsc(t)}">`).join('')}</datalist>`, addB = '<button type="button" class="pcBtnSoft sm" data-sx="fsaddc" style="margin:2px 0 8px;">+ Add another colour</button>';
   const numI = (id) => `<input id="${id}" type="number" inputmode="decimal" min="0" step="any" placeholder="0">`, colI = '<input id="fsC" list="fsCL" type="text" autocomplete="off" placeholder="e.g. BRN">' + dlist;
   let qBlock;
@@ -32671,11 +32671,11 @@ sxFsModal = function(id, k){
   };
 }
 sxFsNewItem = async function(){
-  const g = SX.fsub, name = sxVal('fsNn').trim(), size = $('fsNs') ? sxVal('fsNs').trim() : '', cE = $('fsC') && $('fsC').tagName !== 'SELECT' ? $('fsC') : $('fsNcol');
+  const g = SX.fsub, name = sxVal('fsNn').trim(), size = $('fsNs') ? sxVal('fsNs').trim() : '', th = $('fsNth') ? sxVal('fsNth').trim() : '', cE = $('fsC') && $('fsC').tagName !== 'SELECT' ? $('fsC') : $('fsNcol');
   const col = cE ? cE.value.trim().toUpperCase() : '';
-  const same = SK.items.find(x => x.g === g && String(x.name).trim().toLowerCase() === name.toLowerCase() && sxSzKey(sxSizeOf(x)) === sxSzKey(size) && (g !== 'up' || String(x.col || '').trim().toUpperCase() === col));
+  const same = SK.items.find(x => x.g === g && String(x.name).trim().toLowerCase() === name.toLowerCase() && sxSzKey(sxSizeOf(x)) === sxSzKey(size) && String((x.x || {}).thick || '') === th && (g !== 'up' || String(x.col || '').trim().toUpperCase() === col));
   if(same) return same;
-  const x = {}; if(size) x.size = size; if(sxVal('fsNt')) x.mt = sxVal('fsNt'); if(g === 'cr' && sxVal('fsNt') === 'MR') x.kind = 'mat'; else if(g === 'cr' && sxVal('fsNt') === 'VL') x.kind = 'carpet';
+  const x = {}; if(size) x.size = size; if(th) x.thick = th; if(sxVal('fsNt')) x.mt = sxVal('fsNt'); if(g === 'cr' && sxVal('fsNt') === 'MR') x.kind = 'mat'; else if(g === 'cr' && sxVal('fsNt') === 'VL') x.kind = 'carpet';
   if(g === 'up'){ if(sxVal('fsNq')) x.q = sxVal('fsNq'); if(Number(sxVal('fsNm')) > 0) x.mpr = Number(sxVal('fsNm')); }
   const it = Object.assign({ id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), g, name, ar: '', code: sxVal('fsNc').trim(), col, des: '', safe: 0, per: 0, truck: 0, on: true, x }, skStamp(true));
   SK.items.push(it);
