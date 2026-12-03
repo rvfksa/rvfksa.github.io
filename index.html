@@ -29773,6 +29773,7 @@ async function skSave(){
   }
 }
 async function skUndo(id, mk){
+  if(!confirm('Remove this entry? The stock goes back as before.')) return;
   try{ const e = await window.__db.invUndo(mk, id); SK.bal[e.i] = (Number(SK.bal[e.i]) || 0) + (e.k === 'out' ? e.q : -e.q); SK.mv = SK.mv.filter(x => x.id !== id); toast('Entry removed'); skRender(); }
   catch(err){ console.error(err); toast('Could not undo'); }
 }
@@ -31179,8 +31180,8 @@ function sxFsHist(){
   const a = (SK.mv || []).map(e => ({ e, ty: e.k === 'out' ? 'OUT' : 'IN', c: e.k === 'out' ? 'out' : 'in', i: e.i, q: e.q, n: e.n }));
   const b = sxEnt('s', ym).filter(e => e.s !== 'fc').map(e => e.s === 'q2' ? ({ e, ty: e.k === 'out' ? '2ND OUT' : '2ND IN', c: e.k === 'out' ? 'out' : 'in', i: e.i, q: e.q, n: e.n }) : ({ e, ty: e.k === 'pack' ? 'PACKED' : 'FLOOR', c: 'open', i: e.i, q: e.q, n: e.k === 'pack' ? 'Packed from floor stock' : 'Finished, not packed yet' }));
   const g = SX.fsub, l = a.concat(b).filter(r => { const i = skItem(r.i); return i && sxQCat(i) === g; }).sort((x, y) => (Number(y.e.t) || 0) - (Number(x.e.t) || 0)), pgi = sxPgInfo('fsh:' + g, l.length, 10);
-  const rows = l.slice(pgi.a, pgi.b).map(r => [sxWhen(r.e), `<span class="sxYc">${nm(r.i)}</span>`, `<span class="sxTag ${r.c}">${r.ty}</span>`, `<b>${skNum(r.q)}</b>`, `<span class="sxSm2 sxEll" title="${skEsc(r.n || '')}">${skEsc(r.n || '')}</span>`, sxByC(r.e)]);
-  return sxHead('History', '') + '<div class="card sxCard sxLg sxHs">' + sxTbl([['When', ''], ['Item', '', 'k'], ['Type', '', 'a'], ['Qty', '', 'r'], ['Note', ''], ['By', '']], rows, null, 'No entries yet this month.') + pgi.html + '</div>';
+  const rows = l.slice(pgi.a, pgi.b).map(r => [sxWhen(r.e), `<span class="sxYc">${nm(r.i)}</span>`, `<span class="sxTag ${r.c}">${r.ty}</span>`, `<b>${skNum(r.q)}</b>`, `<span class="sxSm2 sxEll" title="${skEsc(r.n || '')}">${skEsc(r.n || '')}</span>`, sxByC(r.e)].concat(sxAdmin() ? [r.e.s ? `<button type="button" class="mini-icon-btn" data-sx="undo" data-p="s" data-v="${skEsc(r.e.id)}" data-ym="${ym}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>` : `<button type="button" class="mini-icon-btn" data-sk="undo" data-v="${skEsc(r.e.id)}" data-m="${skEsc(String(r.e.d).slice(0, 7))}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>`] : []));
+  return sxHead('History', '') + '<div class="card sxCard sxLg sxHs">' + sxTbl([['When', ''], ['Item', '', 'k'], ['Type', '', 'a'], ['Qty', '', 'r'], ['Note', ''], ['By', '']].concat(sxAdmin() ? [['', '']] : []), rows, null, 'No entries yet this month.') + pgi.html + '</div>';
 }
 
 /* =====================================================================
