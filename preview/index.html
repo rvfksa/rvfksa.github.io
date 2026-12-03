@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex">
-<meta name="rvf-build" content="20261203-112901">
+<meta name="rvf-build" content="20261203-113050">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -34456,6 +34456,19 @@ function adActions(){
     + `<div class="adCard"><b>Reload settings</b><span class="apDim">The device reads its server settings again (time zone, upload).</span>${adBtn('check', 'Reload settings', 'Confirm?')}</div>`
     + `<div class="adCard"><b>Waiting commands</b><span class="apDim">${AD.wait === null ? 'Counting...' : AD.wait ? AD.wait + ' command' + (AD.wait > 1 ? 's' : '') + ' waiting for this device. If it is stuck, clear them.' : 'Nothing is waiting for this device.'}</span>${AD.wait ? adBtn('clearwait', 'Clear waiting commands', 'Clear them?') : ''}</div>`
     + `<div class="adCard"><b>Restart device</b><span class="apDim">Restarts in about a minute. Punches during the restart are kept on the device.</span>${adBtn('reboot', 'Restart', 'Restart now?')}</div></div>`;
+  // More: rarely used
+  const cl = AD.log.slice().reverse().find(c => c.kind === 'clearlog'), c1 = cl ? AD.log.find(c => c.cid === cl.after) : null;
+  const tm = (x) => x && x.toDate ? fmtDate(dateToStr(x.toDate())) + ' ' + pad(x.toDate().getHours()) + ':' + pad(x.toDate().getMinutes()) : '';
+  let clSt = '';
+  if(cl){
+    if(cl.status === 'done') clSt = `<span class="atPill ok">Done ${tm(cl.doneAt)}</span>`;
+    else if(cl.status === 'failed' || cl.status === 'cancelled') clSt = `<span class="atPill bad">Not done${cl.status === 'cancelled' ? ' (cleared)' : ''}</span><span class="apDim">${atEsc(cl.reply && /^Not done/.test(cl.reply) ? cl.reply : 'The device did not empty its punch log. Nothing was lost.')}</span>`;
+    else clSt = `<span class="atPill warn">${c1 && c1.status === 'done' ? 'Step 2 of 2: emptying the log in a moment' : 'Step 1 of 2: reading the last 30 days of punches again'}</span>`;
+  }
+  const busy = cl && (cl.status === 'queued' || cl.status === 'sent'), d = adDev();
+  h += `<div class="hrLabel">More</div><div class="adBox adDanger"><b>Data Clean: empty the punch log</b><div class="hrNote" style="margin:6px 0 10px;">Use this when the device memory is full or it becomes slow. First the device sends the last 30 days of punches to the app again, so nothing is missing. Only after that finished well is the punch log on the device emptied. <b>All punches stay in the app.</b> People, fingerprints, faces and settings on the device are not touched.</div>`
+    + (clSt ? `<div class="adRow" style="margin-bottom:10px;">${clSt}</div>` : '')
+    + (busy ? '' : (d.on ? adBtn('clean', 'Empty the punch log', 'Press again to empty it') : '<span class="apDim">The device must be online.</span>')) + '</div>';
   if(inf){ const o = inf.o, k = Object.keys(o);
     h += `<div class="hrLabel">Last information from the device</div><div class="hrFacts atFacts adFacts">` + k.slice(0, 24).map(x => `<div class="hrFact"><div class="k">${atEsc(x)}</div><div class="v">${atEsc(o[x])}</div></div>`).join('') + '</div>'; }
   return h;
@@ -34473,10 +34486,10 @@ function adSettings(d){
 }
 function adHistory(){
   const L = AD.log.slice().reverse(); if(!L.length) return '<div class="hrEmpty">No commands sent to this device yet.</div>';
-  const st = { queued: ['Waiting for the device', 'info'], sent: ['Sent to the device', 'warn'], done: ['Done', 'ok'], failed: ['Failed', 'bad'] };
+  const st = { queued: ['Waiting for the device', 'info'], sent: ['Sent to the device', 'warn'], done: ['Done', 'ok'], failed: ['Failed', 'bad'], cancelled: ['Cleared', 'info'] };
   const tm = (x) => x && x.toDate ? x.toDate().toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   return '<div class="adList">' + L.map((c, i) => { const s = st[c.status] || [c.status, 'info'];
-    return `<div class="adPer"><span class="apN">${i + 1}</span><span class="adNm">${atEsc(c.label || c.kind)}<div class="apDim">${tm(c.createdAt)} &middot; ${atEsc(c.byName || c.by || '')}${c.status === 'failed' ? ' &middot; device code ' + atEsc(c.ret) : ''}</div></span><span class="atPill ${s[1]}">${s[0]}</span></div>`; }).join('') + '</div>';
+    return `<div class="adPer"><span class="apN">${i + 1}</span><span class="adNm">${atEsc(c.label || c.kind)}<div class="apDim">${tm(c.createdAt)} &middot; ${atEsc(c.byName || c.by || '')}${c.status === 'failed' ? (c.ret === 'skipped' ? ' &middot; ' + atEsc(c.reply || 'skipped') : ' &middot; device code ' + atEsc(c.ret)) : ''}</div></span><span class="atPill ${s[1]}">${s[0]}</span></div>`; }).join('') + '</div>';
 }
 document.addEventListener('input', (e) => { if(e.target && e.target.id === 'adQ'){ AD.q = e.target.value; const pos = e.target.selectionStart; adRender(); const q = $('adQ'); if(q){ q.focus(); try{ q.setSelectionRange(pos, pos); }catch(x){} } } });
 document.addEventListener('click', async (e) => {
@@ -34503,6 +34516,7 @@ document.addEventListener('click', async (e) => {
   if(a === 'info'){ if(!adAsk(a)) return; return adSend('info', {}, 'Get device information'); }
   if(a === 'check'){ if(!adAsk(a)) return; return adSend('check', {}, 'Reload settings'); }
   if(a === 'reboot'){ if(!adAsk(a)) return; return adSend('reboot', {}, 'Restart device'); }
+  if(a === 'clean'){ if(!adAsk(a)) return; t.disabled = true; t.textContent = 'Working...'; try{ await window.__att.cmd([AD.sn], 'clean', {}, 'Data Clean'); toast('Started. Step 1: the device sends its punches again, then its log is emptied.'); }catch(err){ console.error(err); toast('Could not start: ' + (err.message || err)); t.disabled = false; } return; }
   if(a === 'refetch'){ const f = v('adFrom'), to = v('adTo'); if(!f || !to || f > to){ toast('Pick the dates'); return; } if(!adAsk(a)) return; return adSend('refetch', { from: f + ' 00:00:00', to: to + ' 23:59:59' }, `Fetch punches ${fmtDate(f)} – ${fmtDate(to)}`); }
   if(a === 'add'){ const pin = v('adPin'), name = v('adName'); if(!/^[0-9A-Za-z]{1,14}$/.test(pin) || !name){ toast('Type the ID (numbers) and the name'); return; } if(!adAsk(a)) return;
     const adm = $('adAdm') && $('adAdm').checked; await adSend('user_set', { pin, name, card: v('adCard'), admin: adm }, `Save ${name} (${pin})${adm ? ' as Admin' : ''}`); return; }
