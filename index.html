@@ -29896,7 +29896,7 @@ function skFloorSvg(dept){
       if(p.col){ const hx = sxColHex(p.col).slice(0, 3), dr = 4.4 * K, dw = hx.length ? hx.length * dr * 1.5 + 3 : 0, ft = flrFit(p.col, 10 * K, false, CW - 18 - dw), x0 = cx + CW / 2 - (flrEst(ft, 10 * K, false) + dw) / 2; hx.forEach((c, q) => { g += `<circle cx="${(x0 + dr + q * dr * 1.5).toFixed(1)}" cy="${(ty - 3 * K).toFixed(1)}" r="${dr}" fill="${c}" stroke="rgba(15,23,42,.35)" stroke-width=".7"/>`; }); g += `<text x="${(x0 + dw).toFixed(1)}" y="${ty + 1}" font-size="${10 * K}" fill="#4338ca">${E(ft)}</text>`; ty += 13 * K; }
       const cl = [p.c1, p.c2, p.c3].filter(Boolean).join(' / '); if(cl) g += `<text x="${cx + CW / 2}" y="${ty + 1}" font-size="${8.5 * K}" fill="#6b7280" text-anchor="middle">${E(flrFit(cl, 8.5 * K, false, CW - 14))}</text>`;
     }
-    const xc = (typeof MP_XL !== 'undefined' && MP_XL[String(mid)]) || [], cat = p.cat || (stop ? '' : xc[1]) || '';
+    const xc = (typeof MP_XL !== 'undefined' && MP_XL[String(mid)]) || [], cat = ((c0, dn) => (c0 && dn && String(dn).toLowerCase().replace(/\s+/g, '').indexOf(String(c0).toLowerCase().replace(/\s+/g, '')) >= 0) ? '' : c0)(p.cat || (stop ? '' : xc[1]) || '', d && d.name);
     if(cat && !stop) g += `<text x="${cx + CW / 2}" y="${cy + H - 8 * K}" font-size="${8 * K}" fill="#5b4fd6" text-anchor="middle" letter-spacing=".6">${E(String(cat).toUpperCase())}</text>`;
     return g + '</g>';
   };
@@ -31063,7 +31063,7 @@ function mpModel(dept, edit){
   const blank = !MPO.des && !MPO.col && !MPO.mix && !MPO.cat && !MPO.det.length;
   const info = (id) => {
     const m = (state.machines || []).find(q => String(q.id) === String(id)), p = m ? ((SK.plan.m || {})[m.id] || {}) : {}, d = p.des ? skDesign(p.des) : null, stop = !m || m.status === 'stopped';   // stopped = only what the machine list says (same as the Dashboard)
-    const mid = String(m ? m.id : id), xc = (typeof MP_XL !== 'undefined' && MP_XL[mid]) || [], cat = p.cat || (stop ? '' : xc[1]) || '', mix = [p.c1, p.c2, p.c3].filter(Boolean).join(' / ');
+    const mid = String(m ? m.id : id), xc = (typeof MP_XL !== 'undefined' && MP_XL[mid]) || [], cat = ((c0, dn) => (c0 && dn && String(dn).toLowerCase().replace(/\s+/g, '').indexOf(String(c0).toLowerCase().replace(/\s+/g, '')) >= 0) ? '' : c0)(p.cat || (stop ? '' : xc[1]) || '', d && d.name), mix = [p.c1, p.c2, p.c3].filter(Boolean).join(' / ');
     const L = [];
     if(!stop){
       if(!d){ if(MPO.des) L.push({ z: 9, t: 'No design', c: FLR_C.warn }); }
