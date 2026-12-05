@@ -32073,10 +32073,17 @@ async function cmpPdf(c){
   const cw = Math.floor((100 - 4 - 27 - 11 - 13) / Math.max(ns, 1) * 10) / 10, cg = `<colgroup><col style="width:4%"><col style="width:27%"><col style="width:11%">${c.sups.map(() => `<col style="width:${cw}%">`).join('')}<col style="width:13%"></colgroup>`;
   const tbl = (rows) => `<table style="width:100%; table-layout:fixed; border-collapse:collapse; font-family:Inter,Arial,sans-serif;">${cg}${thead}<tbody>${rows}</tbody></table>`;
   const head = rvfPdfHeader('Quotation comparison', [c.label || '', (c.cur || 'SAR') + ' · ' + (tot ? 'Quantity × price' : 'Price per piece') + ' · ' + fmtDate(pcDateStr(Date.now())), 'Green = lowest quote · Orange = our old price is lower than all quotes']);
-  const blocks = []; let i = 0, first = true;
-  while(i < body.length){ const n = first ? 17 : 20; blocks.push((first ? head : '') + tbl(body.slice(i, i + n).join(''))); i += n; first = false; }
-  if(!blocks.length) blocks.push(head);
-  blocks.push(tbl(sumTr + shipTr + discTr + grTr + advTr + lowTr));
+  const sumAll = sumTr + shipTr + discTr + grTr + advTr + lowTr;
+  /* up to 22 items: everything on ONE page (the page is shrunk to fit); longer lists use more pages with the totals after the last items */
+  let blocks;
+  if(body.length <= 22) blocks = [head + tbl(body.join('') + sumAll)];
+  else {
+    const chunks = []; let i = 0, first = true;
+    while(i < body.length){ const n = first ? 17 : 20; chunks.push(body.slice(i, i + n)); i += n; first = false; }
+    const lastN = chunks[chunks.length - 1].length, joinSum = lastN <= (chunks.length === 1 ? 17 : 16);
+    blocks = chunks.map((ch, k) => (k === 0 ? head : '') + tbl(ch.join('') + (joinSum && k === chunks.length - 1 ? sumAll : '')));
+    if(!joinSum) blocks.push(tbl(sumAll));
+  }
   toast('Making the PDF…');
   await rvfMakePdf(blocks, 'comparison-' + (c.oid || 'quotes') + '.pdf', { landscape: false, format: 'a4' });
 }
