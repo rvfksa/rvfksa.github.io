@@ -4105,6 +4105,10 @@ details.admD{margin:0 0 10px;}
 .asgFindG .asgWide{grid-column:1/-1;}
 .asgFindA{margin-top:8px;font-size:12.5px;}
 .asgMute{color:var(--muted);font-size:12px;font-weight:400;}
+.asgShiftTg{display:inline-flex;gap:2px;padding:3px;margin:0 0 10px;border:1px solid var(--line);border-radius:999px;background:#fff;}
+.asgShiftTg button{border:0;background:transparent;padding:7px 20px;border-radius:999px;font:inherit;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;}
+.asgShiftTg button.on{background:var(--accent-soft,#eef0ff);color:var(--accent,#4f46e5);}
+#assignTable .assignSlotSel{width:100%;min-width:150px;}
 .asgWrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start;}
 @media(max-width:900px){.asgWrap{grid-template-columns:1fr;}}
 .asgFilters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
@@ -5014,7 +5018,7 @@ table.a2T td .a2In{ width:100%; min-width:36px; }
       </div>
 
       <div class="auth-pane" id="admin-assign">
-        <div class="asgTop"><div id="assignViewBar" class="asgTabs2"></div><div id="assignFind"></div></div>
+        <div class="asgTop"><div id="assignViewBar" class="asgTabs2"></div></div>
         <details class="acSec admD asgAlert" id="assignDetails" style="display:none"><summary id="assignDetSum">Checks</summary><div class="acSecB"><div id="assignChecks"></div></div></details>
         <div id="assignBody"></div>
         <div id="assignSaveBar"></div>
@@ -12634,14 +12638,17 @@ function renderAssignMachinesTable(){
     const wasTxt = changed ? `<div class="hint" style="margin:2px 0 0; text-align:left; color:var(--warn);">was ${assignEsc(was.length ? was.map(h => h.name).join(', ') : 'nobody')}</div>` : '';
     return { html: `<select class="assignSlotSel" data-m="${assignEsc(m.id)}" data-slot="${slot}">${assignOpOptions(m, slot, held.length ? held[0].loginId : '')}</select>${extra}${wasTxt}`, changed };
   };
-  box.innerHTML = `<div class="table-scroll"><table class="report-table"><thead><tr><th>#</th><th>Machine</th><th>Day operator</th><th>Night operator</th><th>Setting</th></tr></thead><tbody>${list.map((m, ix) => {
+  const sh = assignUI.machShift === 'Night' ? 'Night' : 'Day', oth = sh === 'Day' ? 'Night' : 'Day';
+  const othChg = list.filter(m => cell(m, oth).changed).length;
+  box.innerHTML = `<div class="asgShiftTg" role="group" aria-label="Shift"><button type="button" data-msh="Day" class="${sh === 'Day' ? 'on' : ''}">Day${sh === 'Night' && othChg ? ' \u2022' : ''}</button><button type="button" data-msh="Night" class="${sh === 'Night' ? 'on' : ''}">Night${sh === 'Day' && othChg ? ' \u2022' : ''}</button></div><div class="table-scroll"><table class="report-table"><thead><tr><th>#</th><th>Machine</th><th>${sh} operator</th><th>Setting</th></tr></thead><tbody>${list.map((m, ix) => {
     const d = cell(m, 'Day'), n = cell(m, 'Night');
     const dh = (slots.day[m.id] || []).length, nh = (slots.night[m.id] || []).length;
     const warn = ((!machineRunsShift(m, 'Day') && dh) || (!machineRunsShift(m, 'Night') && nh)) ? ' <span style="color:var(--warn); font-weight:800;" title="An operator is assigned for a shift this machine is set not to run">&#9888;</span>' : '';
     const setting = (m.shiftRun === 'Day' || m.shiftRun === 'Night') ? m.shiftRun + ' only' : 'Both';
-    return `<tr style="${(d.changed || n.changed) ? 'background:var(--lcd-dim);' : ''}"><td>${ix + 1}</td><td>${assignEsc(m.name)}${m.status === 'stopped' ? ' <span style="color:var(--muted); font-size:11px;">stopped</span>' : ''}</td><td>${d.html}</td><td>${n.html}</td><td style="font-size:12px;">${setting}${warn}</td></tr>`;
+    const sc = sh === 'Day' ? d : n; return `<tr style="${sc.changed ? 'background:var(--lcd-dim);' : ''}"><td>${ix + 1}</td><td>${assignEsc(m.name)}${m.status === 'stopped' ? ' <span style="color:var(--muted); font-size:11px;">stopped</span>' : ''}</td><td>${sc.html}</td><td style="font-size:12px;">${setting}${warn}</td></tr>`;
   }).join('')}</tbody></table></div>`;
   box.querySelectorAll('.assignSlotSel').forEach(sel => sel.addEventListener('change', () => { assignSetSlot(sel.dataset.m, sel.dataset.slot, sel.value); renderAssignBoard(); }));
+  box.querySelectorAll('[data-msh]').forEach(b => b.addEventListener('click', () => { assignUI.machShift = b.dataset.msh; renderAssignMachinesTable(); }));
 }
 
 // Everything waiting to be saved, as one list: who, which fields, and a plain-words line for each change.
