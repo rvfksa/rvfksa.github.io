@@ -29643,7 +29643,7 @@ async function skLoadMonth(){
   if(SK.mvLoaded) return;
   try{ const d = await window.__db.invGet('mv_' + dateToStr(new Date()).slice(0, 7)); SK.mv = (d && d.entries) || []; SK.mvLoaded = true; }catch(e){ console.error(e); }
 }
-function skCanDes(){ return skCanAdd() || (typeof sxCan === 'function' && sxCan('dz')); }
+function skCanDes(){ return skCanAdd() || (typeof sxCan === 'function' && (sxCan('dz') || sxCan('mp'))); }
 function skCanAdd(){ return !!(state.user && (state.user.role === 'admin' || state.user.role === 'supervisor')); }
 function skDesignId(name){ name = String(name || '').trim(); if(!name) return ''; let d = SK.designs.find(x => String(x.name).toLowerCase() === name.toLowerCase()); if(!d){ d = Object.assign({ id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), name, ar: '', code: '', picks: 0 }, skStamp(true)); SK.designs.push(d); SK._nd = true; } return d.id; }
 function skCover(i){ // days the stock will last, from this month's average OUT per day
@@ -29802,7 +29802,7 @@ async function skShowDesign(id){
   const its = SK.items.filter(i => i.des === id);
   let imgs = SK.imgs[id];
   if(!imgs){ try{ const r = await window.__db.invGet('img_' + id); imgs = SK.imgs[id] = (r && r.p) || {}; }catch(e){ imgs = {}; } }
-  const admin = skIsAdmin();
+  const admin = skIsAdmin() || skCanDes();
   skModal(`<span class="x" data-sk="close">×</span><h3>${skEsc(d.name)}</h3>${skStampLine(d)}<div style="color:var(--muted);font-size:13px;">${d.ar ? skEsc(d.ar) + ' · ' : ''}${d.code ? 'Code ' + skEsc(d.code) + ' · ' : ''}${d.picks ? d.picks + ' picks/cm' : ''}</div>
     <div class="skPhotos">${its.map(i => `<figure>${imgs[i.id] ? `<img src="${imgs[i.id]}" alt="">` : '<img alt="" style="visibility:hidden;">'}<figcaption><b>${skEsc(i.col || i.name)}</b><br>${skNum(skBal(i))} ${skUnit(i.g)}${admin ? `<br><a href="#" data-sk="photo" data-v="${skEsc(i.id)}" data-d="${skEsc(id)}">${imgs[i.id] ? 'Change photo' : 'Add photo'}</a>` : ''}</figcaption></figure>`).join('') || (Object.keys(imgs).length ? '' : '<div class="skEmpty" style="grid-column:1/-1;">No colours yet.</div>')}${Object.keys(imgs).filter(k => k !== '_cover' && !its.some(i => i.id === k)).map(k => { const bi = skItem(k.replace(/#+$/, '')); return `<figure><img src="${imgs[k]}" alt=""><figcaption><b>${skEsc(k.indexOf('c:') === 0 ? k.slice(2) : (bi ? (bi.col || bi.name) : 'Photo'))}</b></figcaption></figure>`; }).join('')}</div>
     ${admin ? `<div class="skBar" style="margin-top:14px;"><button class="pcBtnSoft sm" data-sk="newitem" data-d="${skEsc(id)}">Add colour</button><button class="pcBtnSoft sm" data-sk="photo" data-v="" data-d="${skEsc(id)}">Cover photo</button><button class="pcBtnSoft sm" data-sk="editdes" data-v="${skEsc(id)}">Edit design</button></div>` : ''}`);
