@@ -26188,6 +26188,7 @@ function tkStep(t){
 }
 function tkBadges(t){
   const s = tkStep(t), b = [[s.badge, s.cls]];
+  if(t.tm === 'bus') b.push(['Bus', 'mut']);
   if(tkNeedRet(t)) b.push(['Book return ticket', 'warn']);
   if((t.h || []).some(e => e.k === 'resched')) b.push(['Rescheduled', 'mut']);
   return b;
@@ -34609,6 +34610,26 @@ document.addEventListener('click', async (ev) => {
 .tkPick .hfChip{ background:#eef0ff; }
 .tkQw .tkGrpB{ font-style:normal; color:#4f46e5; font-weight:600; }
 </style>
+<script>
+/* Ticket can be a Bus ticket: same boxes, bus words. Saved on the ticket as tm:'bus'. */
+(function(){
+  const f0 = tkFormHtml;
+  tkFormHtml = function(){
+    let html = f0.apply(this, arguments);
+    const D = TK && TK.D; if(!D) return html;
+    const bus = D.tm === 'bus';
+    html = html.replace(/(<div class="tkBoxH">(?:<svg[\s\S]*?<\/svg>)?)(Flight|New flight details)(<\/div>)/, (m, a, t, c) =>
+      a + (bus ? (t === 'Flight' ? 'Bus' : 'New bus details') : t) + c + '<div style="margin:2px 0 10px;">' + tkSeg('tm', [['', 'Flight'], ['bus', 'Bus']], bus ? 'bus' : '') + '</div>');
+    if(bus){
+      [['<span>Airline</span>', '<span>Bus company</span>'], ['<span>From (airport)</span>', '<span>From (city / station)</span>'], ['<span>To (airport)</span>', '<span>To (city / station)</span>'],
+       ['<span>Riyadh terminal</span>', '<span>Riyadh bus station</span>'], ['<span>Flight no.</span>', '<span>Bus no.</span>'],
+       ['Flight number, arrival time, baggage (optional)', 'Bus number, arrival time, baggage (optional)'], ['Times, flight number, terminal, baggage (optional)', 'Times, bus number, station, baggage (optional)'],
+       ['placeholder="e.g. T5"', 'placeholder="e.g. Main station"'], ['list="tkAl" ', ''], ['list="tkPt" ', '']].forEach(r => { html = html.split(r[0]).join(r[1]); });
+    }
+    return html;
+  };
+})();
+</script>
 <script>
 /* Several people on one ticket (New ticket only): one ticket per person, same flight and booking, one shared fare split equally. */
 (function(){
