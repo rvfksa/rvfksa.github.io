@@ -23189,7 +23189,13 @@ async function astLoad(force){
 }
 async function astSave(){
   if(!AST.loaded){ toast('Your tasks could not be loaded — reload the page before saving'); return false; }
-  try{ await window.__db.saveConfigObject(astKey(), { items: AST.items }); return true; }
+  try{
+    /* Safety: if the same list was changed on another phone/computer, bring those tasks in before saving, so nothing is wiped by an older screen. */
+    try{
+      const cur = await window.__db.getConfigObject(astKey(), { items: [] }), mine = new Set(AST.items.map(x => x.id)), gone = AST.gone || (AST.gone = new Set());
+      (Array.isArray(cur.items) ? cur.items : []).forEach(x => { if(x && x.id && !mine.has(x.id) && !gone.has(x.id)) AST.items.push(x); });
+    }catch(e){ console.error(e); }
+    await window.__db.saveConfigObject(astKey(), { items: AST.items }); return true; }
   catch(err){ console.error(err); toast('Could not save — check your connection'); return false; }
 }
 const astFired = () => { try{ return JSON.parse(localStorage.getItem('rvfAstFired') || '{}'); }catch(e){ return {}; } };
@@ -23283,7 +23289,7 @@ async function astClick(e){
     case 'cancel': AST.editId = ''; AST.formOpen = false; AST.draft = astEmpty(); astRender(); break;
     case 'edit': { const t = AST.items.find(x => x.id === id); if(!t) break; AST.editId = id; AST.formOpen = true; AST.draft = { title: t.title, by: t.by || '', remind: t.remind || '', repeat: t.repeat || 0, note: t.note || '', helpers: (t.helpers || []).slice(), hidden: !!t.hidden, prio: t.prio || 0 }; AST.rev.add(t.id); astRender(); window.scrollTo({ top: 0, behavior: 'smooth' }); break; }
     case 'st': await astSetStatus(id, el.dataset.v); break;
-    case 'del': { const t = AST.items.find(x => x.id === id); if(t && confirm('Delete this task?\n\n' + t.title)){ AST.items = AST.items.filter(x => x.id !== id); if(AST.editId === id){ AST.editId = ''; AST.draft = astEmpty(); } await astSave(); astRender(); hrRenderTabs(); } break; }
+    case 'del': { const t = AST.items.find(x => x.id === id); if(t && confirm('Delete this task?\n\n' + t.title)){ (AST.gone = AST.gone || new Set()).add(id); AST.items = AST.items.filter(x => x.id !== id); if(AST.editId === id){ AST.editId = ''; AST.draft = astEmpty(); } await astSave(); astRender(); hrRenderTabs(); } break; }
     case 'sort': AST.sortBy = AST.sortBy === 'prio' ? 'due' : 'prio'; astRender(); break;
     case 'setprio': AST.draft.prio = +el.dataset.v || 0; document.querySelectorAll('.astPrBtn').forEach(b => b.classList.toggle('on', +b.dataset.v === AST.draft.prio)); break;
     case 'peek': if(AST.rev.has(id)) AST.rev.delete(id); else AST.rev.add(id); astRender(); break;
