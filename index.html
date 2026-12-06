@@ -29213,6 +29213,7 @@ table.sxRT th.a, table.sxRT td.a{ width:1%; }
 .sxFi{ display:inline-flex; align-items:center; gap:5px; height:34px; padding:0 4px 0 11px; border:1px solid var(--line,#e3e7f0); border-radius:999px; background:var(--panel,#fff); font-size:11.5px; color:var(--muted,#6b7280); }
 .sxFi.on{ border-color:var(--primary,#4f46e5); background:var(--panel-2,#f3f4ff); }
 .sxFi span{ white-space:nowrap; }
+.sxFi select:focus,.sxFi input:focus{ box-shadow:none !important; outline:none; }
 .sxFi select,.sxFi input{ border:0; background:transparent; font:inherit; font-size:12px; font-weight:600; color:var(--text-strong,#111827); height:30px; max-width:120px; padding:0 4px; outline:none; cursor:pointer; }
 .sxFcl{ background:none; border:0; font:inherit; font-size:12px; font-weight:600; color:var(--primary,#4f46e5); cursor:pointer; padding:0 4px; }
 .sxFbN{ display:none; }
@@ -33072,6 +33073,7 @@ body.askOn{ overflow:hidden; overscroll-behavior:none; }
 #screen-ask .vmEnd{ border:0; background:rgba(255,255,255,.2); color:#fff; font-weight:700; padding:10px 18px; border-radius:22px; font-size:14px; cursor:pointer; }
 #screen-ask .askBar{ flex:none; display:flex; align-items:flex-end; gap:6px; background:#fff; border:1px solid #cfd6ea; border-radius:30px; padding:5px 5px 5px 18px; margin:4px 0 calc(8px + env(safe-area-inset-bottom)); box-shadow:0 4px 18px rgba(30,41,99,.10); }
 #screen-ask .askBar:focus-within{ border-color:#818cf8; box-shadow:0 4px 18px rgba(79,70,229,.18); }
+#screen-ask .askIn, #screen-ask .askIn:focus, #screen-ask .askIn:focus-visible{ box-shadow:none !important; outline:none !important; border:0 !important; border-radius:0 !important; -webkit-appearance:none; appearance:none; }
 #screen-ask .askIn{ flex:1; min-width:0; border:0; background:transparent; padding:10px 0; font:inherit; font-size:16px; resize:none; max-height:120px; line-height:1.35; outline:none; color:var(--text); }
 #screen-ask .askGo{ width:44px; height:44px; flex:0 0 44px; border-radius:50%; border:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; background:#4f46e5; color:#fff; transition:background .15s, transform .1s; }
 #screen-ask .askGo:active{ transform:scale(.94); } #screen-ask .askGo:disabled{ opacity:.45; cursor:default; }
@@ -33655,8 +33657,9 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   function addMsg(m){ A.msgs.push(m); drawMsgs(); return A.msgs.length - 1; }
   function fit(){
     const s = document.getElementById('screen-ask'); if(!s || !s.offsetParent){ document.body.classList.remove('askOn'); return; } const w = s.querySelector('.askWrap'); if(!w) return;
-    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight, top = w.getBoundingClientRect().top;
-    document.body.classList.add('askOn'); s.style.setProperty('--askH', Math.max(340, Math.floor(vh - Math.max(0, top) - 4)) + 'px');
+    const vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight; let top = w.getBoundingClientRect().top - (vv ? vv.offsetTop : 0);
+    if(top < -2 && vv && vv.height < window.innerHeight - 80){ try{ window.scrollTo(0, window.scrollY + top); }catch(e){} top = 0; }   /* phone keyboard open: keep the chat at the top of what you can see */
+    document.body.classList.add('askOn'); s.style.setProperty('--askH', Math.max(300, Math.floor(vh - Math.max(0, top) - 4)) + 'px');
   }
   async function ask(q){
     q = String(q || '').trim(); if(!q || A.busy) return;
@@ -33893,7 +33896,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       if(t.id === 'askSpk'){ A.voice.speak = !A.voice.speak; lsSet('rvfAskSpeak', A.voice.speak ? '1' : '0'); if(!A.voice.speak) stopSpeak(); syncGo(); toast(A.voice.speak ? 'Voice replies on' : 'Voice replies off'); return; }
       if(t.id === 'askClr'){ stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(x){} A.hist = []; A.pin = {}; A.cur = null; A.msgs = []; drawMsgs(); return; }
     });
-    document.addEventListener('click', () => setTimeout(fit, 80), true); window.addEventListener('resize', fit); if(window.visualViewport){ window.visualViewport.addEventListener('resize', fit); }
+    document.addEventListener('click', () => setTimeout(fit, 80), true); window.addEventListener('resize', fit); if(window.visualViewport){ window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', fit); }
     syncGo();
   }
   document.addEventListener('visibilitychange', () => { if(document.hidden){ if(A.vm) vmStop(); try{ hPush(); }catch(e){} } });
