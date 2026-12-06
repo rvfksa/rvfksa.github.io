@@ -33666,7 +33666,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   }
 
   /* ---------- better ears and voice: Whisper (listening) and Orpheus (speaking) on the same Groq key ---------- */
-  const groqOk = async () => { try{ const c = await aiLoadConn(); return c && c.key && /api\.groq\.com/.test(c.baseUrl || '') ? c : null; }catch(e){ return null; } };
+  const groqOk = async () => { try{ const c = await aiLoadConn(); if(!c) return null; const isG = /api\.groq\.com/.test(c.baseUrl || ''); if(isG && c.key && !c.voiceKey){ c.voiceKey = c.key; try{ await aiSaveConn(); }catch(e){} } const key = c.voiceKey || (isG ? c.key : ''); return key ? { key } : null; }catch(e){ return null; } };   // voice (listening and speaking) keeps its own Groq key, so the main AI can be moved to Gemini
   const canRec = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) && A.stt !== false;
   function nameHint(){ try{ const P = (state.users || []).filter(u => u && u.name && u.role !== 'pending' && u.role !== 'rejected' && !u.spare && !(typeof isExitedEmployee === 'function' && isExitedEmployee(u))); return 'Riyadh Velvet Factory. RVF, SSTM, VIP, picks, vacation. Names: ' + P.slice(0, 45).map(u => u.name).join(', '); }catch(e){ return ''; } }
   async function getMic(){ if(A.stream && A.stream.active) return A.stream; A.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); return A.stream; }
