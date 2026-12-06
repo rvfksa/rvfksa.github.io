@@ -33945,7 +33945,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       const AC = window.AudioContext || window.webkitAudioContext; ac = A.ac || (A.ac = new AC()); try{ ac.resume(); }catch(e){} const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
       const tick = () => { if(stopped) return; an.getByteTimeDomainData(buf); let sum = 0; for(let i = 0; i < buf.length; i++){ const v = (buf[i] - 128) / 128; sum += v * v; } const rms = Math.sqrt(sum / buf.length), now = Date.now();
         if(rms > 0.03){ lastVoice = now; if(!started){ started = true; if(A.vm) vmSet('listen', '…'); } }
-        if(started && now - lastVoice > 850) return ctrl.stop(); if(!started && now - t0 > 8000) return ctrl.stop(); if(now - t0 > 25000) return ctrl.stop();
+        if(started && now - lastVoice > 1500) return ctrl.stop(); if(!started && now - t0 > 8000) return ctrl.stop(); if(now - t0 > 25000) return ctrl.stop();
         raf = requestAnimationFrame(tick); };
       mr.onstop = async () => { stopped = true; cancelAnimationFrame(raf); A.voice.listening = false; setLive(''); if(aborted){ syncGo(); return; }
         let text = ''; if(started && chunks.length){ if(A.vm) vmSet('think', ''); setLive('Understanding…'); try{ text = await transcribe(new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' })); }catch(e){ console.error(e); if(String(e.message) === 'KEY') toast('AI key problem'); else { A.stt = false; toast('Switching to basic voice typing'); } } setLive(''); }
