@@ -32943,44 +32943,61 @@ function yNotFound(def){
 (function(){ try{ if(!('serviceWorker' in navigator) || !('PushManager' in window)) return; var n = 0; (function chk(){ n++; if(n > 40) return; try{ if(window.__db && window.__db.getCurrentUid && window.__db.getCurrentUid()){ setTimeout(function(){ import('/alert/enable.js?v=2').catch(function(){}); }, 6000); return; } }catch(e){} setTimeout(chk, 4000); })(); }catch(e){} })();
 </script>
 <style>
-#screen-ask .askWrap{ max-width:920px; margin:0 auto; padding:4px 0 90px; }
-#screen-ask .askHead{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0 10px; }
-#screen-ask .askHead h2{ margin:0; font-size:22px; }
-#screen-ask .askHead .sub{ color:var(--muted); font-size:12.5px; flex:1 1 200px; }
-#screen-ask .askTop{ display:flex; gap:6px; align-items:center; }
-#screen-ask .askTg{ height:34px; min-width:34px; padding:0 11px; border-radius:999px; border:1px solid var(--line); background:#fff; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; color:var(--text); display:inline-flex; align-items:center; justify-content:center; gap:5px; }
-#screen-ask .askTg.on{ background:#eef2ff; border-color:#a5b4fc; color:#3730a3; }
-#screen-ask .askMsgs{ display:flex; flex-direction:column; gap:12px; min-height:240px; }
-#screen-ask .askU{ align-self:flex-end; max-width:86%; background:#4f46e5; color:#fff; padding:9px 14px; border-radius:18px 18px 4px 18px; font-size:14.5px; line-height:1.4; word-break:break-word; }
-#screen-ask .askB{ align-self:stretch; background:#fff; border:1px solid var(--line); border-radius:6px 18px 18px 18px; padding:12px 14px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
-#screen-ask .askB h4{ margin:0 0 8px; font-size:13px; letter-spacing:.03em; text-transform:uppercase; color:var(--muted); font-family:Oswald,sans-serif; font-weight:600; }
-#screen-ask .askB .blk + .blk{ margin-top:14px; padding-top:12px; border-top:1px dashed var(--line); }
-#screen-ask .askSay{ font-size:15px; font-weight:600; margin:0 0 8px; }
-#screen-ask .askNote{ color:var(--muted); font-size:13.5px; }
-#screen-ask .askDots{ display:inline-flex; gap:4px; padding:6px 2px; } #screen-ask .askDots i{ width:7px; height:7px; border-radius:50%; background:#a5b4fc; animation:askD 1s infinite ease-in-out; } #screen-ask .askDots i:nth-child(2){ animation-delay:.15s; } #screen-ask .askDots i:nth-child(3){ animation-delay:.3s; }
+#screen-ask .askWrap{ display:flex; flex-direction:column; height:var(--askH, 560px); max-width:860px; margin:0 auto; }
+#screen-ask .askHead{ flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px 8px; }
+#screen-ask .askHead h2{ margin:0; font-size:24px; }
+#screen-ask .askTg{ height:38px; width:38px; border-radius:50%; border:1px solid var(--line); background:#fff; color:var(--text); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+#screen-ask .askScroll{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 0 10px; }
+#screen-ask .askMsgs{ display:flex; flex-direction:column; gap:14px; min-height:100%; }
+#screen-ask .askEmpty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:14px; padding:6px 4px 26px; }
+#screen-ask .askLogo{ width:58px; height:58px; border-radius:19px; background:linear-gradient(135deg,#6366f1,#4338ca); display:flex; align-items:center; justify-content:center; color:#fff; box-shadow:0 10px 24px rgba(79,70,229,.28); }
+#screen-ask .askEmpty h3{ margin:0; font-family:Oswald,sans-serif; font-size:27px; letter-spacing:.01em; }
+#screen-ask .askEmpty p{ margin:0; color:var(--muted); font-size:14px; max-width:320px; }
+#screen-ask .askEx{ display:flex; flex-direction:column; gap:8px; width:100%; max-width:430px; margin-top:6px; }
+#screen-ask .askEx button{ display:flex; align-items:center; gap:10px; text-align:left; border:1px solid var(--line); background:#fff; border-radius:16px; padding:12px 14px; font:inherit; font-size:14.5px; color:var(--text); cursor:pointer; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+#screen-ask .askEx button svg{ flex:none; color:#6366f1; }
+#screen-ask .askU{ align-self:flex-end; max-width:86%; background:#4f46e5; color:#fff; padding:10px 15px; border-radius:20px 20px 5px 20px; font-size:15px; line-height:1.4; word-break:break-word; }
+#screen-ask .askB{ align-self:stretch; min-width:0; }
+#screen-ask .askBc{ background:#fff; border:1px solid var(--line); border-radius:6px 20px 20px 20px; padding:13px 14px; box-shadow:0 1px 3px rgba(15,23,42,.05); }
+#screen-ask .askBc h4{ margin:0 0 9px; font-size:12.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); font-family:Oswald,sans-serif; font-weight:600; }
+#screen-ask .askBc .blk + .blk{ margin-top:14px; padding-top:12px; border-top:1px dashed var(--line); }
+#screen-ask .askAct{ display:flex; gap:6px; padding:4px 4px 0; }
+#screen-ask .askAct button{ border:0; background:transparent; color:var(--muted); width:34px; height:30px; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+#screen-ask .askAct button:active{ background:#eef2ff; color:#4338ca; }
+#screen-ask .askSay{ font-size:16px; font-weight:600; line-height:1.4; margin:0 0 10px; }
+#screen-ask .askNote{ color:var(--muted); font-size:13.5px; line-height:1.45; }
+#screen-ask .askDots{ display:inline-flex; gap:5px; padding:10px 6px; } #screen-ask .askDots i{ width:8px; height:8px; border-radius:50%; background:#a5b4fc; animation:askD 1s infinite ease-in-out; } #screen-ask .askDots i:nth-child(2){ animation-delay:.15s; } #screen-ask .askDots i:nth-child(3){ animation-delay:.3s; }
 @keyframes askD{ 0%,80%,100%{ transform:scale(.6); opacity:.5; } 40%{ transform:scale(1); opacity:1; } }
-#screen-ask .askKV{ display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:8px 14px; }
-#screen-ask .askKV div{ min-width:0; } #screen-ask .askKV span{ display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; } #screen-ask .askKV b{ font-size:14px; word-break:break-word; }
+#screen-ask .askKV{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px 14px; }
+#screen-ask .askKV div{ min-width:0; } #screen-ask .askKV span{ display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; } #screen-ask .askKV b{ font-size:14.5px; word-break:break-word; }
 #screen-ask .askNum{ text-align:right; font-variant-numeric:tabular-nums; }
 #screen-ask .askBest{ color:var(--ok); font-weight:700; }
-#screen-ask .askBig{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
-#screen-ask .askBig div{ flex:1 1 130px; background:#f8fafc; border:1px solid var(--line); border-radius:12px; padding:9px 12px; } #screen-ask .askBig span{ display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; } #screen-ask .askBig b{ font-size:20px; }
-#screen-ask .askCh{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-#screen-ask .askCh button{ border:1px solid #c7d2fe; background:#eef2ff; color:#3730a3; border-radius:999px; padding:6px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
-#screen-ask .askPh{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
-#screen-ask .askPh figure{ margin:0; background:#f8fafc; border:1px solid var(--line); border-radius:12px; overflow:hidden; } #screen-ask .askPh img{ width:100%; aspect-ratio:1/1; object-fit:cover; display:block; background:#e2e8f0; cursor:zoom-in; } #screen-ask .askPh figcaption{ padding:6px 9px 8px; font-size:12.5px; }
+#screen-ask .askBig{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+#screen-ask .askBig div{ flex:1 1 110px; background:#f5f7ff; border:1px solid #e0e7ff; border-radius:14px; padding:9px 12px; } #screen-ask .askBig span{ display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; } #screen-ask .askBig b{ font-size:21px; color:#312e81; }
+#screen-ask .askCh{ display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+#screen-ask .askCh button{ border:1px solid #c7d2fe; background:#eef2ff; color:#3730a3; border-radius:999px; padding:8px 14px; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; }
+#screen-ask .askPh{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px; }
+#screen-ask .askPh figure{ margin:0; background:#f8fafc; border:1px solid var(--line); border-radius:14px; overflow:hidden; } #screen-ask .askPh img{ width:100%; aspect-ratio:1/1; object-fit:cover; display:block; background:#e2e8f0; } #screen-ask .askPh figcaption{ padding:6px 9px 8px; font-size:12.5px; }
 #screen-ask .askTab{ overflow-x:auto; } #screen-ask .askTab table{ width:100%; }
-#screen-ask .askBar{ position:sticky; bottom:0; display:flex; gap:8px; align-items:flex-end; padding:10px 0 12px; background:linear-gradient(to top, var(--bg, #f1f5ff) 70%, transparent); margin-top:14px; }
-#screen-ask .askIn{ flex:1; min-width:0; border:1px solid var(--line); background:#fff; border-radius:22px; padding:11px 16px; font:inherit; font-size:15px; resize:none; max-height:120px; line-height:1.35; box-shadow:0 1px 2px rgba(15,23,42,.05); }
-#screen-ask .askIn:focus{ outline:2px solid #a5b4fc; outline-offset:0; }
-#screen-ask .askRound{ width:46px; height:46px; border-radius:50%; border:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex:0 0 46px; }
-#screen-ask .askMic{ background:#fff; border:1px solid var(--line); color:#334155; } #screen-ask .askMic.on{ background:#dc2626; color:#fff; border-color:#dc2626; animation:askP 1.2s infinite; }
-@keyframes askP{ 0%{ box-shadow:0 0 0 0 rgba(220,38,38,.45); } 100%{ box-shadow:0 0 0 14px rgba(220,38,38,0); } }
-#screen-ask .askSend{ background:#4f46e5; color:#fff; } #screen-ask .askSend:disabled{ opacity:.5; cursor:default; }
-#screen-ask .askEx{ display:flex; flex-wrap:wrap; gap:7px; margin-top:6px; }
-#screen-ask .askEx button{ border:1px solid var(--line); background:#fff; border-radius:999px; padding:7px 13px; font:inherit; font-size:13px; cursor:pointer; color:var(--text); }
-#screen-ask .askLive{ color:#dc2626; font-size:12.5px; font-weight:600; min-height:16px; padding-left:6px; }
-@media (max-width:600px){ #screen-ask .askU{ max-width:94%; } #screen-ask .askB{ padding:10px 11px; } }
+#screen-ask .askLive{ flex:none; color:#4f46e5; font-size:13px; font-weight:600; min-height:0; padding:0 8px; text-align:center; }
+#screen-ask .askLive:not(:empty){ min-height:18px; padding-bottom:4px; }
+#screen-ask .askBar{ flex:none; display:flex; align-items:flex-end; gap:6px; background:#fff; border:1px solid #cfd6ea; border-radius:30px; padding:5px 5px 5px 18px; margin:4px 0 calc(8px + env(safe-area-inset-bottom)); box-shadow:0 4px 18px rgba(30,41,99,.10); }
+#screen-ask .askBar:focus-within{ border-color:#818cf8; box-shadow:0 4px 18px rgba(79,70,229,.18); }
+#screen-ask .askIn{ flex:1; min-width:0; border:0; background:transparent; padding:10px 0; font:inherit; font-size:16px; resize:none; max-height:120px; line-height:1.35; outline:none; color:var(--text); }
+#screen-ask .askGo{ width:44px; height:44px; flex:0 0 44px; border-radius:50%; border:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; background:#4f46e5; color:#fff; transition:background .15s, transform .1s; }
+#screen-ask .askGo:active{ transform:scale(.94); } #screen-ask .askGo:disabled{ opacity:.45; cursor:default; }
+#screen-ask .askGo.mic{ background:#eef2ff; color:#4338ca; } #screen-ask .askGo.stop{ background:#dc2626; color:#fff; animation:askP 1.3s infinite; }
+@keyframes askP{ 0%{ box-shadow:0 0 0 0 rgba(220,38,38,.4); } 100%{ box-shadow:0 0 0 14px rgba(220,38,38,0); } }
+@media (max-width:640px){
+  #screen-ask .askU{ max-width:92%; } #screen-ask .askBc{ padding:12px 12px; }
+  #screen-ask table.askStack thead{ display:none; }
+  #screen-ask table.askStack, #screen-ask table.askStack tbody{ display:block; width:100%; }
+  #screen-ask table.askStack tr{ display:block; border:1px solid var(--line); border-radius:14px; padding:8px 12px; margin-bottom:8px; background:#fff; }
+  #screen-ask table.askStack td{ display:flex; justify-content:space-between; gap:12px; align-items:baseline; padding:3px 0 !important; border:0 !important; text-align:right; white-space:normal !important; }
+  #screen-ask table.askStack td::before{ content:attr(data-l); color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; text-align:left; flex:0 0 auto; }
+  #screen-ask table.askStack td[data-l=""]::before, #screen-ask table.askStack td[data-l="#"]::before{ display:none; }
+  #screen-ask table.askStack td[data-l=""]{ font-size:15px; justify-content:flex-start; padding-bottom:5px !important; border-bottom:1px solid var(--line) !important; margin-bottom:3px; }
+}
 </style>
 <script>
 /* ASK page (admins): talk or type a question about the factory data; the app finds the people, numbers, stock and designs itself and shows them in its own style.
@@ -33008,8 +33025,8 @@ function yNotFound(def){
   const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
   const mkDay = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
   const note = (t) => '<div class="askNote">' + esc(t) + '</div>';
-  const table = (heads, rows, numCols) => '<div class="askTab table-scroll"><table class="report-table"><thead><tr>' + heads.map((h, i) => '<th' + ((numCols || []).indexOf(i) >= 0 ? ' class="askNum"' : '') + '>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>'
-    + rows.map(r => '<tr>' + r.map((c, i) => '<td' + ((numCols || []).indexOf(i) >= 0 ? ' class="askNum"' : '') + '>' + (c == null ? '' : c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  const table = (heads, rows, numCols) => '<div class="askTab table-scroll"><table class="report-table' + (heads.length > 4 ? ' askStack' : '') + '"><thead><tr>' + heads.map((h, i) => '<th' + ((numCols || []).indexOf(i) >= 0 ? ' class="askNum"' : '') + '>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>'
+    + rows.map(r => '<tr>' + r.map((c, i) => '<td data-l="' + esc(heads[i] || '') + '"' + ((numCols || []).indexOf(i) >= 0 ? ' class="askNum"' : '') + '>' + (c == null ? '' : c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
   const kv = (pairs) => '<div class="askKV">' + pairs.filter(p => p[1] !== '' && p[1] != null).map(p => '<div><span>' + esc(p[0]) + '</span><b>' + p[1] + '</b></div>').join('') + '</div>';
   const big = (pairs) => '<div class="askBig">' + pairs.map(p => '<div><span>' + esc(p[0]) + '</span><b>' + p[1] + '</b></div>').join('') + '</div>';
   const rangeTxt = (f, t) => f === t ? DT(f) : DT(f) + ' to ' + DT(t);
@@ -33355,8 +33372,8 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   async function makePlan(q){
     const prev = A.hist.slice(-4).map(h => h.q ? '- "' + h.q + '"' + (h.who && h.who.length ? ' (people: ' + h.who.join(', ') + ')' : '') : '').filter(Boolean).join('\n');
     const user = (prev ? 'Earlier in this chat:\n' + prev + '\n\n' : '') + 'Manager says: ' + q;
-    let txt = await aiAsk(planPrompt(), user), plan = parsePlan(txt);
-    if(!plan){ txt = await aiAsk(planPrompt(), user + '\n\nReply with the JSON object only.'); plan = parsePlan(txt); }
+    let txt = await askAI(planPrompt(), user), plan = parsePlan(txt);
+    if(!plan){ txt = await askAI(planPrompt(), user + '\n\nReply with the JSON object only.'); plan = parsePlan(txt); }
     return plan;
   }
 
@@ -33369,114 +33386,163 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     return out;
   }
 
+  /* ---------- the AI call (fast: low "thinking", small answers) ---------- */
+  async function askAI(system, user){
+    const c = await aiLoadConn();
+    if(!c.baseUrl || !c.model) throw new Error('NOT_SET');
+    if(!c.key && /api\.(groq|openai)\.com|generativelanguage\.googleapis\.com/.test(c.baseUrl)) throw new Error('NO_KEY');
+    const headers = { 'Content-Type': 'application/json' }; if(c.key) headers.Authorization = 'Bearer ' + c.key;
+    const gem = /generativelanguage/.test(c.baseUrl), json = /api\.(groq|openai)\.com/.test(c.baseUrl);
+    const body = { model: c.model, temperature: 0.1, max_tokens: gem ? 4000 : 900, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+    if(/gpt-oss|o\d|gemini|gpt-5/i.test(c.model)) body.reasoning_effort = 'low'; if(json) body.response_format = { type: 'json_object' };
+    for(let attempt = 0; attempt < 3; attempt++){
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000); let res;
+      try{ res = await fetch(c.baseUrl.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers, signal: ctl.signal, body: JSON.stringify(body) }); }
+      catch(err){ clearTimeout(t); throw new Error(err.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK'); }
+      clearTimeout(t); let j = null; try{ j = await res.json(); if(Array.isArray(j)) j = j[0]; }catch(e){}
+      if(!res.ok){
+        if(res.status === 400 && (body.reasoning_effort || body.response_format)){ delete body.reasoning_effort; delete body.response_format; continue; }
+        const m = (j && j.error && (j.error.message || j.error)) || ''; const er = new Error(res.status === 401 || res.status === 403 ? 'KEY' : res.status === 429 ? 'LIMIT' : 'HTTP'); er.detail = String(m).slice(0, 200); throw er;
+      }
+      const txt = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if(!txt) throw new Error('EMPTY'); return String(txt);
+    }
+    throw new Error('HTTP');
+  }
+  const IC = { spark: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z" opacity=".7"/></svg>',
+    mic: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg>',
+    send: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>',
+    stop: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>',
+    spk: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg>',
+    spkoff: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
+    new: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
+    q: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' };
+
   /* ---------- the chat ---------- */
-  function addMsg(m){ A.msgs.push(m); drawMsgs(); }
+  const lsGet = (k, d) => { try{ const v = localStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } };
+  const lsSet = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
+  A.voice.speak = lsGet('rvfAskSpeak', '1') !== '0';
+  function emptyHtml(){ return '<div class="askEmpty"><div class="askLogo">' + IC.spark + '</div><h3>How can I help?</h3><p>Ask about your people, picks, vacations, stock, designs or machines.</p><div class="askEx">' + EX.map(x => '<button type="button" data-ask-q="' + esc(x) + '">' + IC.q + '<span>' + esc(x) + '</span></button>').join('') + '</div></div>'; }
   function drawMsgs(){
     const box = document.getElementById('askMsgs'); if(!box) return;
-    box.innerHTML = A.msgs.map(m => m.u ? '<div class="askU">' + esc(m.u) + '</div>' : '<div class="askB">' + (m.wait ? '<span class="askDots"><i></i><i></i><i></i></span>' : m.html) + '</div>').join('');
-    const sc = document.scrollingElement || document.documentElement; sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
+    if(!A.msgs.length){ box.innerHTML = emptyHtml(); return; }
+    box.innerHTML = A.msgs.map((m, i) => m.u ? '<div class="askU">' + esc(m.u) + '</div>' : '<div class="askB">' + (m.wait ? '<span class="askDots"><i></i><i></i><i></i></span>' : '<div class="askBc">' + m.html + (m.think ? '<span class="askDots"><i></i><i></i><i></i></span>' : '') + '</div>' + (m.say && !m.think ? '<div class="askAct"><button type="button" data-ask-say="' + i + '" title="Read aloud" aria-label="Read aloud">' + IC.spk + '</button></div>' : '')) + '</div>').join('');
+    const sc = document.getElementById('askScroll'); if(sc) sc.scrollTop = sc.scrollHeight;
+  }
+  function addMsg(m){ A.msgs.push(m); drawMsgs(); return A.msgs.length - 1; }
+  function fit(){
+    const s = document.getElementById('screen-ask'); if(!s || !s.offsetParent) return; const w = s.querySelector('.askWrap'); if(!w) return;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight, top = w.getBoundingClientRect().top;
+    s.style.setProperty('--askH', Math.max(340, Math.floor(vh - Math.max(0, top) - 4)) + 'px');
   }
   async function ask(q){
     q = String(q || '').trim(); if(!q || A.busy) return;
-    A.busy = true; stopSpeak(); try{ if(!(state.users && state.users.length)) state.users = await window.__db.listUsersOnce(); }catch(e){ console.error(e); } const fromVoice = A.voice.fromVoice; A.voice.fromVoice = false; A.lastQ = q;
-    const inp = document.getElementById('askIn'); if(inp){ inp.value = ''; inp.style.height = ''; } setSend();
-    addMsg({ u: q }); addMsg({ wait: true });
-    let reply = '', speak = '', plan = null;
+    A.busy = true; stopSpeak(); const fromVoice = A.voice.fromVoice; A.voice.fromVoice = false; A.lastQ = q;
+    const inp = document.getElementById('askIn'); if(inp){ inp.value = ''; inp.style.height = ''; inp.blur && 0; }
+    addMsg({ u: q }); const wi = addMsg({ wait: true }); syncGo();
+    let speak = '';
     try{
-      plan = await makePlan(q); A.lastPlan = plan;
-      if(!plan) reply = note('I could not understand that. Please try again in other words.');
-      else if(!(plan.steps || []).length){ reply = '<div class="askSay">' + esc(plan.say || 'Ask me anything about your people, picks, vacations, stock, designs or machines.') + '</div>'; speak = plan.say || ''; }
+      if(!(state.users && state.users.length)) state.users = await window.__db.listUsersOnce();
+      const hl = A.hist.length; let plan = await makePlan(q); A.lastPlan = plan;
+      if(!plan){ A.msgs[wi] = { html: note('I could not understand that. Please try again in other words.') }; }
+      else if(!(plan.steps || []).length){ speak = plan.say || 'You can ask me about people, picks, vacations, stock, designs or machines.'; A.msgs[wi] = { html: '<div class="askSay">' + esc(speak) + '</div>', say: speak }; }
       else {
-        const hl = A.hist.length; let htmls = [], speaks = [], finalSay = '', trace = '';
+        let htmls = [], speaks = [], finalSay = '', trace = '';
+        const paint = (think) => { A.msgs[wi] = { html: (finalSay ? '<div class="askSay">' + esc(finalSay) + '</div>' : '') + htmls.map(h => '<div class="blk">' + h + '</div>').join('') || note('I could not find anything for that.'), think, say: finalSay || speaks.join(' ') }; drawMsgs(); };
         for(let round = 0; round < 4 && plan && (plan.steps || []).length; round++){
           const blocks = await runPlan(plan);
           blocks.forEach(b => { if(b.html) htmls.push(b.html); if(b.speak) speaks.push(b.speak); });
           const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe');
-          if(!open) break;
+          if(!open){ paint(false); break; }
+          paint(round < 3);
           trace += '\nSteps: ' + JSON.stringify(plan.steps) + '\nResults: ' + blocks.map(b => typeof b.data === 'string' ? b.data : JSON.stringify(b.data || '')).join(' || ').slice(0, 6000);
-          if(round >= 3) break;
-          setLive('Thinking…');
-          const next = parsePlan(await aiAsk(planPrompt(), 'Manager says: ' + q + '\n\nWork done so far:' + trace + '\n\nNow reply with the JSON object: more steps if you still need data, otherwise {"steps":[],"say":"<final short answer with the real numbers>"}.'));
-          setLive('');
-          if(!next){ break; } plan = next; if(!(next.steps || []).length){ finalSay = String(next.say || ''); break; }
+          if(round >= 3){ paint(false); break; }
+          const next = parsePlan(await askAI(planPrompt(), 'Manager says: ' + q + '\n\nWork done so far:' + trace + '\n\nNow reply with the JSON object: more steps if you still need data, otherwise {"steps":[],"say":"<final short answer with the real numbers>"}.'));
+          if(!next){ paint(false); break; } plan = next; if(!(next.steps || []).length){ finalSay = String(next.say || ''); paint(false); break; }
         }
-        const head = finalSay ? '<div class="askSay">' + esc(finalSay) + '</div>' : '';
-        reply = head + htmls.map(h => '<div class="blk">' + h + '</div>').join('') || note('I could not find anything for that.');
         speak = finalSay || speaks.join(' ');
         const who = A.hist.slice(hl).reduce((s, h) => s.concat(h.who || []), []); A.hist.length = hl; A.hist.push({ q, who });
       }
-    }catch(err){ console.error(err); reply = note(typeof aiErrText === 'function' ? aiErrText(err) : 'Something went wrong.'); speak = ''; }
-    A.msgs.pop(); addMsg({ html: reply }); A.busy = false; setSend();
-    if(speak && (A.voice.speak && (fromVoice || A.voice.hands))) say(speak);
-    else if(A.voice.hands) listen();
+    }catch(err){ console.error(err); A.msgs[wi] = { html: note(typeof aiErrText === 'function' ? aiErrText(err) : 'Something went wrong.') }; speak = ''; }
+    drawMsgs(); A.busy = false; syncGo();
+    if(speak && (A.voice.speak || fromVoice)) say(speak);
   }
 
   /* ---------- voice: listening and speaking ---------- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function setLive(t){ const l = document.getElementById('askLive'); if(l) l.textContent = t || ''; }
   function listen(){
-    if(!SR){ toast('Voice typing needs Chrome or Edge'); return; }
-    if(A.voice.listening || A.busy) return; stopSpeak();
+    if(!SR){ toast('Voice typing is not available in this browser. Tap the microphone on your keyboard instead.'); return; }
+    if(A.voice.listening || A.busy) return; stopSpeak(); unlockSpeech();
     const r = new SR(); r.lang = A.voice.lang; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-    let finalT = '';
-    r.onstart = () => { A.voice.listening = true; syncMic(); setLive('Listening…'); };
-    r.onresult = (e) => { let t = ''; for(let i = e.resultIndex; i < e.results.length; i++){ t += e.results[i][0].transcript; if(e.results[i].isFinal) finalT = t; } const inp = document.getElementById('askIn'); if(inp){ inp.value = t; setSend(); } setLive(t ? '' : 'Listening…'); };
-    r.onerror = (e) => { A.voice.listening = false; syncMic(); setLive(''); if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){ A.voice.hands = false; syncTg(); toast('Please allow the microphone for this site'); } };
-    r.onend = () => { A.voice.listening = false; syncMic(); setLive('');
-      const inp = document.getElementById('askIn'), t = (finalT || (inp ? inp.value : '')).trim();
-      if(t){ A.voice.fromVoice = true; ask(t); } else if(A.voice.hands && !A.busy) setTimeout(listen, 400); };
-    A.voice.rec = r; try{ r.start(); }catch(e){ A.voice.listening = false; syncMic(); }
+    let finalT = '', last = '';
+    r.onstart = () => { A.voice.listening = true; syncGo(); setLive('Listening…'); };
+    r.onresult = (e) => { let t = ''; for(let i = 0; i < e.results.length; i++){ t += e.results[i][0].transcript; if(e.results[i].isFinal) finalT = t; } last = t; const inp = document.getElementById('askIn'); if(inp){ inp.value = t; syncGo(); } setLive(''); };
+    r.onerror = (e) => { A.voice.listening = false; syncGo(); setLive(''); if(e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Please allow the microphone for this site'); else if(e.error === 'no-speech') toast('I did not hear anything'); };
+    r.onend = () => { A.voice.listening = false; syncGo(); setLive(''); const t = (finalT || last).trim(); if(t){ A.voice.fromVoice = true; ask(t); } };
+    A.voice.rec = r; try{ r.start(); }catch(e){ A.voice.listening = false; syncGo(); }
   }
-  function stopListen(){ try{ if(A.voice.rec) A.voice.rec.abort(); }catch(e){} A.voice.listening = false; syncMic(); setLive(''); }
-  function stopSpeak(){ try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){} }
-  function pickVoice(lang){ try{ const vs = speechSynthesis.getVoices(), base = lang.slice(0, 2); return vs.find(v => v.lang === lang && /natural|google|online/i.test(v.name)) || vs.find(v => v.lang === lang) || vs.find(v => v.lang.slice(0, 2) === base && /natural|google|online/i.test(v.name)) || vs.find(v => v.lang.slice(0, 2) === base) || null; }catch(e){ return null; } }
+  function stopListen(){ try{ if(A.voice.rec) A.voice.rec.stop(); }catch(e){} }
+  let unlocked = false;
+  function unlockSpeech(){ if(unlocked || !('speechSynthesis' in window)) return; unlocked = true; try{ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){} }
+  function stopSpeak(){ try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){} A.voice.speaking = false; syncGo(); }
+  const BADV = /(fred|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy)/i;
+  function pickVoice(lang){
+    try{ const vs = speechSynthesis.getVoices(), base = lang.slice(0, 2); let best = null, bs = -1;
+      vs.forEach(v => { if(v.lang.replace('_', '-').slice(0, 2) !== base) return; let sc = 0; if(v.lang.replace('_', '-') === lang) sc += 3; if(/premium|enhanced|neural|natural|siri/i.test(v.name)) sc += 6; if(/google|online/i.test(v.name)) sc += 4; if(/samantha|daniel|karen|moira|ava|allison|majed|tarik|laila|maged/i.test(v.name)) sc += 2; if(BADV.test(v.name)) sc -= 10; if(v.default) sc += 0.5; if(sc > bs){ bs = sc; best = v; } });
+      return best; }catch(e){ return null; }
+  }
+  const cleanSpeech = (t) => String(t).replace(/(\d),(\d{3})/g, '$1$2').replace(/\s+/g, ' ').trim().slice(0, 700);
   function say(text){
-    if(!('speechSynthesis' in window) || !A.voice.speak) { if(A.voice.hands) listen(); return; }
-    const ar = /[؀-ۿ]/.test(text), lang = ar ? 'ar-SA' : 'en-US', u = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').slice(0, 600));
-    u.lang = lang; const v = pickVoice(lang); if(v) u.voice = v; u.rate = 1.02;
-    u.onend = u.onerror = () => { if(A.voice.hands && !A.busy) setTimeout(listen, 350); };
+    if(!('speechSynthesis' in window)) return; stopSpeak();
+    const ar = /[؀-ۿ]/.test(text), lang = ar ? 'ar-SA' : 'en-US', u = new SpeechSynthesisUtterance(cleanSpeech(text));
+    u.lang = lang; const v = pickVoice(lang); if(v){ u.voice = v; u.lang = v.lang; } u.rate = 1; u.pitch = 1;
+    u.onstart = () => { A.voice.speaking = true; syncGo(); }; u.onend = u.onerror = () => { A.voice.speaking = false; syncGo(); };
     try{ speechSynthesis.speak(u); }catch(e){}
   }
-  function syncMic(){ const b = document.getElementById('askMic'); if(b) b.classList.toggle('on', !!A.voice.listening); }
-  function syncTg(){ const s = document.getElementById('askSpk'), h = document.getElementById('askHands'), l = document.getElementById('askLang'); if(s){ s.classList.toggle('on', A.voice.speak); s.title = A.voice.speak ? 'Voice answers are on' : 'Voice answers are off'; } if(h) h.classList.toggle('on', A.voice.hands); if(l) l.textContent = A.voice.lang === 'ar-SA' ? 'Arabic' : 'English'; }
-  function setSend(){ const b = document.getElementById('askSend'), i = document.getElementById('askIn'); if(b) b.disabled = A.busy || !(i && i.value.trim()); }
+  try{ if('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {}; }catch(e){}
+  function syncGo(){
+    const b = document.getElementById('askGo'), i = document.getElementById('askIn'); if(!b) return;
+    const has = !!(i && i.value.trim()), mode = A.voice.listening || A.voice.speaking ? 'stop' : (has ? 'send' : 'mic');
+    b.className = 'askGo ' + mode; b.dataset.mode = mode; b.disabled = A.busy && mode !== 'stop';
+    b.innerHTML = mode === 'stop' ? IC.stop : mode === 'send' ? IC.send : IC.mic; b.title = mode === 'stop' ? 'Stop' : mode === 'send' ? 'Send' : 'Speak';
+    if(i) i.placeholder = A.voice.listening ? 'Listening…' : 'Ask anything';
+    const sp = document.getElementById('askSpk'); if(sp){ sp.innerHTML = A.voice.speak ? IC.spk : IC.spkoff; sp.title = A.voice.speak ? 'Voice replies are on' : 'Voice replies are off'; sp.style.color = A.voice.speak ? '#4f46e5' : ''; }
+  }
 
   /* ---------- page ---------- */
   const EX = ['Top 10 operators this month', 'Who went on vacation last month?', 'VIP prayer mats in stock', 'Who runs RVF 51?'];
-  function welcome(){ return '<div class="askSay">How can I help?</div><div class="askEx">' + EX.map(x => '<button type="button" data-ask-q="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>'; }
   function askMount(){
     if(document.getElementById('screen-ask')) return;
     const s = document.createElement('section'); s.className = 'screen'; s.id = 'screen-ask';
-    s.innerHTML = `<div class="askWrap"><div class="askHead"><h2>Ask</h2><span class="sub"></span><div class="askTop">
-      <button type="button" class="askTg" id="askClr" title="New chat" aria-label="New chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></div></div>
-      <div class="askMsgs" id="askMsgs"></div>
+    s.innerHTML = `<div class="askWrap"><div class="askHead"><h2>Ask</h2><div style="display:flex;gap:8px;">
+        <button type="button" class="askTg" id="askSpk" aria-label="Voice replies"></button>
+        <button type="button" class="askTg" id="askClr" title="New chat" aria-label="New chat">${IC.new}</button></div></div>
+      <div class="askScroll" id="askScroll"><div class="askMsgs" id="askMsgs"></div></div>
       <div class="askLive" id="askLive"></div>
-      <div class="askBar"><textarea id="askIn" class="askIn" rows="1" placeholder="Ask anything… or tap the microphone" autocomplete="off"></textarea>
-        <button type="button" class="askRound askMic" id="askMic" title="Speak" aria-label="Speak"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
-        <button type="button" class="askRound askSend" id="askSend" title="Send" aria-label="Send" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button></div></div>`;
+      <div class="askBar"><textarea id="askIn" class="askIn" rows="1" placeholder="Ask anything" autocomplete="off" enterkeyhint="send"></textarea><button type="button" class="askGo mic" id="askGo" aria-label="Speak"></button></div></div>`;
     const ref = document.getElementById('screen-mystatus'); (ref && ref.parentNode ? ref.parentNode : document.body).appendChild(s);
-    A.msgs = [{ html: welcome() }]; drawMsgs(); syncTg();
-    const inp = s.querySelector('#askIn');
-    { const mic = s.querySelector('#askMic'); let ht = 0; const clr = () => { clearTimeout(ht); };
-      mic.addEventListener('pointerdown', () => { A.micHold = false; ht = setTimeout(() => { A.micHold = true; A.voice.lang = A.voice.lang === 'en-US' ? 'ar-SA' : 'en-US'; toast('Voice language: ' + (A.voice.lang === 'ar-SA' ? 'Arabic' : 'English')); }, 700); });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => mic.addEventListener(ev, clr)); }
-    inp.addEventListener('input', () => { if(/[\u0600-\u06ff]/.test(inp.value)) A.voice.lang = 'ar-SA'; else if(/[a-z]{3}/i.test(inp.value)) A.voice.lang = 'en-US'; });
-    inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; setSend(); });
-    inp.addEventListener('keydown', (e) => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); ask(inp.value); } });
+    A.msgs = []; drawMsgs(); syncGo();
+    const inp = s.querySelector('#askIn'), go = s.querySelector('#askGo');
+    inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; if(/[؀-ۿ]/.test(inp.value)) A.voice.lang = 'ar-SA'; else if(/[a-z]{3}/i.test(inp.value)) A.voice.lang = 'en-US'; syncGo(); });
+    inp.addEventListener('keydown', (e) => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); unlockSpeech(); ask(inp.value); } });
+    inp.addEventListener('focus', () => setTimeout(() => { fit(); const sc = document.getElementById('askScroll'); if(sc) sc.scrollTop = sc.scrollHeight; }, 250));
+    { let ht = 0; const clr = () => clearTimeout(ht);
+      go.addEventListener('pointerdown', () => { A.micHold = false; if(go.dataset.mode !== 'mic') return; ht = setTimeout(() => { A.micHold = true; A.voice.lang = A.voice.lang === 'en-US' ? 'ar-SA' : 'en-US'; toast('Voice language: ' + (A.voice.lang === 'ar-SA' ? 'Arabic' : 'English')); }, 700); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => go.addEventListener(ev, clr)); }
     s.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-ask-q],[data-ask-pin],[data-ask-open],[data-ask-zoom],#askMic,#askSend,#askSpk,#askHands,#askLang,#askClr'); if(!t) return;
-      if(t.dataset.askQ){ ask(t.dataset.askQ); return; }
-      if(t.dataset.askPin){ A.pin[t.dataset.askStr] = t.dataset.askPin; if(A.lastQ) ask(A.lastQ); return; }
+      const t = e.target.closest('[data-ask-q],[data-ask-pin],[data-ask-open],[data-ask-say],#askGo,#askSpk,#askClr'); if(!t) return;
+      if(t.dataset.askQ){ unlockSpeech(); ask(t.dataset.askQ); return; }
+      if(t.dataset.askPin){ A.pin[t.dataset.askStr] = t.dataset.askPin; if(A.lastQ){ A.msgs.splice(-2); drawMsgs(); ask(A.lastQ); } return; }
       if(t.dataset.askOpen){ if(typeof skShowDesign === 'function') skShowDesign(t.dataset.askOpen); return; }
-      if(t.dataset.askZoom){ if(typeof openLightbox === 'function') try{ openLightbox(t.src); }catch(x){} return; }
-      if(t.id === 'askMic'){ if(A.micHold){ A.micHold = false; return; } if(A.voice.listening) stopListen(); else { A.voice.fromVoice = true; listen(); } return; }
-      if(t.id === 'askSend'){ ask(inp.value); return; }
-      if(t.id === 'askSpk'){ A.voice.speak = !A.voice.speak; if(!A.voice.speak) stopSpeak(); syncTg(); return; }
-      if(t.id === 'askHands'){ A.voice.hands = !A.voice.hands; if(A.voice.hands){ A.voice.speak = true; A.voice.fromVoice = true; listen(); } else { stopListen(); stopSpeak(); } syncTg(); return; }
-      if(t.id === 'askLang'){ A.voice.lang = A.voice.lang === 'en-US' ? 'ar-SA' : 'en-US'; syncTg(); toast('Speaking language: ' + (A.voice.lang === 'ar-SA' ? 'Arabic' : 'English')); return; }
-      if(t.id === 'askClr'){ stopListen(); stopSpeak(); A.hist = []; A.pin = {}; A.msgs = [{ html: welcome() }]; drawMsgs(); return; }
+      if(t.dataset.askSay){ const m = A.msgs[Number(t.dataset.askSay)]; unlockSpeech(); if(m && m.say) say(m.say); return; }
+      if(t.id === 'askGo'){ if(A.micHold){ A.micHold = false; return; } const m = t.dataset.mode; if(m === 'stop'){ if(A.voice.listening) stopListen(); else stopSpeak(); } else if(m === 'send'){ unlockSpeech(); ask(inp.value); } else { unlockSpeech(); A.voice.fromVoice = true; listen(); } return; }
+      if(t.id === 'askSpk'){ A.voice.speak = !A.voice.speak; lsSet('rvfAskSpeak', A.voice.speak ? '1' : '0'); if(!A.voice.speak) stopSpeak(); syncGo(); toast(A.voice.speak ? 'Voice replies on' : 'Voice replies off'); return; }
+      if(t.id === 'askClr'){ stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(x){} A.hist = []; A.pin = {}; A.msgs = []; drawMsgs(); return; }
     });
+    window.addEventListener('resize', fit); if(window.visualViewport){ window.visualViewport.addEventListener('resize', fit); }
+    syncGo();
   }
+  const _g2 = goTo; goTo = function(key){ const r = _g2.apply(this, arguments); if(key === 'ask'){ window.scrollTo(0, 0); setTimeout(fit, 30); setTimeout(fit, 300); syncGo(); } return r; };
 })();
 </script>
 <script>
