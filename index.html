@@ -33051,6 +33051,7 @@ function yNotFound(def){
   const statusOf = (u) => { try{ if(isExitedEmployee(u)) return 'Exited'; }catch(e){} const s = u.profile && u.profile.employmentStatus; return s && s !== 'running' ? empStatusLabel(s) : 'On the job'; };
 
   /* ---------- dates ---------- */
+  const pastDates = (a) => { const d = dates(a), t = todayStr(); if(d.to > t && d.from <= t) d.to = t; return d; };
   function dates(a){
     let f = isDay(a.from) ? a.from : '', t = isDay(a.to) ? a.to : '';
     const n = new Date(); if(!f && !t){ f = mkDay(n.getFullYear(), n.getMonth() + 1, 1); t = todayStr(); }
@@ -33112,7 +33113,7 @@ function yNotFound(def){
   };
 
   TOOLS.picks = async (a) => {
-    const d = dates(a), names = (Array.isArray(a.names) ? a.names : (a.name ? [a.name] : [])).filter(Boolean);
+    const d = pastDates(a), names = (Array.isArray(a.names) ? a.names : (a.name ? [a.name] : [])).filter(Boolean);
     if(names.length){
       const blocks = [], sp = [], whos = [];
       for(const nm of names.slice(0, 6)){
@@ -33145,7 +33146,7 @@ function yNotFound(def){
   };
 
   TOOLS.compare = async (a) => {
-    const d = dates(a), names = (Array.isArray(a.names) ? a.names : []).filter(Boolean).slice(0, 4);
+    const d = pastDates(a), names = (Array.isArray(a.names) ? a.names : []).filter(Boolean).slice(0, 4);
     if(names.length < 2) return { html: note('Tell me the names of two or more people to compare.'), speak: 'Tell me the names of two people to compare.' };
     const ppl = []; let vac = []; try{ vac = await window.__db.listVacations(); }catch(e){}
     for(const nm of names){
@@ -33265,10 +33266,10 @@ function yNotFound(def){
   DS.designs = { about: 'designs with colours count and the machines running them', load: async () => { if(!await ensureStock()) return []; return SK.designs.map(d => { const its = SK.items.filter(i => i.des === d.id && i.on !== false), onM = Object.keys((SK.plan && SK.plan.m) || {}).filter(id => (SK.plan.m[id] || {}).des === d.id && (SK.plan.m[id] || {}).st !== 'stop'); return { name: d.name, code: d.code || '', picks_per_cm: d.picks || '', colours: its.length, running_on_machines: onM.map(id => { try{ return machineName(id); }catch(e){ return id; } }).join(', '), machines_running: onM.length }; }); } };
   DS.machines = { about: 'every machine with its design, colour, status and Day/Night operators now', load: async () => { await ensureStock(); const pool = peoplePool(); return (state.machines || []).map(m => { const p = (SK.plan && SK.plan.m && SK.plan.m[m.id]) || {}, des = (SK.designs || []).find(x => x.id === p.des), ops = (s) => pool.filter(u => (u.assignedMachines || []).map(String).indexOf(String(m.id)) >= 0 && (shiftOf(u) === s || shiftOf(u) === 'Both')).map(u => u.name).join(', ');
     return { machine: m.name, status: (MP_ST[p.st] || MP_ST.none)[0], design: des ? des.name : '', colour: p.col || '', type: p.cat || '', since: p.since || '', day_operators: ops('Day'), night_operators: ops('Night'), note: p.n || '' }; }); } };
-  DS.picks_daily = { about: 'picks per operator per machine per day (needs from/to dates, at most 4 months)', needsDates: true, load: async (a) => { const d = dates(a || {}), rg = await rvfRangeSums(d.from, d.to); if(!rg) return null; const rows = [], pool = peoplePool();
+  DS.picks_daily = { about: 'picks per operator per machine per day (needs from/to dates, at most 4 months)', needsDates: true, load: async (a) => { const d = pastDates(a || {}), rg = await rvfRangeSums(d.from, d.to); if(!rg) return null; const rows = [], pool = peoplePool();
     Object.keys(rg.by).forEach(id => { const u = pool.find(x => String(x.loginId) === String(id)); const c = opCalc(rg.by[id], d.from, d.to); c.rows.forEach(r => rows.push({ operator: u ? u.name : 'ID ' + id, operator_id: String(id), department: u ? deptOf(u) : '', shift: u ? shiftOf(u) : '', date: r.date, machine: machineName(r.machine), picks: Math.round(r.picks + r.stopPicks), stopped_hours: Math.round(r.stopHours * 10) / 10 })); }); return rows; } };
   const DSC = {};
-  async function dsRows(name, a){ const d = DS[name]; if(!d) return null; if(d.needsDates){ const x = dates(a || {}), k = name + '|' + x.from + '|' + x.to; if(!DSC[k]) DSC[k] = await d.load(x); return DSC[k]; } if(!DSC[name] || Date.now() - (DSC[name + '_t'] || 0) > 120000){ DSC[name] = await d.load(); DSC[name + '_t'] = Date.now(); } return DSC[name]; }
+  async function dsRows(name, a){ const d = DS[name]; if(!d) return null; if(d.needsDates){ const x = pastDates(a || {}), k = name + '|' + x.from + '|' + x.to; if(!DSC[k]) DSC[k] = await d.load(x); return DSC[k]; } if(!DSC[name] || Date.now() - (DSC[name + '_t'] || 0) > 120000){ DSC[name] = await d.load(); DSC[name + '_t'] = Date.now(); } return DSC[name]; }
   const fieldsOf = (rows) => { const f = {}; rows.slice(0, 200).forEach(r => Object.keys(r).forEach(k => { if(r[k] !== '' && r[k] != null && !(k in f)) f[k] = typeof r[k] === 'number' ? 'number' : 'text'; })); return f; };
   const cmpv = (a, b) => (typeof a === 'number' && typeof b === 'number') ? a - b : String(a == null ? '' : a).localeCompare(String(b == null ? '' : b), 'en', { numeric: true });
   function matchRow(r, w){
@@ -33305,7 +33306,7 @@ function yNotFound(def){
     if(!cols.length && out.length) cols = Object.keys(out[0]).filter(k => out.slice(0, 50).some(r => r[k] !== '' && r[k] != null));
     const show = out.slice(0, lim), numc = cols.map((c, i) => typeof (out[0] || {})[c] === 'number' ? i : -1).filter(i => i >= 0);
     const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v));
-    const html = '<h4>' + esc(title) + (a.dataset === 'picks_daily' ? ' · ' + esc(rangeTxt(dates(a).from, dates(a).to)) : '') + '</h4>' + (total ? big([[gb.length || mets.length ? 'Rows' : 'Found', N(total)]]) + table(cols.map(c => c.replace(/_/g, ' ')), show.map(r => cols.map(c => { const v = r[c]; return typeof v === 'number' ? N1(v) : isDate(v) ? DT(v) : esc(v); })), numc) + (total > lim ? note('Showing the first ' + lim + ' of ' + total + '.') : '') : note('Nothing matches that.'));
+    const html = '<h4>' + esc(title) + (a.dataset === 'picks_daily' ? ' · ' + esc(rangeTxt(pastDates(a).from, pastDates(a).to)) : '') + '</h4>' + (total ? big([[gb.length || mets.length ? 'Rows' : 'Found', N(total)]]) + table(cols.map(c => c.replace(/_/g, ' ')), show.map(r => cols.map(c => { const v = r[c]; return typeof v === 'number' ? N1(v) : isDate(v) ? DT(v) : esc(v); })), numc) + (total > lim ? note('Showing the first ' + lim + ' of ' + total + '.') : '') : note('Nothing matches that.'));
     return { html, speak: '', data: { dataset: name, matched: total, columns: cols, rows: show.slice(0, 40).map(r => cols.map(c => r[c])) } };
   };
   TOOLS.describe = async (a) => {
@@ -33376,7 +33377,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   }
   async function ask(q){
     q = String(q || '').trim(); if(!q || A.busy) return;
-    A.busy = true; stopSpeak(); const fromVoice = A.voice.fromVoice; A.voice.fromVoice = false; A.lastQ = q;
+    A.busy = true; stopSpeak(); try{ if(!(state.users && state.users.length)) state.users = await window.__db.listUsersOnce(); }catch(e){ console.error(e); } const fromVoice = A.voice.fromVoice; A.voice.fromVoice = false; A.lastQ = q;
     const inp = document.getElementById('askIn'); if(inp){ inp.value = ''; inp.style.height = ''; } setSend();
     addMsg({ u: q }); addMsg({ wait: true });
     let reply = '', speak = '', plan = null;
