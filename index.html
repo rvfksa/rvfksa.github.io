@@ -19961,7 +19961,7 @@ document.addEventListener('click', aiOnClick); document.addEventListener('input'
    ============================================================ */
 const aiA = { sel: '', msg: '', conn: false, cfg: false };
 const aiAEsc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const AI_PRESETS = { groq: ['https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile'], openai: ['https://api.openai.com/v1', 'gpt-4o-mini'], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.5-flash'], custom: ['', ''] };
+const AI_PRESETS = { groq: ['https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile'], openai: ['https://api.openai.com/v1', 'gpt-4o-mini'], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-3.5-flash-lite'], custom: ['', ''] };
 const AI_WORKER = `export default {
   async fetch(req, env) {
     const cors = { 'Access-Control-Allow-Origin': 'https://app.rvf.sa', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -20047,7 +20047,7 @@ function aiAOnChange(e){
   const el = e.target, a = el.dataset && el.dataset.aia; if(!a || !AI.cfg) return; const C = AI.cfg, T = C.types.find(t => t.id === aiA.sel);
   if(a === 'preset'){ aiStoreProfile(); const K = AI.conn, P = AI_PRESETS[el.value], sv = (K.profiles || {})[el.value];
     if(sv && sv.baseUrl){ K.baseUrl = sv.baseUrl; K.key = sv.key || ''; K.model = sv.model || (P && P[1]) || ''; K.chatModel = sv.chatModel || ''; K.visionModel = sv.visionModel || K.visionModel; }
-    else if(P && P[0]){ K.baseUrl = P[0]; K.model = P[1]; K.key = ''; if(el.value === 'gemini'){ K.visionModel = 'gemini-3.8-flash'; K.chatModel = ''; } } else { K.baseUrl = ''; K.key = ''; }
+    else if(P && P[0]){ K.baseUrl = P[0]; K.model = P[1]; K.key = ''; if(el.value === 'gemini'){ K.visionModel = 'gemini-3.5-flash-lite'; K.chatModel = ''; } } else { K.baseUrl = ''; K.key = ''; }
     if(sv && sv.key) aiSaveConn().catch(() => {}); aiAdminDraw(); }
   else if(a === 'appr'){ const u = (state.users || []).find(x => x.loginId === el.value); if(u){ C.approver = { id: u.loginId, name: String(u.name || '').toUpperCase(), title: (u.profile && u.profile.position) || C.approver.title || 'C.E.O' }; aiAdminDraw(); aiSaveCfg(); } }
   else if(a === 'sadd'){ const u = (state.users || []).find(x => x.loginId === el.value); if(u && !C.signers.some(s => s.id === u.loginId)){ C.signers.push({ id: u.loginId, name: u.name, title: (u.profile && u.profile.position) || '' }); aiAdminDraw(); aiSaveCfg(); } }
