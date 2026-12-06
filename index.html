@@ -33451,12 +33451,15 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       <div class="askMsgs" id="askMsgs"></div>
       <div class="askLive" id="askLive"></div>
       <div class="askBar"><textarea id="askIn" class="askIn" rows="1" placeholder="Ask anything… or tap the microphone" autocomplete="off"></textarea>
-        <button type="button" class="askTg" id="askLang" title="Language you speak" style="flex:0 0 auto;height:34px;align-self:center;">English</button>
         <button type="button" class="askRound askMic" id="askMic" title="Speak" aria-label="Speak"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
         <button type="button" class="askRound askSend" id="askSend" title="Send" aria-label="Send" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button></div></div>`;
     const ref = document.getElementById('screen-mystatus'); (ref && ref.parentNode ? ref.parentNode : document.body).appendChild(s);
     A.msgs = [{ html: welcome() }]; drawMsgs(); syncTg();
     const inp = s.querySelector('#askIn');
+    { const mic = s.querySelector('#askMic'); let ht = 0; const clr = () => { clearTimeout(ht); };
+      mic.addEventListener('pointerdown', () => { A.micHold = false; ht = setTimeout(() => { A.micHold = true; A.voice.lang = A.voice.lang === 'en-US' ? 'ar-SA' : 'en-US'; toast('Voice language: ' + (A.voice.lang === 'ar-SA' ? 'Arabic' : 'English')); }, 700); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => mic.addEventListener(ev, clr)); }
+    inp.addEventListener('input', () => { if(/[\u0600-\u06ff]/.test(inp.value)) A.voice.lang = 'ar-SA'; else if(/[a-z]{3}/i.test(inp.value)) A.voice.lang = 'en-US'; });
     inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; setSend(); });
     inp.addEventListener('keydown', (e) => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); ask(inp.value); } });
     s.addEventListener('click', (e) => {
@@ -33465,7 +33468,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       if(t.dataset.askPin){ A.pin[t.dataset.askStr] = t.dataset.askPin; if(A.lastQ) ask(A.lastQ); return; }
       if(t.dataset.askOpen){ if(typeof skShowDesign === 'function') skShowDesign(t.dataset.askOpen); return; }
       if(t.dataset.askZoom){ if(typeof openLightbox === 'function') try{ openLightbox(t.src); }catch(x){} return; }
-      if(t.id === 'askMic'){ if(A.voice.listening) stopListen(); else { A.voice.fromVoice = true; listen(); } return; }
+      if(t.id === 'askMic'){ if(A.micHold){ A.micHold = false; return; } if(A.voice.listening) stopListen(); else { A.voice.fromVoice = true; listen(); } return; }
       if(t.id === 'askSend'){ ask(inp.value); return; }
       if(t.id === 'askSpk'){ A.voice.speak = !A.voice.speak; if(!A.voice.speak) stopSpeak(); syncTg(); return; }
       if(t.id === 'askHands'){ A.voice.hands = !A.voice.hands; if(A.voice.hands){ A.voice.speak = true; A.voice.fromVoice = true; listen(); } else { stopListen(); stopSpeak(); } syncTg(); return; }
