@@ -33862,7 +33862,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       }
     }catch(err){ console.error(err); A.msgs[wi] = { html: note((typeof aiErrText === 'function' ? aiErrText(err) : 'Something went wrong.') + (err && err.message === 'LIMIT' && err.detail ? ' (' + err.detail.slice(0, 160) + ')' : '')) }; speak = ''; }
     drawMsgs(); A.busy = false; syncGo(); try{ if(A.msgs[wi] && !A.msgs[wi].wait){ hRecord(q, A.msgs[wi]); const lh = A.hist[A.hist.length - 1], ans = plainOf(A.msgs[wi]).slice(0, 700); if(lh && lh.q === q) lh.a = ans; else A.hist.push({ q, who: [], a: ans }); } }catch(e){ console.error(e); }
-    if(A.vm){ if(speak){ vmSet('talk', speak); say(speak, () => vmLoop()); } else vmLoop(); return; }
+    if(A.vm){ if(speak){ vmSet('talk', speak); say(speak, () => setTimeout(vmLoop, 450)); } else vmLoop(); return; }
     if(speak && (A.voice.speak || fromVoice)) say(speak);
   }
 
@@ -33932,7 +33932,19 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   const groqOk = async () => { try{ const c = await aiLoadConn(); if(!c) return null; const isG = /api\.groq\.com/.test(c.baseUrl || ''); if(isG && c.key && !c.voiceKey){ c.voiceKey = c.key; try{ await aiSaveConn(); }catch(e){} } const key = c.voiceKey || (isG ? c.key : ''); return key ? { key } : null; }catch(e){ return null; } };   // voice (listening and speaking) keeps its own Groq key, so the main AI can be moved to Gemini
   const canRec = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) && A.stt !== false;
   function nameHint(){ try{ const P = (state.users || []).filter(u => u && u.name && u.role !== 'pending' && u.role !== 'rejected' && !u.spare && !(typeof isExitedEmployee === 'function' && isExitedEmployee(u))); return 'Riyadh Velvet Factory. RVF, SSTM, VIP, picks, vacation. Names: ' + P.slice(0, 45).map(u => u.name).join(', '); }catch(e){ return ''; } }
-  async function getMic(){ if(A.stream && A.stream.active) return A.stream; try{ if(navigator.audioSession) navigator.audioSession.type = 'auto'; }catch(e){} A.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); return A.stream; }
+  async function getMic(){
+    if(A.stream && A.stream.active && A.stream.getAudioTracks().every(t => !t.muted)) return A.stream;
+    try{ if(navigator.audioSession) navigator.audioSession.type = 'auto'; }catch(e){}
+    let st = null;
+    for(let n = 0; n < 3; n++){   /* after the assistant speaks, an iPhone can hand back a silent microphone: wait for it, or ask again */
+      st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const tr = st.getAudioTracks()[0];
+      if(tr && tr.muted){ await new Promise(res => { let d = 0; const f = () => { if(!d){ d = 1; res(); } }; tr.addEventListener('unmute', f, { once: true }); setTimeout(f, 1000); }); }
+      if(!tr || !tr.muted || n === 2) break;
+      st.getTracks().forEach(t => t.stop()); await new Promise(r => setTimeout(r, 300));
+    }
+    A.stream = st; return st;
+  }
   function recListen(){
     let stopped = false, aborted = false, chunks = [], mr, ac, raf, started = false, lastVoice = 0, t0 = Date.now(), mime = '';
     const ctrl = { stop(){ stopped = true; try{ mr && mr.state !== 'inactive' && mr.stop(); }catch(e){} }, abort(){ aborted = true; ctrl.stop(); } };
