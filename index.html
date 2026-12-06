@@ -3455,6 +3455,7 @@ table.a2T th:nth-child(3){ width:1%; min-width:130px; }
 
 .aiDays{ display:flex; flex-wrap:wrap; gap:6px; } .aiDay{ display:inline-flex; align-items:center; gap:6px; padding:5px 6px 5px 11px; border-radius:999px; background:#eef2ff; color:#4338ca; font-size:12.5px; font-weight:600; }
 .aiDay button{ border:0; background:transparent; color:#4338ca; font-size:15px; line-height:1; cursor:pointer; padding:0 4px; } .aiDayNone{ font-size:12px; color:var(--muted); }
+.aiSvc{ border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:0 0 8px; } .aiSvc.on{ border-color:var(--primary,#4f46e5); background:rgba(79,70,229,.05); } .aiSvcH{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; } .aiSvc input[type=password]{ width:100%; }
 label.aiChk{ display:flex; align-items:center; gap:8px; text-transform:none; font-size:13px; font-weight:600; cursor:pointer; } label.aiChk input{ width:auto; margin:0; }
 
 /* ---- Letters studio ---- */
@@ -19960,7 +19961,7 @@ document.addEventListener('click', aiOnClick); document.addEventListener('input'
    ============================================================ */
 const aiA = { sel: '', msg: '', conn: false, cfg: false };
 const aiAEsc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const AI_PRESETS = { groq: ['https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile'], openai: ['https://api.openai.com/v1', 'gpt-4o-mini'], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-3.8-flash'], custom: ['', ''] };
+const AI_PRESETS = { groq: ['https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile'], openai: ['https://api.openai.com/v1', 'gpt-4o-mini'], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.5-flash'], custom: ['', ''] };
 const AI_WORKER = `export default {
   async fetch(req, env) {
     const cors = { 'Access-Control-Allow-Origin': 'https://app.rvf.sa', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -19988,24 +19989,17 @@ function aiAdminDraw(){
   const chk = (k, l) => `<label class="aiChk"><input type="checkbox" data-aia="tc" data-k="${k}" ${T[k] ? 'checked' : ''}> ${l}</label>`;
   p.innerHTML = `<div class="card aiAdm">
     <div class="aiH">1 &middot; AI connection</div>
-    <div class="hrForm">${fld('Use this service now', `<select data-aia="preset"><option value="groq" ${preset === 'groq' ? 'selected' : ''}>Groq</option><option value="openai" ${preset === 'openai' ? 'selected' : ''}>OpenAI</option><option value="gemini" ${preset === 'gemini' ? 'selected' : ''}>Google Gemini</option><option value="custom" ${preset === 'custom' ? 'selected' : ''}>Other / my own proxy</option></select>`)}
-      <div class="field wide"><div class="hrNote" style="margin:0;">${(() => { const pr = K.profiles || {}, ok = (n) => (n === preset ? !!K.key : !!(pr[n] && pr[n].key)); return 'Saved keys: <b>Groq ' + (ok('groq') ? '✓' : '–') + '</b> · <b>Gemini ' + (ok('gemini') ? '✓' : '–') + '</b>. Each service keeps its own key and model, so switching never removes the other. Choose the one the AI should use, check the key, then press Save connection. Voice (listening and speaking) always uses the Groq key.'; })()}</div></div>
-      ${fld('Model', `<input type="text" data-aia="cf" data-k="model" value="${aiAEsc(K.model)}">`)}
-      ${fld('Address (base URL)', `<input type="text" data-aia="cf" data-k="baseUrl" value="${aiAEsc(K.baseUrl)}">`, true)}
-      ${fld('API key', `<input type="password" autocomplete="off" data-aia="cf" data-k="key" value="${aiAEsc(K.key)}" placeholder="paste the key here">`, true)}</div>
-    <div class="aiH" style="margin-top:14px;">Free AI chat and images (the AI page)</div>
-    <div class="hrForm">${fld('Chat model (empty = same as above)', `<input type="text" data-aia="cf" data-k="chatModel" value="${aiAEsc(K.chatModel)}" placeholder="${aiAEsc(K.model)}">`)}
-      ${fld('Model for pictures you upload (vision)', `<input type="text" data-aia="cf" data-k="visionModel" value="${aiAEsc(K.visionModel)}">`)}
-      ${fld('Picture-making service address (OpenAI-compatible, optional)', `<input type="text" data-aia="cf" data-k="imgBaseUrl" value="${aiAEsc(K.imgBaseUrl)}" placeholder="https://api.openai.com/v1">`, true)}
-      ${fld('Picture service key', `<input type="password" autocomplete="off" data-aia="cf" data-k="imgKey" value="${aiAEsc(K.imgKey)}">`)}
-      ${fld('Picture model', `<input type="text" data-aia="cf" data-k="imgModel" value="${aiAEsc(K.imgModel)}" placeholder="gpt-image-1">`)}
-      ${fld('How the free chat should behave (empty = a normal helpful AI)', `<textarea rows="3" data-aia="cf" data-k="chatSystem" placeholder="You are a helpful assistant...">${aiAEsc(K.chatSystem)}</textarea>`, true)}</div>
-    <div class="hrNote">Groq cannot make pictures. To make or edit pictures, add a picture service such as OpenAI here. Text, files, slides, Word, PDF and Excel work with the main connection.</div>
-    <div class="aiRow"><button class="pillBtn ok" data-aia="saveconn">Save connection</button><button class="pillBtn" data-aia="test">Test</button><span class="hrNote" id="aiAMsg1">${aiAEsc(aiA.msg)}</span></div>
-    <details class="aiHelp"><summary>Important: key safety and the browser block</summary>
-      <p class="hrNote">The key is saved in the app database, so any signed-in user could technically read it. Use a key made only for this, with a low limit, and change it if you ever doubt it.</p>
-      <p class="hrNote">Some services (Groq may be one) do not allow calls straight from a web page. If Test says it could not reach the service, put a tiny free proxy in between (Cloudflare Workers): keep the key as a secret named GROQ_KEY there, paste the code below, then put the Worker address in "Address" and leave the key here empty.</p>
-      <pre class="aiCode">${aiAEsc(AI_WORKER)}</pre></details>
+    <div class="hrNote" style="margin:0 0 8px;">Paste a key for each service you have. Both stay saved. Tap the one the AI should use now.</div>
+    ${['groq', 'gemini'].map(n => { const pr = (K.profiles || {})[n] || {}, on = preset === n, nm = n === 'groq' ? 'Groq' : 'Google Gemini'; return `<div class="aiSvc${on ? ' on' : ''}"><div class="aiSvcH"><label class="aiChk"><input type="radio" name="aiUse" data-aia="use" data-p="${n}" ${on ? 'checked' : ''}> <b>${nm}</b></label><span class="hrNote">${on ? 'In use now' : (pr.key ? 'Key saved' : 'No key yet')}</span></div><input type="password" autocomplete="off" data-aia="pkey" data-p="${n}" value="${aiAEsc(on ? K.key : (pr.key || ''))}" placeholder="Paste the ${nm} key here"></div>`; }).join('')}
+    <div class="aiRow"><button class="pillBtn ok" data-aia="saveconn">Save</button><button class="pillBtn" data-aia="test">Test</button><span class="hrNote" id="aiAMsg1">${aiAEsc(aiA.msg)}</span></div>
+    <details class="aiHelp"><summary>More settings (models, pictures, address)</summary>
+      <div class="hrForm" style="margin-top:8px;">${fld('Model in use', `<input type="text" data-aia="cf" data-k="model" value="${aiAEsc(K.model)}">`)}
+        ${fld('Model for pictures you upload (vision)', `<input type="text" data-aia="cf" data-k="visionModel" value="${aiAEsc(K.visionModel)}">`)}
+        ${fld('Address (base URL)', `<input type="text" data-aia="cf" data-k="baseUrl" value="${aiAEsc(K.baseUrl)}">`, true)}
+        ${fld('Picture-making service address (optional, for example OpenAI)', `<input type="text" data-aia="cf" data-k="imgBaseUrl" value="${aiAEsc(K.imgBaseUrl)}" placeholder="https://api.openai.com/v1">`, true)}
+        ${fld('Picture service key', `<input type="password" autocomplete="off" data-aia="cf" data-k="imgKey" value="${aiAEsc(K.imgKey)}">`)}
+        ${fld('Picture model', `<input type="text" data-aia="cf" data-k="imgModel" value="${aiAEsc(K.imgModel)}" placeholder="gpt-image-1">`)}</div>
+      <p class="hrNote">The keys are saved in the app database, so any signed-in user could technically read them. Use keys made only for this, with a low limit. Voice (listening and speaking) always uses the Groq key.</p></details>
 
     <div class="aiH">2 &middot; Signatures</div>
     <div class="hrForm">${fld('The approver (CEO) - always the same', `<select data-aia="appr">${uopt(C.approver.id)}</select>`)}
@@ -20020,14 +20014,12 @@ function aiAdminDraw(){
       ${fld('Name', inp('name', T.name))}
       ${fld('Letter ends with', `<select data-aia="tf" data-k="end">${[['request', 'Request from the employee (Sincerely, name)'], ['ack', 'Notice with "read and understood"'], ['ceo', 'Letter to the CEO (memo)'], ['verified', 'Verified-by names only'], ['notice', 'General notice'], ['none', 'Nothing']].map(o => `<option value="${o[0]}" ${T.end === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`)}
       ${fld('Addressed to', `<select data-aia="tf" data-k="to">${[['employee', 'The employee'], ['ceo', 'The CEO'], ['text', 'A name I type'], ['none', 'Nobody']].map(o => `<option value="${o[0]}" ${T.to === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`)}
-      ${fld('Title line (optional)', inp('title', T.title))}
       ${fld('Subject', inp('subject', T.subject, 'can use {name} {from} {to} {days} {amount}'))}
       ${fld('Greeting', inp('salutation', T.salutation, 'e.g. Dear Sir,'))}
       <div class="field wide aiFlags">${chk('emp', 'Needs an employee')}${chk('dates', 'Has dates')}${chk('amount', 'Has an amount')}${chk('pronoun', 'He / she')}${chk('table', 'Has a table of employees')}${chk('save', 'Can be saved in violations')}</div>
-      ${fld('Instruction for the AI (what this letter is and how it should read)', `<textarea rows="3" data-aia="tf" data-k="instruction">${aiAEsc(T.instruction || '')}</textarea>`, true)}
-      ${fld('Example (paste an old letter text - the AI copies its style)', `<textarea rows="5" data-aia="tf" data-k="example">${aiAEsc(T.example || '')}</textarea>`, true)}
-      ${fld('Standard text (optional - used without AI. Placeholders: {name} {id} {position} {department} {from} {to} {days} {amount} {date} {reason})', `<textarea rows="4" data-aia="tf" data-k="std">${aiAEsc(T.std || '')}</textarea>`, true)}
     </div>
+    <details class="aiHelp"><summary>More for this letter</summary><div class="hrForm" style="margin-top:8px;">${fld('Title line (optional)', inp('title', T.title))}
+      ${fld('Standard text (optional, used without AI. You can use {name} {id} {position} {department} {from} {to} {days} {amount} {date} {reason})', `<textarea rows="4" data-aia="tf" data-k="std">${aiAEsc(T.std || '')}</textarea>`, true)}</div></details>
     <div class="aiRow"><button class="pillBtn ok" data-aia="saveall">Save letters settings</button><button class="pillBtn danger" data-aia="tdel">Delete this type</button><button class="pillBtn" data-aia="types-reset">Restore all original types</button><span class="hrNote" id="aiAMsg2"></span></div>
   </div>`;
 }
@@ -20038,7 +20030,8 @@ async function aiSaveCfg(){
 }
 function aiAOnClick(e){
   const el = e.target.closest('[data-aia]'); if(!el || !AI.cfg) return; const a = el.dataset.aia, C = AI.cfg;
-  if(a === 'saveconn'){ aiStoreProfile(); aiSaveConn().then(() => { aiA.msg = 'Saved.'; aiAMsg('aiAMsg1', 'Saved.'); toast('Saved'); }).catch(() => aiAMsg('aiAMsg1', 'Could not save.', true)); }
+  if(a === 'use'){ const n = el.dataset.p; aiStoreProfile(); const K = AI.conn, sv = (K.profiles || {})[n]; if(!(sv && sv.key)){ toast('Paste the ' + (n === 'groq' ? 'Groq' : 'Gemini') + ' key first'); aiAdminDraw(); return; } const P = AI_PRESETS[n]; K.baseUrl = sv.baseUrl || P[0]; K.key = sv.key; K.model = sv.model || P[1]; K.chatModel = sv.chatModel || ''; K.visionModel = sv.visionModel || (n === 'gemini' ? P[1] : K.visionModel); aiSaveConn().then(() => toast('Now using ' + (n === 'groq' ? 'Groq' : 'Gemini'))).catch(() => toast('Could not save')); aiAdminDraw(); }
+  else if(a === 'saveconn'){ aiStoreProfile(); aiSaveConn().then(() => { aiA.msg = 'Saved.'; aiAMsg('aiAMsg1', 'Saved.'); toast('Saved'); }).catch(() => aiAMsg('aiAMsg1', 'Could not save.', true)); }
   else if(a === 'test'){
     aiAMsg('aiAMsg1', 'Testing…');
     aiAsk('Reply with only the word OK.', 'Test').then(r => aiAMsg('aiAMsg1', 'Working. The AI answered: ' + String(r).trim().slice(0, 40))).catch(err => aiAMsg('aiAMsg1', aiErrText(err), true));
@@ -20065,6 +20058,7 @@ function aiAOnChange(e){
 function aiAOnInput(e){
   const el = e.target, a = el.dataset && el.dataset.aia; if(!a || !AI.cfg) return;
   if(a === 'cf') AI.conn[el.dataset.k] = (el.dataset.k === 'chatSystem') ? el.value : el.value.trim();
+  else if(a === 'pkey'){ const n = el.dataset.p, K = AI.conn; K.profiles = K.profiles || {}; if(aiPresetOf(K.baseUrl) === n){ K.key = el.value.trim(); } else { const P = AI_PRESETS[n]; K.profiles[n] = Object.assign({ baseUrl: P[0], model: P[1], chatModel: '', visionModel: n === 'gemini' ? P[1] : '' }, K.profiles[n] || {}, { key: el.value.trim() }); } }
   else if(a === 'master') AI.cfg.master = el.value;
   else if(a === 'tf' && el.tagName !== 'SELECT'){ const T = AI.cfg.types.find(t => t.id === aiA.sel); if(T) T[el.dataset.k] = el.value; }
 }
