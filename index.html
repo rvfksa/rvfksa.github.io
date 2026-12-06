@@ -10022,14 +10022,18 @@ $('missingCheckDate').addEventListener('change', loadApprovals);
 function isPhotoBlobRef(value){
   return !!value && typeof value === 'string' && !value.startsWith('data:');
 }
-async function openPhotoRef(value){
+/* short, clear file names: Kind - Person - ID (used for tickets and for every document that is opened or downloaded) */
+const rvfAttr = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function rvfDocName(kind, name, id, extra){ const nm = String(name || '').trim().toLowerCase().replace(/(^|[\s-])(\w)/g, (m, a, c) => a + c.toUpperCase()); return [kind, nm, id, extra].filter(Boolean).join(' - '); }
+function rvfUserDoc(kind, u){ return u ? rvfAttr(rvfDocName(kind, u.name, u.loginId)) : ''; }
+async function openPhotoRef(value, title){
   if(!value) return;
   if(!isPhotoBlobRef(value)){ openLightbox(value); return; }
   if(!requireDb()) return;
   try{
     const dataUrl = await window.__db.getPhotoBlob(value);
     if(!dataUrl){ toast('Could not find that photo'); return; }
-    if(/^data:application\/pdf/.test(dataUrl)){ docOpenPdf(dataUrl); return; }
+    if(/^data:application\/pdf/.test(dataUrl)){ docOpenPdf(dataUrl, title); return; }
     openLightbox(dataUrl);
   }catch(err){ console.error(err); toast('Could not load photo — check your connection'); }
 }
@@ -13364,7 +13368,7 @@ function docBlock(kind, title, fields, attachmentUrl){
     return `<div class="card card-with-actions">
       ${canEdit ? `<div class="mini-icon-row"><button class="mini-icon-btn docSectionEditBtn" data-kind="${kind}" title="Edit ${title}">${MINI_EDIT_ICON}</button></div>` : ''}
       ${fields.map(f => fieldRow(f.label, f.type === 'date' ? fmtDate(d[f.key]) : d[f.key])).join('')}
-      ${d.attachment ? `<div class="docBtns"><button class="btn btn-ghost docViewBtn" data-ref="${d.attachment}">View Document</button>${canEdit ? `<button class="btn btn-ghost docDelBtn" data-kind="${kind}" title="Delete this document (the details stay)">Delete document</button>` : ''}</div>` : '<div class="sub">No document attached.</div>'}
+      ${d.attachment ? `<div class="docBtns"><button class="btn btn-ghost docViewBtn" data-ref="${d.attachment}" data-name="${rvfUserDoc(kind === 'iqama' ? 'Iqama' : 'Passport', profileCache.user)}">View Document</button>${canEdit ? `<button class="btn btn-ghost docDelBtn" data-kind="${kind}" title="Delete this document (the details stay)">Delete document</button>` : ''}</div>` : '<div class="sub">No document attached.</div>'}
     </div>`;
   }
   return `<div class="grid-2">
@@ -13374,7 +13378,7 @@ function docBlock(kind, title, fields, attachmentUrl){
     <label>Attachment</label>
     <input type="file" accept="image/*,application/pdf" id="doc-${kind}-file">
     <div class="hint" style="text-align:left; margin-left:0;">A photo or a PDF. A big file is made smaller by itself, and stays easy to read.</div>
-    ${d.attachment ? `<div class="docBtns"><button class="btn btn-ghost docViewBtn" data-ref="${d.attachment}">View Current Document</button>${canEdit ? `<button class="btn btn-ghost docDelBtn" data-kind="${kind}" title="Delete this document (the details stay)">Delete document</button>` : ''}</div>` : ''}
+    ${d.attachment ? `<div class="docBtns"><button class="btn btn-ghost docViewBtn" data-ref="${d.attachment}" data-name="${rvfUserDoc(kind === 'iqama' ? 'Iqama' : 'Passport', profileCache.user)}">View Current Document</button>${canEdit ? `<button class="btn btn-ghost docDelBtn" data-kind="${kind}" title="Delete this document (the details stay)">Delete document</button>` : ''}</div>` : ''}
   </div>
   <button class="btn btn-primary" id="doc-${kind}-save">Save ${title}</button>`;
 }
@@ -13682,7 +13686,7 @@ function wireDocThumbs(){
 function wireDocViewBtns(){
   document.querySelectorAll('.docViewBtn:not([data-wired])').forEach(btn => {
     btn.dataset.wired = '1';
-    btn.addEventListener('click', () => openPhotoRef(btn.dataset.ref));
+    btn.addEventListener('click', () => openPhotoRef(btn.dataset.ref, btn.dataset.name));
   });
 }
 function wireDocSave(kind, keys){
@@ -13763,7 +13767,7 @@ function renderVacationTab(){
         ${fieldRow('Status', v.ticket.status)}
         ${fieldRow('Departure', v.ticket.departureTime)}
         ${fieldRow('Arrival', v.ticket.arrivalTime)}
-        ${v.ticket.attachment ? `<button class="btn btn-ghost docViewBtn" data-ref="${v.ticket.attachment}" style="margin-top:8px;">View Ticket</button>` : ''}</div>
+        ${v.ticket.attachment ? `<button class="btn btn-ghost docViewBtn" data-ref="${v.ticket.attachment}" data-name="${rvfUserDoc('Vacation ticket', profileCache.user)}" style="margin-top:8px;">View Ticket</button>` : ''}</div>
       ` : (v.ticket ? '<div class="sub">Ticket details are only visible once the CEO approves.</div>' : '')}
       ${(isCeo && v.ticket && !v.ticket.ceoApproved) ? `<button class="btn btn-approve btn-sm ceoApproveTicket" data-id="${v._id}" style="margin-top:10px;">Approve Ticket for Employee to See</button>` : ''}
     </div>`;
@@ -13957,7 +13961,7 @@ function renderViolationsTab(){
       ${fieldRow('Reason', v.reason)}
       ${v.letter && v.letter.body ? `<details style="margin-top:8px;"><summary style="cursor:pointer;color:var(--amber);font-size:12px;font-weight:600;">Letter: ${aiEsc(v.letter.name || '')}</summary><div style="white-space:pre-wrap;font-size:12.5px;line-height:1.55;margin-top:6px;">${aiEsc((v.letter.subject ? v.letter.subject + '\n\n' : '') + v.letter.body)}</div></details>` : ''}
       ${fieldRow('Money Deduction', v.deduction && v.deduction.yes ? ('Yes — ' + v.deduction.amount) : 'No')}${viMetaHtml(v)}
-      ${(v.attachments||[]).length ? '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">' + v.attachments.map((a,i)=>`<button class="btn btn-ghost btn-sm docViewBtn" data-ref="${a}">View Attachment ${i+1}</button>`).join('') + '</div>' : ''}
+      ${(v.attachments||[]).length ? '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">' + v.attachments.map((a,i)=>`<button class="btn btn-ghost btn-sm docViewBtn" data-ref="${a}" data-name="${rvfUserDoc('Violation ' + (i + 1), profileCache.user)}">View Attachment ${i+1}</button>`).join('') + '</div>' : ''}
     </div>`;
   });
   if(state.profileEditMode){
@@ -23436,12 +23440,19 @@ async function tkLoad(force){
   catch(err){ console.error(err); TK.loaded = false; }
   TK.loading = false; return TK.loaded;
 }
+/* every ticket file is named: Ticket - Name - ID - PNR (idempotent, runs on every save) */
+function tkNameFiles(items){
+  const U = {}; (state.users || []).forEach(u => { if(u && u.loginId) U[String(u.loginId)] = u.name; });
+  items.forEach(t => { const nm = U[String(t.emp)]; if(!nm) return;
+    const fix = (arr, kind) => { (arr || []).forEach((f, i) => { if(!f || !f.ref) return; const ext = ((String(f.name || '').match(/\.([A-Za-z0-9]{2,4})$/) || [])[1] || 'pdf').toLowerCase(); f.name = rvfDocName(kind, nm, t.emp, kind === 'Ticket' ? t.pnr : '') + (arr.length > 1 ? ' (' + (i + 1) + ')' : '') + '.' + ext; }); };
+    fix(t.files, 'Ticket'); if(t.rf) fix(t.rf.mails, 'Refund mail'); });
+}
 async function tkCommit(fn){
   if(!hrCanEdit()){ toast('Only Admin can change tickets'); return false; }
   if(!requireDb()) return false;
   try{
     const d = await window.__db.getConfigObject(TK_KEY, { items: [] }), items = Array.isArray(d.items) ? d.items : [];
-    fn(items);
+    fn(items); try{ tkNameFiles(items); }catch(e){ console.error(e); }
     if(JSON.stringify(items).length > 900000){ toast('The ticket list is almost full. Please contact support before adding more.'); return false; }
     await window.__db.saveConfigObject(TK_KEY, { items });
     TK.items = items; TK.loaded = true; return true;
@@ -23801,7 +23812,8 @@ async function tkViewRef(ref){
   if(!ref || !requireDb()) return;
   try{
     const d = await window.__db.getPhotoBlob(ref); if(!d){ toast('Could not find that file'); return; }
-    if(/^data:application\/pdf/.test(d)){ rvfPdfView(d, 'Ticket copy'); }
+    let fn = 'Ticket copy'; (TK.items || []).forEach(t => (t.files || []).concat((t.rf && t.rf.mails) || []).forEach(f => { if(f && f.ref === ref && f.name) fn = f.name.replace(/\.[A-Za-z0-9]{2,4}$/, ''); }));
+    if(/^data:application\/pdf/.test(d)){ rvfPdfView(d, fn); }
     else openLightbox(d);
   }catch(err){ console.error(err); toast('Could not load the file — check your connection'); }
 }
@@ -27264,7 +27276,7 @@ function pdDrawBody(){
   };
   const row = (u) => {
     const p = u.profile || {}, pd = paid[u.loginId], ini = (u.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-    const doc = (k, lbl) => (p[k] && p[k].attachment) ? `<button type="button" class="pdChip" data-pd="doc" data-ref="${acEsc(p[k].attachment)}" title="Open the ${lbl}">${lbl}</button>` : `<span class="pdChip no" title="No ${lbl} attached">${lbl}</span>`;
+    const doc = (k, lbl) => (p[k] && p[k].attachment) ? `<button type="button" class="pdChip" data-pd="doc" data-ref="${acEsc(p[k].attachment)}" data-name="${rvfUserDoc(lbl, u)}" title="Open the ${lbl}">${lbl}</button>` : `<span class="pdChip no" title="No ${lbl} attached">${lbl}</span>`;
     return `<div class="pdRow${pd ? (pd.h === 'hold' ? ' hold' : ' paid') : ''}" data-id="${acEsc(u.loginId)}">
       <input type="checkbox" data-pd="tick" data-id="${acEsc(u.loginId)}" ${PD.sel.has(u.loginId) ? 'checked' : ''}>
       <div class="pdPh${p.photoDataUrl ? '' : ' none'}" ${p.photoDataUrl ? 'data-pd="big"' : ''} data-id="${acEsc(u.loginId)}">${p.photoDataUrl ? `<img src="${p.photoDataUrl}" alt="">` : acEsc(ini)}${PD.edit && ed ? `<label class="pdCam" title="Take or change the photo">${pdSvg('cam', 11)}<input type="file" accept="image/*" capture="environment" data-pd="photo" data-id="${acEsc(u.loginId)}"></label>` : ''}</div>
@@ -27342,7 +27354,7 @@ document.addEventListener('click', (e) => {
   else if(a === 'edit'){ PD.edit = !PD.edit; pdDraw(); }
   else if(a === 'more'){ PD.shown += 40; pdDrawBody(); }
   else if(a === 'big'){ const u = (state.users || []).find(x => x.loginId === id), p = u && u.profile; if(p && p.photoDataUrl && !e.target.closest('.pdCam')){ if(p.photoRef) openPhotoRef(p.photoRef); else openLightbox(p.photoDataUrl); } }
-  else if(a === 'doc'){ openPhotoRef(t.dataset.ref); }
+  else if(a === 'doc'){ openPhotoRef(t.dataset.ref, t.dataset.name); }
   else if(a === 'tick'){ if(t.checked) PD.sel.add(id); else PD.sel.delete(id); pdDrawBody(); }
   else if(a === 'tickall'){ const list = pdFiltered(pdPeople()); if(t.checked) list.forEach(u => PD.sel.add(u.loginId)); else PD.sel.clear(); pdDrawBody(); }
   else if(a === 'clearsel'){ PD.sel.clear(); pdDrawBody(); }
