@@ -33019,6 +33019,10 @@ function yNotFound(def){
 #screen-ask .askScroll{ flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 0 14px; scrollbar-width:none; -ms-overflow-style:none; }
 #screen-ask .askScroll::-webkit-scrollbar{ display:none; width:0; height:0; }
 body.askOn{ overflow:hidden; overscroll-behavior:none; }
+/* phone keyboard open: the chat becomes a full panel that fits exactly the visible area (like ChatGPT / Gemini) */
+body.askKb{ position:fixed; top:0; left:0; right:0; width:100%; overflow:hidden; }
+body.askKb #screen-ask .askWrap{ position:fixed; left:0; right:0; top:var(--vvTop,0px); height:var(--vvH,100%); z-index:9999; background:var(--bg,#eef2ff); padding:calc(10px + env(safe-area-inset-top)) 14px 0; box-sizing:border-box; margin:0; }
+body.askKb #screen-ask .askBar{ margin:4px 0 8px; }
 #screen-ask .askBc.plain{ background:transparent; border:0; box-shadow:none; padding:2px 2px 0; border-radius:0; }
 #screen-ask .askBc.plain .askSay{ font-size:17px; font-weight:400; margin:0; line-height:1.55; } #screen-ask .askSay p{ margin:0 0 10px; } #screen-ask .askSay p:last-child{ margin-bottom:0; } #screen-ask .askSay ol, #screen-ask .askSay ul{ margin:0 0 10px; padding-left:24px; } #screen-ask .askSay li{ margin:0 0 8px; padding-left:2px; } #screen-ask .askSay b{ font-weight:700; }
 #screen-ask .askMsgs{ display:flex; flex-direction:column; gap:14px; min-height:100%; }
@@ -33656,9 +33660,14 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   }
   function addMsg(m){ A.msgs.push(m); drawMsgs(); return A.msgs.length - 1; }
   function fit(){
-    const s = document.getElementById('screen-ask'); if(!s || !s.offsetParent){ document.body.classList.remove('askOn'); return; } const w = s.querySelector('.askWrap'); if(!w) return;
-    const vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight; let top = w.getBoundingClientRect().top - (vv ? vv.offsetTop : 0);
-    if(top < -2 && vv && vv.height < window.innerHeight - 80){ try{ window.scrollTo(0, window.scrollY + top); }catch(e){} top = 0; }   /* phone keyboard open: keep the chat at the top of what you can see */
+    const s = document.getElementById('screen-ask'); if(!s || !s.offsetParent){ document.body.classList.remove('askOn', 'askKb'); return; } const w = s.querySelector('.askWrap'); if(!w) return;
+    const vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight;
+    if(vv && vv.height < window.innerHeight - 120 && !document.body.classList.contains('askKbOff')){   /* phone keyboard open: chat fills exactly the visible area */
+      document.body.classList.add('askOn', 'askKb'); s.style.setProperty('--vvTop', Math.max(0, vv.offsetTop) + 'px'); s.style.setProperty('--vvH', Math.floor(vv.height) + 'px');
+      const sc = document.getElementById('askScroll'); if(sc && !fit._k){ sc.scrollTop = sc.scrollHeight; } fit._k = 1; return;
+    }
+    fit._k = 0; document.body.classList.remove('askKb');
+    let top = w.getBoundingClientRect().top;
     document.body.classList.add('askOn'); s.style.setProperty('--askH', Math.max(300, Math.floor(vh - Math.max(0, top) - 4)) + 'px');
   }
   async function ask(q){
