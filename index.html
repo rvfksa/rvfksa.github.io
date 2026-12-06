@@ -33401,6 +33401,12 @@ body.askOn{ overflow:hidden; overscroll-behavior:none; }
     const ans = String((j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     return { html: '<h4>From the saved file</h4><div class="askPh">' + imgs.slice(0, 4).map(x => '<figure><img src="' + x.u + '" alt=""><figcaption>' + esc((x.r.source || '') + (x.r.owner ? ' · ' + x.r.owner : '')) + '</figcaption></figure>').join('') + '</div><div class="askSay" style="margin-top:10px;">' + esc(ans).replace(/\n/g, '<br>') + '</div>', speak: ans.slice(0, 400), data: ans };
   };
+  TOOLS.math = async (a) => {
+    const raw = String(a.expr || a.expression || '').trim(); if(!raw || raw.length > 300 || !/^[0-9+\-*/().,%\s]*(?:(?:round|min|max|abs|sqrt|floor|ceil)[0-9+\-*/().,%\s]*)*$/.test(raw.replace(/(round|min|max|abs|sqrt|floor|ceil)/g, '$1'))) return { html: '', speak: '', data: 'Cannot calculate that expression. Use only numbers, + - * / % ( ) and round, min, max, abs, sqrt, floor, ceil.' };
+    let v; try{ v = Function('"use strict";const round=Math.round,min=Math.min,max=Math.max,abs=Math.abs,sqrt=Math.sqrt,floor=Math.floor,ceil=Math.ceil;return (' + raw + ')')(); }catch(e){ return { html: '', speak: '', data: 'Calculation failed' }; }
+    if(typeof v !== 'number' || !isFinite(v)) return { html: '', speak: '', data: 'Calculation gave no number' };
+    return { html: '', speak: '', data: { expression: raw, result: Math.round(v * 10000) / 10000 } };
+  };
   const DSC = {};
   async function dsRows(name, a){ const d = DS[name]; if(!d) return null; if(d.needsDates){ const x = pastDates(a || {}), k = name + '|' + x.from + '|' + x.to; if(!DSC[k]) DSC[k] = await d.load(x); return DSC[k]; } if(!DSC[name] || Date.now() - (DSC[name + '_t'] || 0) > 120000){ DSC[name] = await d.load(); DSC[name + '_t'] = Date.now(); } return DSC[name]; }
   const fieldsOf = (rows) => { const f = {}; rows.slice(0, 200).forEach(r => Object.keys(r).forEach(k => { if(r[k] !== '' && r[k] != null && !(k in f)) f[k] = typeof r[k] === 'number' ? 'number' : 'text'; })); return f; };
@@ -33440,7 +33446,7 @@ body.askOn{ overflow:hidden; overscroll-behavior:none; }
     const show = out.slice(0, lim), numc = cols.map((c, i) => typeof (out[0] || {})[c] === 'number' ? i : -1).filter(i => i >= 0);
     const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v));
     const html = '<h4>' + esc(title) + (a.dataset === 'picks_daily' ? ' · ' + esc(rangeTxt(pastDates(a).from, pastDates(a).to)) : '') + '</h4>' + (total ? big([[gb.length || mets.length ? 'Rows' : 'Found', N(total)]]) + table(cols.map(c => c.replace(/_/g, ' ')), show.map(r => cols.map(c => { const v = r[c]; return typeof v === 'number' ? N1(v) : isDate(v) ? DT(v) : esc(v); })), numc) + (total > lim ? note('Showing the first ' + lim + ' of ' + total + '.') : '') : note('Nothing matches that.'));
-    return { html, speak: '', data: { dataset: name, matched: total, columns: cols, rows: show.slice(0, 40).map(r => cols.map(c => r[c])) } };
+    return { html, speak: '', data: { dataset: name, matched: total, columns: cols, rows: show.slice(0, 100).map(r => cols.map(c => r[c])) } };
   };
   TOOLS.describe = async (a) => {
     const name = String(a.dataset || '').toLowerCase(); if(!DS[name]) return { html: '', speak: '', data: 'Unknown dataset. Datasets: ' + Object.keys(DS).join(', ') };
@@ -33471,6 +33477,7 @@ If the message continues the earlier talk ("and his salary", "same for last mont
 By default questions about employees mean people who still work here: add where status ne "Exited" (and status ne "Vacation" only if asked) unless the manager asks about exited or all people.
 For ANY other question about the factory's data, use the open tools (no limit on what can be asked):
 - look {where?:[{field,op,value}], question}: open and READ saved photos and PDF files (passport / iqama copies, tickets, leave attachments, violations, purchase documents, profile photos). Choose the file with where on the files dataset (fields: source, owner, kind, file, date), for example owner like the person's name. question says what to find in it. Use it whenever the answer may be inside a photo or a PDF.
+- math {expr}: exact arithmetic (numbers, + - * / % ( ), round, min, max, abs, sqrt). Use it for any calculation (totals, differences, percentages, salary maths, per-day averages) instead of working in your head, then give the answer in "say". You can compute from query results: ask with query, then math.
 - guide {topic}: where something is in the app and how to open or use a page (use it when the manager asks "where can I see", "how do I", "how can I add", or about a report/page). Then answer with the steps in "say" in simple short steps (Step 1, Step 2...), naming the page buttons exactly.
 - query {dataset, where?:[{field,op,value}], group_by?:[fields], metrics?:[{fn:"count"|"sum"|"avg"|"min"|"max"|"distinct", field?, as?}], sort?:{field,dir:"asc"|"desc"}, limit?, columns?:[fields], from?, to?}. ops: eq ne gt gte lt lte contains like(fuzzy text, for names) in notin empty notempty. Dates in data are YYYY-MM-DD strings, so gte/lte work on them.
 - describe {dataset, field?}: look at the fields of a table, or the values of one field, when you are not sure.
@@ -33581,10 +33588,10 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
         for(let round = 0; round < 4 && plan && (plan.steps || []).length; round++){
           const blocks = await runPlan(plan);
           blocks.forEach(b => { allData.push((b.speak ? b.speak + ' ' : '') + (typeof b.data === 'string' ? b.data : JSON.stringify(b.data || ''))); if(b.html) htmls.push(b.html); if(b.speak) speaks.push(b.speak); });
-          const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe' || s.tool === 'guide' || s.tool === 'look');
+          const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe' || s.tool === 'guide' || s.tool === 'look' || s.tool === 'math');
           if(!open){ paint(false); break; }
           paint(round < 3);
-          trace += '\nSteps: ' + JSON.stringify(plan.steps) + '\nResults: ' + blocks.map(b => typeof b.data === 'string' ? b.data : JSON.stringify(b.data || '')).join(' || ').slice(0, 6000);
+          trace += '\nSteps: ' + JSON.stringify(plan.steps) + '\nResults: ' + blocks.map(b => typeof b.data === 'string' ? b.data : JSON.stringify(b.data || '')).join(' || ').slice(0, 10000);
           if(round >= 3){ paint(false); break; }
           const next = parsePlan(await askAI(planPrompt(), 'Manager says: ' + q + '\n\nWork done so far:' + trace + '\n\nNow reply with the JSON object: more steps if you still need data, otherwise {"steps":[],"say":"<final short answer with the real numbers>"}.'));
           if(!next){ paint(false); break; } plan = next; if(!(next.steps || []).length){ finalSay = String(next.say || ''); paint(false); break; }
