@@ -33020,6 +33020,8 @@ function yNotFound(def){
 #screen-ask .askScroll::-webkit-scrollbar{ display:none; width:0; height:0; }
 body.askOn{ overflow:hidden; overscroll-behavior:none; }
 /* phone keyboard open: the chat becomes a full panel that fits exactly the visible area (like ChatGPT / Gemini) */
+body.askOn:not(.askKb) #screen-ask .askWrap{ position:fixed; left:var(--askL,14px); right:var(--askR,14px); top:var(--askTop,150px); bottom:0; height:auto; }
+body.askOn:not(.askKb) #screen-ask .askBar{ margin-bottom:max(env(safe-area-inset-bottom), 24px); }
 html:has(body.askKb), body.askKb{ background:var(--bg,#eef2ff)!important; }
 body.askKb{ position:fixed; top:0; left:0; right:0; width:100%; overflow:hidden; }
 body.askKb #screen-ask .askWrap{ position:fixed; left:0; right:0; top:var(--vvTop,0px); height:var(--vvH,100%); z-index:9999; background:var(--bg,#eef2ff); padding:calc(10px + env(safe-area-inset-top)) 14px 0; box-sizing:border-box; margin:0; }
@@ -33668,8 +33670,12 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       const sc = document.getElementById('askScroll'); if(sc && !fit._k){ sc.scrollTop = sc.scrollHeight; } fit._k = 1; return;
     }
     fit._k = 0; document.body.classList.remove('askKb');
-    let top = w.getBoundingClientRect().top;
-    document.body.classList.add('askOn'); s.style.setProperty('--askH', Math.max(300, Math.floor(vh - Math.max(0, top) - 4)) + 'px');
+    if(window.scrollY){ try{ window.scrollTo(0, 0); }catch(e){} }
+    const r = s.getBoundingClientRect(), cs = getComputedStyle(s);
+    document.body.classList.add('askOn');
+    s.style.setProperty('--askTop', Math.max(0, Math.round(r.top + (parseFloat(cs.paddingTop) || 0))) + 'px');
+    s.style.setProperty('--askL', Math.round(r.left + (parseFloat(cs.paddingLeft) || 0)) + 'px');
+    s.style.setProperty('--askR', Math.round(window.innerWidth - r.right + (parseFloat(cs.paddingRight) || 0)) + 'px');
   }
   async function ask(q){
     q = String(q || '').trim(); if(!q || A.busy) return;
@@ -33906,7 +33912,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       if(t.id === 'askSpk'){ A.voice.speak = !A.voice.speak; lsSet('rvfAskSpeak', A.voice.speak ? '1' : '0'); if(!A.voice.speak) stopSpeak(); syncGo(); toast(A.voice.speak ? 'Voice replies on' : 'Voice replies off'); return; }
       if(t.id === 'askClr'){ stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(x){} A.hist = []; A.pin = {}; A.cur = null; A.msgs = []; drawMsgs(); return; }
     });
-    document.addEventListener('click', () => setTimeout(fit, 80), true); window.addEventListener('resize', fit); if(window.visualViewport){ window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', fit); }
+    document.addEventListener('click', () => setTimeout(fit, 80), true); window.addEventListener('resize', fit); document.addEventListener('focusout', () => { [60, 250, 600, 1000].forEach(t => setTimeout(fit, t)); }); document.addEventListener('focusin', () => { [60, 250, 600].forEach(t => setTimeout(fit, t)); }); if(window.visualViewport){ window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', fit); }
     syncGo();
   }
   document.addEventListener('visibilitychange', () => { if(document.hidden){ if(A.vm) vmStop(); try{ hPush(); }catch(e){} } });
