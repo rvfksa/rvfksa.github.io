@@ -33291,7 +33291,7 @@ function yNotFound(def){
     (a.where || []).forEach(w => { if(w && w.field && !(w.field in f)) bad.push(w.field); });
     if(bad.length) return { html: '', speak: '', data: 'Unknown field(s): ' + bad.join(', ') + '. Fields of ' + name + ': ' + Object.keys(f).join(', ') };
     (a.where || []).forEach(w => { if(w && w.field) rows = rows.filter(r => matchRow(r, w)); });
-    let heads, out, title = DS[name].about;
+    let heads, out, title = String(a.title || name.replace(/_/g, ' '));
     const gb = (Array.isArray(a.group_by) ? a.group_by : (a.group_by ? [a.group_by] : [])).filter(k => k in f), mets = (a.metrics || []).filter(m => m && (m.fn === 'count' || m.field in f));
     if(gb.length || mets.length){
       const G = {}; rows.forEach(r => { const k = gb.map(g => r[g]).join('\u0001'); (G[k] = G[k] || { key: gb.map(g => r[g]), rs: [] }).rs.push(r); });
@@ -33344,7 +33344,7 @@ employees fields: id, name, role, department, position, shift, machines, status 
 vacations fields: name, department, employee_id, last_work, vacation_from, vacation_to, back_to_work, days, for_year, money, ticket, note.
 stock_items fields: code, item, group, design, colour, size, thickness, available, unit, pieces. designs: name, code, picks_per_cm, colours, running_on_machines, machines_running. machines: machine, status, design, colour, type, since, day_operators, night_operators, note. picks_daily (give from/to): operator, operator_id, department, shift, date, machine, picks, stopped_hours.
 You can answer almost anything by combining where / group_by / metrics. When the answer needs numbers you have not seen yet, use query or describe first: you will be shown the results and can then add more steps or give the final short answer in "say" (1 to 3 plain sentences with the real numbers, in the language the manager used).
-Prefer the specialised tools (person, picks, compare, vacations, stock, design, machine) when they fit, because they match the app's own pages exactly.`;
+Prefer the specialised tools (person, picks, compare, vacations, stock, design, machine) when they fit, because they match the app's own pages exactly. For any question about how much is IN STOCK (VIP, carpets, upholstery, a design, a colour, a size) ALWAYS use the stock tool, never query. Give every query a short plain "title" (for example "Employees on vacation").`;
   }
   function parsePlan(txt){
     let t = String(txt || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
@@ -33441,19 +33441,17 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   function setSend(){ const b = document.getElementById('askSend'), i = document.getElementById('askIn'); if(b) b.disabled = A.busy || !(i && i.value.trim()); }
 
   /* ---------- page ---------- */
-  const EX = ['Picks of Bishal in December', 'Top 10 operators this month', 'Who went on vacation last month and who came back?', 'How many VIP prayer mats in stock?', 'Show design Andalus', 'Who runs RVF 51?', 'Compare Bishal and Tusar this month'];
-  function welcome(){ return '<div class="askSay">Ask me about your factory data.</div><div class="askNote">Type or tap the microphone. I find the numbers in your own app data and show them here the same way the app does.</div><div class="askEx">' + EX.map(x => '<button type="button" data-ask-q="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>'; }
+  const EX = ['Top 10 operators this month', 'Who went on vacation last month?', 'VIP prayer mats in stock', 'Who runs RVF 51?'];
+  function welcome(){ return '<div class="askSay">How can I help?</div><div class="askEx">' + EX.map(x => '<button type="button" data-ask-q="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>'; }
   function askMount(){
     if(document.getElementById('screen-ask')) return;
     const s = document.createElement('section'); s.className = 'screen'; s.id = 'screen-ask';
-    s.innerHTML = `<div class="askWrap"><div class="askHead"><h2>Ask</h2><span class="sub">Your own assistant for your own data</span><div class="askTop">
-      <button type="button" class="askTg on" id="askSpk" title="Voice answers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg></button>
-      <button type="button" class="askTg" id="askHands" title="Talk back and forth without pressing anything">Hands-free</button>
-      <button type="button" class="askTg" id="askLang" title="Language you speak">English</button>
-      <button type="button" class="askTg" id="askClr" title="Start a new chat">New chat</button></div></div>
+    s.innerHTML = `<div class="askWrap"><div class="askHead"><h2>Ask</h2><span class="sub"></span><div class="askTop">
+      <button type="button" class="askTg" id="askClr" title="New chat" aria-label="New chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></div></div>
       <div class="askMsgs" id="askMsgs"></div>
       <div class="askLive" id="askLive"></div>
       <div class="askBar"><textarea id="askIn" class="askIn" rows="1" placeholder="Ask anything… or tap the microphone" autocomplete="off"></textarea>
+        <button type="button" class="askTg" id="askLang" title="Language you speak" style="flex:0 0 auto;height:34px;align-self:center;">English</button>
         <button type="button" class="askRound askMic" id="askMic" title="Speak" aria-label="Speak"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
         <button type="button" class="askRound askSend" id="askSend" title="Send" aria-label="Send" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button></div></div>`;
     const ref = document.getElementById('screen-mystatus'); (ref && ref.parentNode ? ref.parentNode : document.body).appendChild(s);
