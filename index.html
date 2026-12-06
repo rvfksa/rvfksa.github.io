@@ -33482,7 +33482,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
           if(!next){ paint(false); break; } plan = next; if(!(next.steps || []).length){ finalSay = String(next.say || ''); paint(false); break; }
         }
         speak = finalSay || speaks.join(' ');
-        if(A.vm && !finalSay){ try{ const t = await askAI('You are a friendly, smart female voice assistant for a factory manager. Reply as JSON {"say":"..."}. Speak naturally and warmly in 1 to 3 short sentences, like a person talking, not reading a table. Use only the facts in the data. Mention the key numbers. Same language as the manager. No lists, no symbols.', 'Manager asked: ' + q + '\nData found: ' + allData.join(' | ').slice(0, 3500)); const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if(j.say) speak = String(j.say); }catch(e){} }
+        if(A.vm && !finalSay){ try{ const t = await askAI('You are a friendly, smart female voice assistant for a factory manager. Reply as JSON {"say":"..."}. Speak naturally and warmly in 1 to 3 short sentences, like a person talking, not reading a table. Use only the facts in the data and write people's names exactly as they appear in the data. Mention the key numbers. Same language as the manager. No lists, no symbols.', 'Manager asked: ' + q + '\nData found: ' + allData.join(' | ').slice(0, 3500)); const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if(j.say) speak = String(j.say); }catch(e){} }
         const who = A.hist.slice(hl).reduce((s, h) => s.concat(h.who || []), []); A.hist.length = hl; A.hist.push({ q, who });
       }
     }catch(err){ console.error(err); A.msgs[wi] = { html: note(typeof aiErrText === 'function' ? aiErrText(err) : 'Something went wrong.') }; speak = ''; }
@@ -33493,7 +33493,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
 
   /* ---------- voice: listening and speaking ---------- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  function setLive(t){ const l = document.getElementById('askLive'); if(l) l.textContent = t || ''; }
+  function setLive(t){ const l = document.getElementById('askLive'); if(l) l.textContent = A.vm ? '' : (t || ''); }
   function listen(){
     if(!SR && !canRec()){ toast('Voice typing is not available in this browser. Tap the microphone on your keyboard instead.'); return; }
     if(A.voice.listening || A.busy) return; stopSpeak(); unlockSpeech();
