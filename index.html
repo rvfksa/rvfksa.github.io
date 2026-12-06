@@ -19104,36 +19104,36 @@ async function aiLoadConn(force){
 }
 /* what the Ask assistant may read: a section is open unless the admin switched it off (AI.conn.access[key] === false) */
 function aiCan(key){ try{ const a = (AI.conn && AI.conn.access) || {}; return a[key] !== false; }catch(e){ return true; } }
-const AI_ACCESS = [   /* every page of the app and its sub-sections; a section with no tick box is not connected to the assistant yet */
-  ['Admin', [['emp', 'Users: people list', 'name, ID, department, position, shift, status, phone, join date'], ['', 'Profile changes'], ['', 'Executive Access'], ['', 'Passport Access']]],
+const AI_ACCESS = [   /* every page of the app and its sub-sections. ["key", "name", "detail"] has a tick box; ["", "name", "", "uses ..."] shows data that comes from another tick box; ["", "name"] is not connected yet */
+  ['Admin', [['emp', 'Users: people list', 'name, ID, department, position, shift, status, phone, join date'], ['profile_changes', 'Profile changes', 'who edited which profile, old and new value'], ['', 'Executive Access', '', 'security setting, never shared with the assistant'], ['', 'Passport Access', '', 'security setting, never shared with the assistant']]],
   ['Approvals', [['picks_daily', 'Readings and earned picks']]],
-  ['Log Reading', [['', 'Start a reading (camera)']]],
-  ['Report', [['', 'Reports by date range']]],
-  ['My Status', [['', 'Own earned picks']]],
-  ['Profile', [['', 'Own profile']]],
+  ['Log Reading', [['', 'Start a reading (camera)', '', 'its readings are in Approvals > Readings and earned picks']]],
+  ['Report', [['', 'Reports by date range', '', 'uses Readings and earned picks, Machines and the people list']]],
+  ['My Status', [['', 'Own earned picks', '', 'uses Readings and earned picks']]],
+  ['Profile', [['', 'Own profile', '', 'uses the people list']]],
   ['Leave / Request', [['leave_requests', 'Leave and request submissions']]],
-  ['Dashboard', [['', 'Production overview']]],
-  ['Employees', [['', 'Production overview for managers']]],
-  ['Accounts (HR)', [['emp_salary', 'Employees: salary details', 'salary, overtime, bank and payment details'], ['emp_docs', 'Employees: passport and ID details', 'passport, iqama, birth date'], ['emp_more', 'Employees: other profile details', 'family, address, emergency contacts and the rest'], ['vacations', 'Vacations'], ['tickets', 'Tickets', 'flights and buses, fare, PNR'], ['violations', 'Violations'], ['files', 'Saved photos and PDFs', 'passport and iqama copies, tickets, attachments'], ['', 'To-Do'], ['', 'My Tasks'], ['', 'Message'], ['', 'Letters'], ['', 'Forms'], ['', 'Settings']]],
-  ['Purchase', [['purchase_orders', 'Orders: To do, Open, Completed'], ['suppliers', 'Suppliers'], ['', 'Compare (quotations)']]],
+  ['Dashboard', [['', 'Production overview', '', 'uses Readings and earned picks, Machines and the people list']]],
+  ['Employees', [['', 'Production overview for managers', '', 'uses Readings and earned picks, Machines and the people list']]],
+  ['Accounts (HR)', [['emp_salary', 'Employees: salary details', 'salary, overtime, bank and payment details'], ['emp_docs', 'Employees: passport and ID details', 'passport, iqama, birth date'], ['emp_more', 'Employees: other profile details', 'family, address, emergency contacts and the rest'], ['vacations', 'Vacations'], ['todo', 'To-Do', 'what needs HR action now'], ['my_tasks', 'My Tasks', 'your own reminders'], ['tickets', 'Tickets', 'flights and buses, fare, PNR'], ['letters', 'Letters', 'saved letters'], ['hr_forms', 'Forms'], ['violations', 'Violations'], ['files', 'Saved photos and PDFs', 'passport and iqama copies, tickets, attachments'], ['', 'Message'], ['', 'Settings', '', 'settings are never shared with the assistant']]],
+  ['Purchase', [['purchase_orders', 'Orders: To do, Open, Completed'], ['suppliers', 'Suppliers'], ['', 'Compare (quotations)', '', 'uses Orders']]],
   ['Stock', [['stock_items', 'Stock overview (quantities in stock)']]],
-  ['Raw Yarn', [['yarn_stock', 'Yarn stock'], ['yarn_moves', 'Yarn movements']]],
-  ['Rewound Yarn', [['', 'Rewinding entries and history']]],
-  ['Warp Beams', [['', 'Beams and history']]],
+  ['Raw Yarn', [['yarn_raw', 'Raw yarn: stock and movements']]],
+  ['Rewound Yarn', [['yarn_rew', 'Rewound yarn: stock and movements']]],
+  ['Warp Beams', [['yarn_wp', 'Warp beams: stock and movements']]],
   ['Unrolling', [['unrolling_moves', 'Unrolling entries and history']]],
   ['Finished Goods', [['finished_moves', 'Stock movements and history']]],
-  ['Material Requests', [['', 'Requests and history']]],
+  ['Material Requests', [['material_requests', 'Requests, open and done']]],
   ['Machine Plan', [['machines', 'Machines: design, colour, status, operators'], ['machine_plan_log', 'Plan history'], ['designs', 'Designs']]],
-  ['Track', [['', 'Yarn tracking by colour and supplier']]],
-  ['Floor', [['', 'Machine floor view']]],
-  ['Alert', [['', 'Manager alerts']]],
+  ['Track', [['', 'Yarn tracking by colour and supplier', '', 'uses the Raw, Rewound and Warp yarn ticks']]],
+  ['Floor', [['', 'Machine floor view', '', 'uses Machines and Readings and earned picks']]],
+  ['Alert', [['', 'Manager alerts', '', 'uses To-Do and the data they come from']]],
   ['Attendance', [['attendance', 'Attendance punches (Today, Daily, Salary month)'], ['holidays', 'Holidays']]]
 ];
 /* the list is built from the app itself: a page added later appears here by itself (as "not connected yet" until it is wired in), and so does any new data table */
 function aiAccessList(){
   const L = AI_ACCESS.slice(), names = AI_ACCESS.map(g => g[0].toLowerCase()), skip = ['designs', 'ai', 'ask'];
   try{ Object.keys(PAGE_DEFS).forEach(k => { const lab = String((PAGE_DEFS[k] || {}).label || k), l = lab.toLowerCase(); if(skip.indexOf(l) >= 0 || names.some(n => n.indexOf(l) === 0 || l.indexOf(n) === 0)) return; L.push([lab, [['', 'All sections of this page']]]); }); }catch(e){}
-  try{ const known = new Set(['employees']); AI_ACCESS.forEach(g => g[1].forEach(i => { if(i[0]) known.add(i[0]); })); const extra = (window.__askDSKeys ? window.__askDSKeys() : []).filter(k => !known.has(k)); if(extra.length) L.push(['New data', extra.map(k => [k, k.replace(/_/g, ' ')])]); }catch(e){}
+  try{ const known = new Set(['employees', 'yarn_stock', 'yarn_moves']); AI_ACCESS.forEach(g => g[1].forEach(i => { if(i[0]) known.add(i[0]); })); const extra = (window.__askDSKeys ? window.__askDSKeys() : []).filter(k => !known.has(k)); if(extra.length) L.push(['New data', extra.map(k => [k, k.replace(/_/g, ' ')])]); }catch(e){}
   return L;
 }
 function aiPresetOf(u){ return /groq\.com/.test(u || '') ? 'groq' : /openai\.com/.test(u || '') ? 'openai' : /generativelanguage\.googleapis\.com/.test(u || '') ? 'gemini' : 'custom'; }
@@ -20041,8 +20041,8 @@ function aiAdminDraw(){
       <p class="hrNote">The keys are saved in the app database, so any signed-in user could technically read them. Use keys made only for this, with a low limit. Voice (listening and speaking) always uses the Groq key.</p></details>
 
     <div class="aiH">2 &middot; What the Ask assistant can read</div>
-    <div class="hrNote" style="margin:0 0 8px;">Tick what the assistant may read. Untick to hide it completely. It can only read, never change. Sections marked "not connected yet" cannot be read by the assistant.</div>
-    ${aiAccessList().map(g => { const ks = g[1].filter(i => i[0]); return `<details class="aiHelp aiAcc"><summary>${aiAEsc(g[0])} <span class="hrNote" data-acnt>${ks.length ? ks.filter(i => aiCan(i[0])).length + ' of ' + ks.length + ' on' : 'not connected yet'}</span></summary><div class="aiAccL">${g[1].map(i => i[0] ? `<label class="aiChk"><input type="checkbox" data-aia="acc" data-k="${i[0]}" ${aiCan(i[0]) ? 'checked' : ''}> ${aiAEsc(i[1])}${i[2] ? ` <small>${aiAEsc(i[2])}</small>` : ''}</label>` : `<div class="aiAccOff">${aiAEsc(i[1])} <small>not connected to the assistant yet</small></div>`).join('')}</div></details>`; }).join('')}
+    <div class="hrNote" style="margin:0 0 8px;">Tick what the assistant may read. Untick to hide it completely. It can only read, never change. A line without a tick box either uses data from another tick box, or is not connected yet.</div>
+    ${aiAccessList().map(g => { const ks = g[1].filter(i => i[0]); return `<details class="aiHelp aiAcc"><summary>${aiAEsc(g[0])} <span class="hrNote" data-acnt>${ks.length ? ks.filter(i => aiCan(i[0])).length + ' of ' + ks.length + ' on' : (g[1].every(i => i[3]) ? 'uses other ticks' : 'not connected yet')}</span></summary><div class="aiAccL">${g[1].map(i => i[0] ? `<label class="aiChk"><input type="checkbox" data-aia="acc" data-k="${i[0]}" ${aiCan(i[0]) ? 'checked' : ''}> ${aiAEsc(i[1])}${i[2] ? ` <small>${aiAEsc(i[2])}</small>` : ''}</label>` : `<div class="aiAccOff">${aiAEsc(i[1])} <small>${aiAEsc(i[3] || 'not connected to the assistant yet')}</small></div>`).join('')}</div></details>`; }).join('')}
     <div class="hrNote" id="aiAMsgAcc" style="min-height:18px;"></div>
 
     <div class="aiH">3 &middot; Signatures</div>
@@ -33447,6 +33447,12 @@ body.askKb #screen-ask .askBar{ margin:4px 0 8px; }
   DS.attendance = { about: 'attendance punches per person per calendar day from the fingerprint devices (first and last punch, number of punches). Night shifts cross midnight: for a Night person a punch in the morning (about 05:00-08:00) is the END of the previous night shift and a punch in the evening (about 17:00-20:00) is the START of the shift, so never call a morning punch an arrival for them. Needs from/to (up to 35 days).', needsDates: true,
     load: async (a) => { const days = Math.round((new Date(a.to) - new Date(a.from)) / 864e5) + 1; if(days > 35) return null; if(!window.__att) return []; const map = await window.__db.getConfigObject('attIdMap', {}), all = await window.__att.days(a.from, a.to), by = {}; peoplePool().forEach(u => { by[String(u.loginId)] = u; }); const rows = [];
       Object.keys(all).sort().forEach(d => { const p = all[d] || {}; Object.keys(p).forEach(pin => { if(map && map[pin] === '-') return; const id = map && map[pin] != null ? String(map[pin]) : pin, u = by[id], t = (p[pin] || []).map(x => String(x).split('|')[0]).filter(Boolean).sort(); if(!t.length) return; rows.push({ date: d, employee: u ? u.name : 'ID ' + pin, employee_id: id, department: u ? deptOf(u) : '', shift: u ? shiftOf(u) : '', first_punch: t[0], last_punch: t[t.length - 1], punches: t.length }); }); }); return rows; } };
+  DS.material_requests = { about: 'Material Requests page: requests for materials (date, to, item/colour, quantity, note, who asked, status open/done, who closed)', load: async () => { const d = await window.__db.invGet('sxq'); return ((d && d.list) || []).map(r => ({ date: r.d || '', to: r.to || '', item: r.col || '', quantity: r.qty || '', note: r.n || '', requested_by: r.by || '', status: r.st === 'done' ? 'done' : 'open', done_by: r.doneBy || '', done_date: r.doneD || '' })); } };
+  DS.profile_changes = { about: 'Admin > Profile changes: every edit made to a person profile (who changed it, when, old and new value), last 6 months', load: async () => { const out = []; for(const m of plMonths()){ try{ const o = await window.__db.getConfigObject(m, { items: [] }); ((o && o.items) || []).forEach(x => out.push(Object.assign({ month: m.replace('profLog_', '') }, prim(x)))); }catch(e){} } return out; } };
+  DS.my_tasks = { about: 'My Tasks of the signed-in manager (personal reminders: title, due date, priority, done)', load: async () => { try{ const d = await window.__db.getConfigObject(astKey(), { items: [] }); return ((d && d.items) || []).map(x => prim(x)); }catch(e){ return []; } } };
+  DS.todo = { about: 'Accounts > To-Do: what needs HR action now (expiring passports/iqamas, vacations due, etc.) with the person, the date and how many days left', load: async () => { try{ if(typeof tkLoad === 'function') await tkLoad().catch(() => {}); }catch(e){} try{ return (hrBuildTasks() || []).map(t => ({ employee: t.u ? t.u.name : '', employee_id: t.u ? String(t.u.loginId) : '', type: t.type || '', title: t.title || '', date: t.date && t.date !== 'none' ? t.date : '', days_left: t.days === null || t.days === undefined ? '' : t.days, level: t.level || '' })); }catch(e){ return []; } } };
+  DS.letters = { about: 'Accounts > Letters: letters and documents saved from the AI letters page (title, type, person, date, text)', load: async () => { try{ const d = await window.__db.getConfigObject('aiSaved', { items: [] }); return ((d && d.items) || []).map(x => flat(x)); }catch(e){ return []; } } };
+  DS.hr_forms = { about: 'Accounts > Forms: the HR form templates saved in the app', load: async () => { try{ const d = await window.__db.getConfigObject('hrForms', {}); const a = Array.isArray(d) ? d : (Array.isArray(d.items) ? d.items : (Array.isArray(d.forms) ? d.forms : Object.keys(d || {}).map(k => Object.assign({ id: k }, typeof d[k] === 'object' ? d[k] : { value: d[k] })))); return a.map(x => typeof x === 'object' ? flat(x) : { value: String(x) }); }catch(e){ return []; } } };
   DS.machine_plan_log = { about: 'history of changes made in Machine Plan (design / colour / status per machine)', load: async () => { await ensureStock(); return ((SK.plan && SK.plan.log) || []).map(x => flat(x)); } };
   /* how-to guide: where things are in the app */
   const GUIDE = {
@@ -33529,14 +33535,15 @@ body.askKb #screen-ask .askBar{ margin:4px 0 8px; }
   const DSC = {};
   /* what the admin allowed (Admin > AI > "What the Ask assistant can read") */
   window.__askDSKeys = () => Object.keys(DS);
-  const dsOK = (name) => aiCan(name === 'employees' ? 'emp' : name);
+  const YK = (x) => { x = String(x || '').toLowerCase(); return /rewound/.test(x) ? 'yarn_rew' : /warp/.test(x) ? 'yarn_wp' : 'yarn_raw'; };
+  const dsOK = (name) => name === 'employees' ? aiCan('emp') : /^yarn_(stock|moves)$/.test(name) ? (aiCan('yarn_raw') || aiCan('yarn_rew') || aiCan('yarn_wp')) : aiCan(name);
   const EMP_SAL = new Set(['basic_salary', 'overtime_rate', 'pay_by']), EMP_DOC = new Set(['birth_date', 'passport_expiry', 'passport_location']), EMP_BASE = new Set(['id', 'name', 'role', 'department', 'position', 'shift', 'machines', 'status', 'joined', 'exit_date', 'years_service', 'type', 'sponsor_company', 'home_country', 'vacation_eligibility_years', 'supervisor', 'phone']);
   function empStrip(rows){
     const noS = !aiCan('emp_salary'), noD = !aiCan('emp_docs'), noM = !aiCan('emp_more'); if(!(noS || noD || noM)) return rows;
     return rows.map(r => { const o = {}; Object.keys(r).forEach(k => { const sal = EMP_SAL.has(k) || (k.indexOf('p_') === 0 && /salary|iban|bank|account|overtime|allowance|pay|wage|card/i.test(k)), doc = EMP_DOC.has(k) || (k.indexOf('p_') === 0 && /passport|iqama|residen|visa|border|dob|birth|national|insur|licen|identity/i.test(k)), more = !EMP_BASE.has(k) && !EMP_SAL.has(k) && !EMP_DOC.has(k) && !sal && !doc;
       if((sal && noS) || (doc && noD) || (more && noM)) return; o[k] = r[k]; }); return o; });
   }
-  async function dsRows(name, a){ const rr = await dsRows0(name, a); return rr && name === 'employees' ? empStrip(rr) : rr; }
+  async function dsRows(name, a){ let rr = await dsRows0(name, a); if(rr && name === 'employees') return empStrip(rr); if(rr && /^yarn_(stock|moves)$/.test(name)) rr = rr.filter(r => aiCan(YK(r.kind || r.section))); return rr; }
   async function dsRows0(name, a){ const d = DS[name]; if(!d) return null; if(d.needsDates){ const x = pastDates(a || {}), k = name + '|' + x.from + '|' + x.to; if(!DSC[k]) DSC[k] = await d.load(x); return DSC[k]; } if(!DSC[name] || Date.now() - (DSC[name + '_t'] || 0) > 120000){ DSC[name] = await d.load(); DSC[name + '_t'] = Date.now(); } return DSC[name]; }
   const fieldsOf = (rows) => { const f = {}; rows.slice(0, 200).forEach(r => Object.keys(r).forEach(k => { if(r[k] !== '' && r[k] != null && !(k in f)) f[k] = typeof r[k] === 'number' ? 'number' : 'text'; })); return f; };
   const cmpv = (a, b) => (typeof a === 'number' && typeof b === 'number') ? a - b : String(a == null ? '' : a).localeCompare(String(b == null ? '' : b), 'en', { numeric: true });
