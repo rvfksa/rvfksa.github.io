@@ -32981,13 +32981,13 @@ function yNotFound(def){
 #screen-ask .askTab{ overflow-x:auto; } #screen-ask .askTab table{ width:100%; }
 #screen-ask .askLive{ flex:none; color:#4f46e5; font-size:13px; font-weight:600; min-height:0; padding:0 8px; text-align:center; }
 #screen-ask .askLive:not(:empty){ min-height:18px; padding-bottom:4px; }
-#screen-ask .askVm{ position:absolute; inset:0; z-index:5; background:linear-gradient(180deg,#1e1b4b,#312e81 60%,#4338ca); color:#fff; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; border-radius:18px; }
-#screen-ask .askVm.on{ display:flex; } #screen-ask .askWrap{ position:relative; }
-#screen-ask .vmOrb{ width:150px; height:150px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#c7d2fe,#6366f1 55%,#4338ca); box-shadow:0 0 60px rgba(165,180,252,.6); transition:transform .3s; cursor:pointer; }
-#screen-ask .askVm.listen .vmOrb{ animation:vmL 1.4s ease-in-out infinite; } #screen-ask .askVm.think .vmOrb{ animation:vmT 1s linear infinite; opacity:.85; } #screen-ask .askVm.talk .vmOrb{ animation:vmS .7s ease-in-out infinite; }
-@keyframes vmL{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}} @keyframes vmS{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}} @keyframes vmT{0%{transform:scale(.95)}50%{transform:scale(1.03)}100%{transform:scale(.95)}}
-#screen-ask .vmSt{ margin-top:26px; font-size:18px; font-weight:700; } #screen-ask .vmTx{ margin-top:12px; font-size:15px; opacity:.85; max-width:340px; line-height:1.45; max-height:30vh; overflow:auto; }
-#screen-ask .vmEnd{ margin-top:34px; border:0; background:rgba(255,255,255,.18); color:#fff; font-weight:700; padding:12px 28px; border-radius:30px; font-size:15px; cursor:pointer; }
+#screen-ask .askVm{ flex:none; display:none; align-items:center; gap:12px; background:linear-gradient(135deg,#312e81,#4f46e5); color:#fff; padding:10px 12px 10px 14px; border-radius:26px; margin:4px 0 calc(8px + env(safe-area-inset-bottom)); box-shadow:0 6px 22px rgba(49,46,129,.35); }
+#screen-ask .askVm.on{ display:flex; } #screen-ask .askVm.on + .askBar{ display:none; }
+#screen-ask .vmOrb{ width:46px; height:46px; flex:0 0 46px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#e0e7ff,#818cf8 60%,#6366f1); box-shadow:0 0 18px rgba(199,210,254,.7); cursor:pointer; }
+#screen-ask .askVm.listen .vmOrb{ animation:vmL 1.2s ease-in-out infinite; } #screen-ask .askVm.think .vmOrb{ animation:vmT .9s ease-in-out infinite; opacity:.8; } #screen-ask .askVm.talk .vmOrb{ animation:vmS .6s ease-in-out infinite; }
+@keyframes vmL{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}} @keyframes vmS{0%,100%{transform:scale(.95)}50%{transform:scale(1.22)}} @keyframes vmT{0%,100%{transform:scale(.9)}50%{transform:scale(1.02)}}
+#screen-ask .vmMid{ flex:1; min-width:0; } #screen-ask .vmSt{ font-size:15px; font-weight:700; } #screen-ask .vmTx{ font-size:13px; opacity:.85; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#screen-ask .vmEnd{ border:0; background:rgba(255,255,255,.2); color:#fff; font-weight:700; padding:10px 18px; border-radius:22px; font-size:14px; cursor:pointer; }
 #screen-ask .askBar{ flex:none; display:flex; align-items:flex-end; gap:6px; background:#fff; border:1px solid #cfd6ea; border-radius:30px; padding:5px 5px 5px 18px; margin:4px 0 calc(8px + env(safe-area-inset-bottom)); box-shadow:0 4px 18px rgba(30,41,99,.10); }
 #screen-ask .askBar:focus-within{ border-color:#818cf8; box-shadow:0 4px 18px rgba(79,70,229,.18); }
 #screen-ask .askIn{ flex:1; min-width:0; border:0; background:transparent; padding:10px 0; font:inherit; font-size:16px; resize:none; max-height:120px; line-height:1.35; outline:none; color:var(--text); }
@@ -33478,7 +33478,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
           if(!next){ paint(false); break; } plan = next; if(!(next.steps || []).length){ finalSay = String(next.say || ''); paint(false); break; }
         }
         speak = finalSay || speaks.join(' ');
-        if(A.vm){ try{ vmSet('think'); const t = await askAI('You are a friendly, smart female voice assistant for a factory manager. Reply as JSON {"say":"..."}. Speak naturally and warmly in 1 to 3 short sentences, like a person talking, not reading a table. Use only the facts in the data. Mention the key numbers. Same language as the manager. No lists, no symbols.', 'Manager asked: ' + q + '\nData found: ' + allData.join(' | ').slice(0, 3500)); const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if(j.say) speak = String(j.say); }catch(e){} }
+        if(A.vm && !finalSay){ try{ const t = await askAI('You are a friendly, smart female voice assistant for a factory manager. Reply as JSON {"say":"..."}. Speak naturally and warmly in 1 to 3 short sentences, like a person talking, not reading a table. Use only the facts in the data. Mention the key numbers. Same language as the manager. No lists, no symbols.', 'Manager asked: ' + q + '\nData found: ' + allData.join(' | ').slice(0, 3500)); const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if(j.say) speak = String(j.say); }catch(e){} }
         const who = A.hist.slice(hl).reduce((s, h) => s.concat(h.who || []), []); A.hist.length = hl; A.hist.push({ q, who });
       }
     }catch(err){ console.error(err); A.msgs[wi] = { html: note(typeof aiErrText === 'function' ? aiErrText(err) : 'Something went wrong.') }; speak = ''; }
@@ -33499,7 +33499,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     r.onstart = () => { A.voice.listening = true; syncGo(); setLive('Listening…'); };
     r.onresult = (e) => { if(A.vm){ const x = Array.from(e.results).map(z => z[0].transcript).join(''); vmSet('listen', x); } let t = ''; for(let i = 0; i < e.results.length; i++){ t += e.results[i][0].transcript; if(e.results[i].isFinal) finalT = t; } last = t; const inp = document.getElementById('askIn'); if(inp){ inp.value = t; syncGo(); } setLive(''); };
     r.onerror = (e) => { A.voice.listening = false; syncGo(); setLive(''); if(A.vm){ A.vmErr = e.error; if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){ toast('Please allow the microphone for this site'); vmStop(); } return; } if(e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Please allow the microphone for this site'); else if(e.error === 'no-speech') toast('I did not hear anything'); };
-    r.onend = () => { A.voice.listening = false; syncGo(); setLive(''); const t = (finalT || last).trim(); if(t){ A.vmMiss = 0; A.voice.fromVoice = true; if(A.vm) vmSet('think', t); ask(t); } else if(A.vm){ A.vmMiss = (A.vmMiss || 0) + 1; if(A.vmMiss >= 3){ vmStop(); toast('Voice assistant stopped. Tap the wave icon to start again.'); } else setTimeout(vmLoop, 300); } };
+    r.onend = () => { A.voice.listening = false; syncGo(); setLive(''); const t = (finalT || last).trim(); if(t){ A.vmMiss = 0; A.voice.fromVoice = true; if(A.vm) vmSet('think', t); ask(t); } else if(A.vm){ setTimeout(vmLoop, 250); } };
     A.voice.rec = r; try{ r.start(); }catch(e){ A.voice.listening = false; syncGo(); }
   }
   function stopListen(){ try{ if(A.voice.rec) A.voice.rec.stop(); }catch(e){} }
@@ -33545,17 +33545,17 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
       mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
       mr.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
-      const AC = window.AudioContext || window.webkitAudioContext; ac = new AC(); const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
+      const AC = window.AudioContext || window.webkitAudioContext; ac = A.ac || (A.ac = new AC()); try{ ac.resume(); }catch(e){} const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
       const tick = () => { if(stopped) return; an.getByteTimeDomainData(buf); let sum = 0; for(let i = 0; i < buf.length; i++){ const v = (buf[i] - 128) / 128; sum += v * v; } const rms = Math.sqrt(sum / buf.length), now = Date.now();
         if(rms > 0.03){ lastVoice = now; if(!started){ started = true; if(A.vm) vmSet('listen', '…'); } }
-        if(started && now - lastVoice > 1300) return ctrl.stop(); if(!started && now - t0 > 8000) return ctrl.stop(); if(now - t0 > 25000) return ctrl.stop();
+        if(started && now - lastVoice > 850) return ctrl.stop(); if(!started && now - t0 > 8000) return ctrl.stop(); if(now - t0 > 25000) return ctrl.stop();
         raf = requestAnimationFrame(tick); };
-      mr.onstop = async () => { stopped = true; cancelAnimationFrame(raf); try{ ac.close(); }catch(e){} A.voice.listening = false; setLive(''); if(aborted){ syncGo(); return; }
+      mr.onstop = async () => { stopped = true; cancelAnimationFrame(raf); A.voice.listening = false; setLive(''); if(aborted){ syncGo(); return; }
         let text = ''; if(started && chunks.length){ if(A.vm) vmSet('think', ''); setLive('Understanding…'); try{ text = await transcribe(new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' })); }catch(e){ console.error(e); if(String(e.message) === 'KEY') toast('AI key problem'); else { A.stt = false; toast('Switching to basic voice typing'); } } setLive(''); }
         syncGo(); done(text.trim()); };
       mr.start(250); raf = requestAnimationFrame(tick);
     }).catch(e => { A.voice.listening = false; syncGo(); setLive(''); toast('Please allow the microphone for this site'); if(A.vm) vmStop(); });
-    function done(t){ if(t){ A.vmMiss = 0; A.voice.fromVoice = true; const inp = document.getElementById('askIn'); if(inp) inp.value = ''; if(A.vm) vmSet('think', t); ask(t); } else if(A.vm){ A.vmMiss = (A.vmMiss || 0) + 1; if(A.vmMiss >= 3){ vmStop(); toast('Voice assistant stopped. Tap the wave icon to start again.'); } else setTimeout(vmLoop, 300); } }
+    function done(t){ if(t){ A.vmMiss = 0; A.voice.fromVoice = true; const inp = document.getElementById('askIn'); if(inp) inp.value = ''; if(A.vm) vmSet('think', t); ask(t); } else if(A.vm){ setTimeout(vmLoop, 250); } }
   }
   async function transcribe(blob){
     const c = await groqOk(); if(!c) throw new Error('NOGROQ');
@@ -33568,7 +33568,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   /* speaking with a natural female voice (needs the Groq terms accepted once; otherwise the phone voice is used) */
   const aud = new Audio(); aud.preload = 'auto';
   let audUnlocked = false;
-  function unlockAudio(){ if(audUnlocked) return; audUnlocked = true; try{ aud.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; aud.play().catch(() => {}); }catch(e){} }
+  function unlockAudio(){ try{ const AC = window.AudioContext || window.webkitAudioContext; if(AC){ A.ac = A.ac || new AC(); A.ac.resume(); } }catch(e){} if(audUnlocked) return; audUnlocked = true; try{ aud.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; aud.play().catch(() => {}); }catch(e){} }
   function chunkText(t){ const parts = String(t).replace(/\s+/g, ' ').match(/[^.!?؟۔]+[.!?؟۔]*/g) || [t]; const out = []; let cur = ''; parts.forEach(x => { x = x.trim(); if(!x) return; if((cur + ' ' + x).trim().length <= 190) cur = (cur + ' ' + x).trim(); else { if(cur) out.push(cur); while(x.length > 190){ let k = x.lastIndexOf(' ', 190); if(k < 60) k = 190; out.push(x.slice(0, k)); x = x.slice(k).trim(); } cur = x; } }); if(cur) out.push(cur); return out.slice(0, 5); }
   async function ttsFetch(text, ar){
     const c = await groqOk(); if(!c) throw new Error('NOGROQ');
@@ -33593,7 +33593,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   }
 
   /* ---------- voice assistant mode (hands free) ---------- */
-  function vmSet(st, tx){ const v = document.getElementById('askVm'); if(!v) return; v.className = 'askVm on ' + st; document.getElementById('vmSt').textContent = st === 'listen' ? 'Listening…' : st === 'think' ? 'Thinking…' : 'Speaking'; if(tx !== undefined) document.getElementById('vmTx').textContent = tx; }
+  function vmSet(st, tx){ const v = document.getElementById('askVm'); if(!v) return; v.className = 'askVm on ' + st; document.getElementById('vmSt').textContent = st === 'listen' ? 'Listening… speak now' : st === 'think' ? 'Thinking…' : 'Speaking · tap to interrupt'; if(tx !== undefined) document.getElementById('vmTx').textContent = tx; }
   function vmLoop(){ if(!A.vm) return; if(A.busy){ setTimeout(vmLoop, 300); return; } vmSet('listen', ''); A.voice.fromVoice = true; listen(); }
   function vmStart(){ if(!SR && !canRec()){ toast('Voice assistant needs Safari or Chrome with speech support'); return; } A.vm = true; A.vmMiss = 0; unlockSpeech(); lsSet('rvfAskVm', '1'); vmSet('talk', ''); say('Hi, I am listening. What would you like to know?', () => vmLoop()); }
   function vmStop(){ A.vm = false; stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(e){} A.voice.listening = false; const v = document.getElementById('askVm'); if(v) v.className = 'askVm'; syncGo(); }
@@ -33609,7 +33609,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
         <button type="button" class="askTg" id="askClr" title="New chat" aria-label="New chat">${IC.new}</button></div></div>
       <div class="askScroll" id="askScroll"><div class="askMsgs" id="askMsgs"></div></div>
       <div class="askLive" id="askLive"></div>
-      <div class="askVm" id="askVm"><div class="vmOrb" id="vmOrb"></div><div class="vmSt" id="vmSt"></div><div class="vmTx" id="vmTx"></div><button type="button" class="vmEnd" id="vmEnd">End</button></div>
+      <div class="askVm" id="askVm"><div class="vmOrb" id="vmOrb"></div><div class="vmMid"><div class="vmSt" id="vmSt"></div><div class="vmTx" id="vmTx"></div></div><button type="button" class="vmEnd" id="vmEnd">End</button></div>
       <div class="askBar"><textarea id="askIn" class="askIn" rows="1" placeholder="Ask anything" autocomplete="off" enterkeyhint="send"></textarea><button type="button" class="askGo mic" id="askGo" aria-label="Speak"></button></div></div>`;
     const ref = document.getElementById('screen-mystatus'); (ref && ref.parentNode ? ref.parentNode : document.body).appendChild(s);
     A.msgs = []; drawMsgs(); syncGo();
@@ -33635,7 +33635,8 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     window.addEventListener('resize', fit); if(window.visualViewport){ window.visualViewport.addEventListener('resize', fit); }
     syncGo();
   }
-  const _g2 = goTo; goTo = function(key){ const r = _g2.apply(this, arguments); if(key === 'ask'){ window.scrollTo(0, 0); setTimeout(fit, 30); setTimeout(fit, 300); syncGo(); } return r; };
+  document.addEventListener('visibilitychange', () => { if(document.hidden && A.vm) vmStop(); });
+  const _g2 = goTo; goTo = function(key){ if(key !== 'ask' && A.vm) vmStop(); const r = _g2.apply(this, arguments); if(key === 'ask'){ window.scrollTo(0, 0); setTimeout(fit, 30); setTimeout(fit, 300); syncGo(); } return r; };
 })();
 </script>
 <script>
