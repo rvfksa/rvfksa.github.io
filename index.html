@@ -33305,6 +33305,63 @@ body.askOn{ overflow:hidden; overscroll-behavior:none; }
     return { machine: m.name, status: (MP_ST[p.st] || MP_ST.none)[0], design: des ? des.name : '', colour: p.col || '', type: p.cat || '', since: p.since || '', day_operators: ops('Day'), night_operators: ops('Night'), note: p.n || '' }; }); } };
   DS.picks_daily = { about: 'picks per operator per machine per day (needs from/to dates, at most 4 months)', needsDates: true, load: async (a) => { const d = pastDates(a || {}), rg = await rvfRangeSums(d.from, d.to); if(!rg) return null; const rows = [], pool = peoplePool();
     Object.keys(rg.by).forEach(id => { const u = pool.find(x => String(x.loginId) === String(id)); const c = opCalc(rg.by[id], d.from, d.to); c.rows.forEach(r => rows.push({ operator: u ? u.name : 'ID ' + id, operator_id: String(id), department: u ? deptOf(u) : '', shift: u ? shiftOf(u) : '', date: r.date, machine: machineName(r.machine), picks: Math.round(r.picks + r.stopPicks), stopped_hours: Math.round(r.stopHours * 10) / 10 })); }); return rows; } };
+  /* ---------- more data: stock movements, yarn, unrolling, purchase, attendance, tickets, holidays ---------- */
+  const monthsIn = (f, t) => { const o = []; let y = +f.slice(0, 4), m = +f.slice(5, 7); const y2 = +t.slice(0, 4), m2 = +t.slice(5, 7); while((y < y2 || (y === y2 && m <= m2)) && o.length < 13){ o.push(y + '-' + String(m).padStart(2, '0')); m++; if(m > 12){ m = 1; y++; } } return o; };
+  const inR = (d, a) => d && d >= a.from && d <= a.to;
+  const hhmm = (t) => { try{ const d = new Date(t); return dateToStr(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }catch(e){ return ''; } };
+  const flat = (o, pre) => { const r = {}; Object.keys(o || {}).forEach(k => { const v = o[k]; if(v == null || /photo|attachment|image|password|iban|bank|dataurl|^dl$|^rows$/i.test(k)) return; if(Array.isArray(v)){ r[(pre || '') + k + '_count'] = v.length; const t = v.map(x => x && typeof x === 'object' ? (x.n || x.name || x.item || x.desc || x.d || '') + (x.q != null ? ' x' + x.q : x.qty != null ? ' x' + x.qty : '') : x).filter(Boolean).join('; '); if(t) r[(pre || '') + k + '_text'] = String(t).slice(0, 300); return; } if(typeof v === 'object'){ Object.keys(v).forEach(k2 => { const w = v[k2]; if(w != null && typeof w !== 'object') r[(pre || '') + k + '_' + k2] = w; }); return; } r[(pre || '') + k] = v; }); return r; };
+  const yarnMap = () => { const m = {}; ((SX.cfg && SX.cfg.yarn) || []).forEach(y => { m[y.id] = y; }); return m; };
+  const SEC = { yr: 'Raw yarn', rew: 'Rewound yarn', wp: 'Warp beams', bob: 'Bobbins' };
+  DS.yarn_moves = { about: 'raw yarn / rewound yarn / warp beam movements (each row is one entry in the Raw Yarn, Rewound Yarn or Warp Beams page; direction in = received, out = issued). Needs from/to.', needsDates: true,
+    load: async (a) => { await ensureStock(); const Y = yarnMap(), rows = []; for(const ym of monthsIn(a.from, a.to)){ const d = await window.__db.invGet('sx_w_' + ym); ((d && d.entries) || []).forEach(e => { if(!inR(e.d, a)) return; const y = Y[e.y] || {}; rows.push({ date: e.d, direction: e.k, section: SEC[e.s] || e.s || '', yarn_code: y.code || '', yarn: e.col || y.col || '', supplier: e.sup || y.sup || '', store: e.store || '', destination: e.to || '', kg: Math.round((e.kg || 0) * 100) / 100, boxes: e.bx, bobbins: e.bob, sacks: e.sk, gross_kg: e.gross, tare_kg: e.tare, note: e.n || '', by: e.by || '', time: e.t ? hhmm(e.t) : '' }); }); } return rows; } };
+  DS.unrolling_moves = { about: 'unrolling report entries (carpet pieces taken off the machines): item, type, size, colour, machine, quantity first/second quality. Needs from/to.', needsDates: true,
+    load: async (a) => { const rows = []; for(const ym of monthsIn(a.from, a.to)){ const d = await window.__db.invGet('sx_f_' + ym); ((d && d.entries) || []).forEach(e => { if(!inR(e.d, a)) return; rows.push({ date: e.d, item: e.item || '', type: e.type || '', size: e.size || '', colour: e.col || '', machine: e.mcn || '', department: e.dept || '', quantity: e.qty, first_quality: e.q1, second_quality: e.q2, unit: e.u || '', by: e.by || '', time: e.t ? hhmm(e.t) : '' }); }); } return rows; } };
+  DS.finished_moves = { about: 'finished goods in/out entries (Finished Goods page): items, bundles, quantities. Needs from/to.', needsDates: true,
+    load: async (a) => { await ensureStock(); const nm = {}; (SK.items || []).forEach(i => { nm[i.id] = i; }); const rows = []; for(const ym of monthsIn(a.from, a.to)){ for(const k of ['sx_s_', 'mv_']){ const d = await window.__db.invGet(k + ym); ((d && d.entries) || []).forEach(e => { if(!inR(e.d, a)) return; const it = nm[e.i] || {}; rows.push(Object.assign({ date: e.d, source: k === 'mv_' ? 'movement' : 'stock entry', item: it.name || e.item || '' }, flat(e))); }); } } return rows; } };
+  DS.yarn_stock = { about: 'yarn stock balances now (kg) per yarn / store, from the Raw Yarn, Rewound Yarn and Warp Beams pages', load: async () => { await ensureStock(); const Y = yarnMap(), rows = []; Object.keys(SX.bal || {}).forEach(k => { const v = SX.bal[k]; if(typeof v !== 'number') return; const p = k.split('|'), y = Y[p[1]] || {}; rows.push({ kind: SEC[p[0]] || p[0], yarn_code: y.code || '', yarn: y.col || p[1] || '', supplier: y.sup || '', store: p[2] || '', kg: Math.round(v * 100) / 100 }); }); return rows; } };
+  DS.purchase_orders = { about: 'purchase orders (open and completed in the period). Open ones are always included. Needs from/to for completed ones.', needsDates: true,
+    load: async (a) => { const rows = []; const open = await window.__db.poLoadOpen(); (open || []).forEach(o => rows.push(Object.assign({ state: 'open' }, flat(o)))); for(const ym of monthsIn(a.from, a.to)){ let c = []; try{ c = await window.__db.poLoadClosed(ym); }catch(e){} (c || []).forEach(o => rows.push(Object.assign({ state: 'completed' }, flat(o)))); } return rows; } };
+  DS.suppliers = { about: 'purchase suppliers list (name, email, phone, address)', load: async () => { const d = await window.__db.getConfigObject('purchaseSuppliers', { list: [] }); return (d.list || []).map(x => flat(x)); } };
+  DS.tickets = { about: 'travel tickets booked (Tickets tab)', load: async () => { if(typeof tkLoad === 'function') await tkLoad(); return ((typeof TK !== 'undefined' && TK.items) || []).map(x => flat(x)); } };
+  DS.holidays = { about: 'public holidays set in the app', load: async () => { const d = await window.__db.getConfigObject('holidays', {}); return Object.keys(d || {}).filter(k => /^\d{4}-/.test(k)).sort().map(k => ({ date: k, name: String(d[k]) })); } };
+  DS.attendance = { about: 'attendance punches per person per calendar day from the fingerprint devices (first and last punch, number of punches). Night shifts cross midnight. Needs from/to (up to 35 days).', needsDates: true,
+    load: async (a) => { const days = Math.round((new Date(a.to) - new Date(a.from)) / 864e5) + 1; if(days > 35) return null; if(!window.__att) return []; const map = await window.__db.getConfigObject('attIdMap', {}), all = await window.__att.days(a.from, a.to), by = {}; peoplePool().forEach(u => { by[String(u.loginId)] = u; }); const rows = [];
+      Object.keys(all).sort().forEach(d => { const p = all[d] || {}; Object.keys(p).forEach(pin => { if(map && map[pin] === '-') return; const id = map && map[pin] != null ? String(map[pin]) : pin, u = by[id], t = (p[pin] || []).map(x => String(x).split('|')[0]).filter(Boolean).sort(); if(!t.length) return; rows.push({ date: d, employee: u ? u.name : 'ID ' + pin, employee_id: id, department: u ? deptOf(u) : '', first_punch: t[0], last_punch: t[t.length - 1], punches: t.length }); }); }); return rows; } };
+  DS.machine_plan_log = { about: 'history of changes made in Machine Plan (design / colour / status per machine)', load: async () => { await ensureStock(); return ((SK.plan && SK.plan.log) || []).map(x => flat(x)); } };
+  /* how-to guide: where things are in the app */
+  const GUIDE = {
+    admin: 'Admin page: tabs Users (add/approve/edit people, set role and pages), Profile changes, Executive Access, Passport Access. Machines are managed here too.',
+    approvals: 'Approvals page: Review & Approve readings. Filter by date range and employee; shows Earned Picks.',
+    select: 'Log Reading page: Start a Reading. Choose machine number and shift, then Open Camera and take the photo of the counter.',
+    report: 'Report page: pick a date range under Filter by date, tap Show, then use Excel or PDF to download.',
+    mystatus: 'My Status page: your own earned picks. Tabs for this salary month (26th to 25th), last month, or custom dates.',
+    profile: 'Profile page: change photo and password, see your own details.',
+    leave: 'Leave / Request page: Apply for leave or a request, and track the ones already sent. Filter by date.',
+    ceo: 'Dashboard page: overview of production. Buttons PDF, Section PDF, Excel. Sections: Breakdown, Machine & Production, Team & Machine Summary, Checks, By supervisor, By operator, By machine, Performance & Statistics, Machine Layout (RVF / SSTM).',
+    employees: 'Employees page: same production overview as the Dashboard for managers (Breakdown, By operator, By machine, Machine Layout RVF/SSTM, PDF/Excel).',
+    accounts: 'Accounts page (HR): tabs Employees (the full people list), To-Do (what needs action), My Tasks, People, Tickets (flight/bus tickets), Message, Letters, Forms, Violations, Settings. Inside Employees you find salary details, vacations, passport tracking and documents. Salary sheet and PDF/Excel exports are here.',
+    purchase: 'Purchase page: tabs To do, Open orders, Completed, Compare (quotation comparison). Tap New order to create a purchase order.',
+    stock: 'Stock page: Stock & Production Plan overview.',
+    stk_raw: 'Raw Yarn page: Update (add or issue yarn), History (every entry, 10 per page). Balances per yarn and store.',
+    stk_rew: 'Rewound Yarn page: Update to record rewinding, History for entries.',
+    stk_wp: 'Warp Beams page: Update to add beams, "Beams available now", History.',
+    stk_fin: 'Unrolling page: Add an unrolling entry (item, size, colour, machine, quantity), move between days with the arrows, History.',
+    stk_fst: 'Finished Goods page: tabs Carpets & Rugs, VIP Prayer Mats, Upholstery; 1st / 2nd quality. Update to add stock, History for movements.',
+    stk_req: 'Material Requests page: New request, open and done requests, History.',
+    stk_mp: 'Machine Plan page: all machines with design, colour and status. Table view, designs in use, RVF/SSTM floor layout, PDF/Excel. Edit to change a machine; New design and Designs A to Z for designs and photos. Settings here manage machine types.',
+    stk_trk: 'Track page: yarn tracking by colour/supplier (where each yarn colour is used and its stock).',
+    floor: 'Floor page: the machine floor with production, Day / Night / Both filter, RVF and SSTM layouts, PDF/Excel.',
+    alert: 'Alert page: alerts for managers (items needing attention).',
+    attendance: 'Attendance page (Admin): tabs Today, Daily, Salary month. Shows who is in today, late, missing punch; Link IDs connects device IDs to employees; Devices shows the fingerprint devices.',
+    ask: 'Ask page: this assistant. Ask by typing or voice.'
+  };
+  TOOLS.guide = async (a) => {
+    const q = norm(a.topic || a.page || ''), ws = q.split(' ').filter(w => w.length > 2), hits = [];
+    Object.keys(GUIDE).forEach(k => { const lab = (PAGE_DEFS[k] && PAGE_DEFS[k].label) || k, txt = norm(lab + ' ' + GUIDE[k]); let sc = 0; ws.forEach(w => { if(txt.indexOf(w) >= 0) sc++; }); if(norm(lab) && q.indexOf(norm(lab)) >= 0) sc += 3; if(a.page && String(a.page).toLowerCase() === k) sc += 10; if(sc) hits.push({ k, sc, lab, txt: GUIDE[k] }); });
+    hits.sort((x, y) => y.sc - x.sc); const top = hits.slice(0, 3);
+    const html = top.length ? '<h4>Where to find it</h4><div class="askCh">' + top.map(h => '<button type="button" data-ask-goto="' + h.k + '">Open ' + esc(h.lab) + ' page</button>').join('') + '</div>' : '';
+    return { html, speak: '', data: top.length ? 'Pages that may hold it:\n' + top.map(h => h.lab + ': ' + h.txt).join('\n') : 'No page matched. All pages: ' + Object.keys(GUIDE).map(k => ((PAGE_DEFS[k] && PAGE_DEFS[k].label) || k) + ' (' + GUIDE[k].slice(0, 70) + ')').join(' | ') };
+  };
   const DSC = {};
   async function dsRows(name, a){ const d = DS[name]; if(!d) return null; if(d.needsDates){ const x = pastDates(a || {}), k = name + '|' + x.from + '|' + x.to; if(!DSC[k]) DSC[k] = await d.load(x); return DSC[k]; } if(!DSC[name] || Date.now() - (DSC[name + '_t'] || 0) > 120000){ DSC[name] = await d.load(); DSC[name + '_t'] = Date.now(); } return DSC[name]; }
   const fieldsOf = (rows) => { const f = {}; rows.slice(0, 200).forEach(r => Object.keys(r).forEach(k => { if(r[k] !== '' && r[k] != null && !(k in f)) f[k] = typeof r[k] === 'number' ? 'number' : 'text'; })); return f; };
@@ -33374,10 +33431,12 @@ Departments in the factory: ${depts || 'RVF, SSTM'}.
 If the message continues the earlier talk ("and his salary", "same for last month", "compare him with Ali"), reuse the people and dates from the earlier talk. You may use up to 3 steps.
 By default questions about employees mean people who still work here: add where status ne "Exited" (and status ne "Vacation" only if asked) unless the manager asks about exited or all people.
 For ANY other question about the factory's data, use the open tools (no limit on what can be asked):
+- guide {topic}: where something is in the app and how to open or use a page (use it when the manager asks "where can I see", "how do I", "how can I add", or about a report/page). Then answer with the steps in "say" in simple short steps (Step 1, Step 2...), naming the page buttons exactly.
 - query {dataset, where?:[{field,op,value}], group_by?:[fields], metrics?:[{fn:"count"|"sum"|"avg"|"min"|"max"|"distinct", field?, as?}], sort?:{field,dir:"asc"|"desc"}, limit?, columns?:[fields], from?, to?}. ops: eq ne gt gte lt lte contains like(fuzzy text, for names) in notin empty notempty. Dates in data are YYYY-MM-DD strings, so gte/lte work on them.
 - describe {dataset, field?}: look at the fields of a table, or the values of one field, when you are not sure.
 Datasets (field names are exact):
 ${Object.keys(DS).map(k => '* ' + k + ': ' + DS[k].about + (DS[k].fields ? ' | fields: ' + DS[k].fields : '')).join('\n')}
+Extra datasets are also in the app: yarn_moves, unrolling_moves, finished_moves (give from/to), yarn_stock, purchase_orders (give from/to), suppliers, tickets, holidays, attendance (give from/to, max 35 days), machine_plan_log. If unsure of the fields use describe first. You only answer from the factory app's own data; if a question is about something else, say so briefly.
 employees fields: id, name, role, department, position, shift, machines, status (On the job / Vacation / Exited...), joined, exit_date, years_service, basic_salary, overtime_rate, type (Sponsor/Non-Sponsor/Saudi), sponsor_company, home_country, supervisor, birth_date, passport_expiry, passport_location, phone.
 vacations fields: name, department, employee_id, last_work, vacation_from, vacation_to, back_to_work, days, for_year, money, ticket, note.
 stock_items fields: code, item, group, design, colour, size, thickness, available, unit, pieces. designs: name, code, picks_per_cm, colours, running_on_machines, machines_running. machines: machine, status, design, colour, type, since, day_operators, night_operators, note. picks_daily (give from/to): operator, operator_id, department, shift, date, machine, picks, stopped_hours.
@@ -33482,7 +33541,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
         for(let round = 0; round < 4 && plan && (plan.steps || []).length; round++){
           const blocks = await runPlan(plan);
           blocks.forEach(b => { allData.push((b.speak ? b.speak + ' ' : '') + (typeof b.data === 'string' ? b.data : JSON.stringify(b.data || ''))); if(b.html) htmls.push(b.html); if(b.speak) speaks.push(b.speak); });
-          const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe');
+          const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe' || s.tool === 'guide');
           if(!open){ paint(false); break; }
           paint(round < 3);
           trace += '\nSteps: ' + JSON.stringify(plan.steps) + '\nResults: ' + blocks.map(b => typeof b.data === 'string' ? b.data : JSON.stringify(b.data || '')).join(' || ').slice(0, 6000);
@@ -33666,7 +33725,8 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       go.addEventListener('pointerdown', () => { A.micHold = false; if(go.dataset.mode !== 'mic') return; ht = setTimeout(() => { A.micHold = true; A.voice.lang = A.voice.lang === 'en-US' ? 'ar-SA' : 'en-US'; toast('Voice language: ' + (A.voice.lang === 'ar-SA' ? 'Arabic' : 'English')); }, 700); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => go.addEventListener(ev, clr)); }
     s.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-ask-q],[data-ask-pin],[data-ask-open],[data-ask-say],#askGo,#askSpk,#askClr,#askVmB,#vmEnd,#vmOrb,#askHB,#askHx,#askHnew,[data-hopen],[data-hdel]'); if(!t) return;
+      const t = e.target.closest('[data-ask-q],[data-ask-pin],[data-ask-open],[data-ask-say],#askGo,#askSpk,#askClr,#askVmB,#vmEnd,#vmOrb,#askHB,#askHx,#askHnew,[data-hopen],[data-hdel],[data-ask-goto]'); if(!t) return;
+      if(t.dataset.askGoto){ try{ goTo(t.dataset.askGoto); }catch(x){ toast('Could not open that page'); } return; }
       if(t.id === 'askHB'){ hShow(true); return; } if(t.id === 'askHx'){ hShow(false); return; }
       if(t.id === 'askHnew'){ stopSpeak(); A.cur = null; A.hist = []; A.pin = {}; A.msgs = []; drawMsgs(); hShow(false); return; }
       if(t.dataset.hopen){ hOpen(t.dataset.hopen); return; }
