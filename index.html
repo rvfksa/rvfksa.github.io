@@ -33433,7 +33433,9 @@ body.askOn{ overflow:hidden; overscroll-behavior:none; }
     const f = fieldsOf(rows), bad = [];
     (a.where || []).forEach(w => { if(w && w.field && !(w.field in f)) bad.push(w.field); });
     if(bad.length) return { html: '', speak: '', data: 'Unknown field(s): ' + bad.join(', ') + '. Fields of ' + name + ': ' + Object.keys(f).join(', ') };
-    (a.where || []).forEach(w => { if(w && w.field) rows = rows.filter(r => matchRow(r, w)); });
+    { const all = rows; (a.where || []).forEach(w => { if(w && w.field) rows = rows.filter(r => matchRow(r, w)); });
+      if(!rows.length && all.length && (a.where || []).some(w => w && /^(eq|contains|like)$/i.test(w.op || 'eq') && typeof w.value === 'string')){   // nothing found: be forgiving with words (e.g. "raw white yarn" finds "RAW WHITE-HIM")
+        rows = all; (a.where || []).forEach(w => { if(!(w && w.field)) return; if(/^(eq|contains|like)$/i.test(w.op || 'eq') && typeof w.value === 'string'){ const qs = norm(w.value).split(' ').filter(x => x.length > 1); rows = rows.filter(r => { const ts = norm(r[w.field]).split(' ').filter(Boolean); if(!qs.length) return true; const hit = qs.filter(q => ts.some(t => tokSim(q, t) >= 0.85)).length; return hit / qs.length >= 0.6; }); } else rows = rows.filter(r => matchRow(r, w)); }); } }
     let heads, out, title = String(a.title || name.replace(/_/g, ' '));
     const gb = (Array.isArray(a.group_by) ? a.group_by : (a.group_by ? [a.group_by] : [])).filter(k => k in f), mets = (a.metrics || []).filter(m => m && (m.fn === 'count' || m.field in f));
     if(gb.length || mets.length){
