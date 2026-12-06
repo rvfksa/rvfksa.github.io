@@ -33869,8 +33869,19 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   /* ---------- voice assistant mode (hands free) ---------- */
   function vmSet(st, tx){ const v = document.getElementById('askVm'); if(!v) return; v.className = 'askVm on ' + st; document.getElementById('vmSt').textContent = st === 'listen' ? 'Listening… speak now' : st === 'think' ? 'Thinking…' : 'Speaking · tap to interrupt'; if(tx !== undefined) document.getElementById('vmTx').textContent = tx; }
   function vmLoop(){ if(!A.vm) return; if(A.busy){ setTimeout(vmLoop, 300); return; } vmSet('listen', ''); A.voice.fromVoice = true; listen(); }
-  function vmStart(){ if(!SR && !canRec()){ toast('Voice assistant needs Safari or Chrome with speech support'); return; } A.vm = true; A.vmMiss = 0; unlockSpeech(); lsSet('rvfAskVm', '1'); vmSet('talk', ''); groqOk().catch(() => null).then(() => say('Hello.', () => vmLoop())); }
-  function vmStop(){ A.vm = false; stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(e){} A.voice.listening = false; const v = document.getElementById('askVm'); if(v) v.className = 'askVm'; syncGo(); }
+  function vmStart(){ if(!SR && !canRec()){ toast('Voice assistant needs Safari or Chrome with speech support'); return; } A.vm = true; A.vmMiss = 0; vmKeep(true); unlockSpeech(); lsSet('rvfAskVm', '1'); vmSet('talk', ''); groqOk().catch(() => null).then(() => say('Hello.', () => vmLoop())); }
+  /* voice chat: keep the screen awake and keep ONE steady audio mode, so the volume does not jump and the screen does not sleep */
+  let wl = null;
+  async function vmKeep(on){
+    try{ if(navigator.audioSession) navigator.audioSession.type = on ? 'play-and-record' : 'auto'; }catch(e){}
+    try{
+      if(on){ if(navigator.wakeLock && !wl){ wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } }
+      else { if(wl){ await wl.release(); } wl = null; }
+    }catch(e){ wl = null; }
+    if(!on){ try{ A.stream && A.stream.getTracks().forEach(t => t.stop()); }catch(e){} A.stream = null; }
+  }
+  document.addEventListener('visibilitychange', () => { if(!document.hidden && A.vm) vmKeep(true); });
+  function vmStop(){ vmKeep(false); A.vm = false; stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(e){} A.voice.listening = false; const v = document.getElementById('askVm'); if(v) v.className = 'askVm'; syncGo(); }
 
   /* ---------- page ---------- */
   const EX = ['Top 10 operators this month', 'Who went on vacation last month?', 'VIP prayer mats in stock', 'Who runs RVF 51?'];
