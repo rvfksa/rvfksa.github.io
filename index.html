@@ -33017,7 +33017,7 @@ function yNotFound(def){
   /* ---------- finding people even with spelling mistakes / half names ---------- */
   const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9؀-ۿ]+/g, ' ').trim();
   function lev(a, b){ const m = a.length, n = b.length; if(!m) return n; if(!n) return m; let p = []; for(let j = 0; j <= n; j++) p[j] = j; for(let i = 1; i <= m; i++){ let prev = p[0]; p[0] = i; for(let j = 1; j <= n; j++){ const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return p[n]; }
-  const squash = (s) => s.replace(/(.)\1+/g, '$1').replace(/ph/g, 'f').replace(/[wv]/g, 'v').replace(/[kq]/g, 'c').replace(/z/g, 's').replace(/y/g, 'i');
+  const squash = (s) => s.replace(/(.)\1+/g, '$1').replace(/ph/g, 'f').replace(/[wv]/g, 'v').replace(/u(?=[aeio])/g, 'v').replace(/a[iy]|e[iy]/g, 'e').replace(/[kq]/g, 'c').replace(/z/g, 's').replace(/y/g, 'i').replace(/(.)\1+/g, '$1');
   function tokSim(q, t){
     if(q === t) return 1;
     const m = Math.min(q.length, t.length);
@@ -33026,7 +33026,7 @@ function yNotFound(def){
     const a = squash(q), b = squash(t); if(a === b && a.length >= 3) return 0.95;
     return Math.max(0, 1 - lev(q, t) / Math.max(q.length, t.length), 1 - lev(a, b) / Math.max(a.length, b.length) - 0.03);
   }
-  function simText(qs, text){ const ts = norm(text).split(' ').filter(Boolean); if(!qs.length || !ts.length) return 0; let sum = 0; qs.forEach(q => { let b = 0; ts.forEach(t => { const s = tokSim(q, t); if(s > b) b = s; }); sum += b; }); return sum / qs.length; }
+  function simText(qs, text){ const ts = norm(text).split(' ').filter(Boolean); if(!qs.length || !ts.length) return 0; let sum = 0, mn = 1; qs.forEach(q => { let b = 0; ts.forEach(t => { const s = tokSim(q, t); if(s > b) b = s; }); sum += b; if(b < mn) mn = b; }); return 0.5 * (sum / qs.length) + 0.5 * mn; }
   const peoplePool = () => (state.users || []).filter(u => u && u.loginId && u.role !== 'pending' && u.role !== 'rejected' && !u.spare);
   function findPeople(str, pool){
     const raw = String(str || '').trim(); if(!raw) return [];
