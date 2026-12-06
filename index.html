@@ -32981,6 +32981,13 @@ function yNotFound(def){
 #screen-ask .askTab{ overflow-x:auto; } #screen-ask .askTab table{ width:100%; }
 #screen-ask .askLive{ flex:none; color:#4f46e5; font-size:13px; font-weight:600; min-height:0; padding:0 8px; text-align:center; }
 #screen-ask .askLive:not(:empty){ min-height:18px; padding-bottom:4px; }
+#screen-ask .askVm{ position:absolute; inset:0; z-index:5; background:linear-gradient(180deg,#1e1b4b,#312e81 60%,#4338ca); color:#fff; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; border-radius:18px; }
+#screen-ask .askVm.on{ display:flex; } #screen-ask .askWrap{ position:relative; }
+#screen-ask .vmOrb{ width:150px; height:150px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#c7d2fe,#6366f1 55%,#4338ca); box-shadow:0 0 60px rgba(165,180,252,.6); transition:transform .3s; cursor:pointer; }
+#screen-ask .askVm.listen .vmOrb{ animation:vmL 1.4s ease-in-out infinite; } #screen-ask .askVm.think .vmOrb{ animation:vmT 1s linear infinite; opacity:.85; } #screen-ask .askVm.talk .vmOrb{ animation:vmS .7s ease-in-out infinite; }
+@keyframes vmL{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}} @keyframes vmS{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}} @keyframes vmT{0%{transform:scale(.95)}50%{transform:scale(1.03)}100%{transform:scale(.95)}}
+#screen-ask .vmSt{ margin-top:26px; font-size:18px; font-weight:700; } #screen-ask .vmTx{ margin-top:12px; font-size:15px; opacity:.85; max-width:340px; line-height:1.45; max-height:30vh; overflow:auto; }
+#screen-ask .vmEnd{ margin-top:34px; border:0; background:rgba(255,255,255,.18); color:#fff; font-weight:700; padding:12px 28px; border-radius:30px; font-size:15px; cursor:pointer; }
 #screen-ask .askBar{ flex:none; display:flex; align-items:flex-end; gap:6px; background:#fff; border:1px solid #cfd6ea; border-radius:30px; padding:5px 5px 5px 18px; margin:4px 0 calc(8px + env(safe-area-inset-bottom)); box-shadow:0 4px 18px rgba(30,41,99,.10); }
 #screen-ask .askBar:focus-within{ border-color:#818cf8; box-shadow:0 4px 18px rgba(79,70,229,.18); }
 #screen-ask .askIn{ flex:1; min-width:0; border:0; background:transparent; padding:10px 0; font:inherit; font-size:16px; resize:none; max-height:120px; line-height:1.35; outline:none; color:var(--text); }
@@ -33446,11 +33453,11 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       if(!plan){ A.msgs[wi] = { html: note('I could not understand that. Please try again in other words.') }; }
       else if(!(plan.steps || []).length){ speak = plan.say || 'You can ask me about people, picks, vacations, stock, designs or machines.'; A.msgs[wi] = { html: '<div class="askSay">' + esc(speak) + '</div>', say: speak }; }
       else {
-        let htmls = [], speaks = [], finalSay = '', trace = '';
+        let htmls = [], speaks = [], finalSay = '', trace = '', allData = [];
         const paint = (think) => { A.msgs[wi] = { html: (finalSay ? '<div class="askSay">' + esc(finalSay) + '</div>' : '') + htmls.map(h => '<div class="blk">' + h + '</div>').join('') || note('I could not find anything for that.'), think, say: finalSay || speaks.join(' ') }; drawMsgs(); };
         for(let round = 0; round < 4 && plan && (plan.steps || []).length; round++){
           const blocks = await runPlan(plan);
-          blocks.forEach(b => { if(b.html) htmls.push(b.html); if(b.speak) speaks.push(b.speak); });
+          blocks.forEach(b => { allData.push((b.speak ? b.speak + ' ' : '') + (typeof b.data === 'string' ? b.data : JSON.stringify(b.data || ''))); if(b.html) htmls.push(b.html); if(b.speak) speaks.push(b.speak); });
           const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe');
           if(!open){ paint(false); break; }
           paint(round < 3);
@@ -33460,10 +33467,12 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
           if(!next){ paint(false); break; } plan = next; if(!(next.steps || []).length){ finalSay = String(next.say || ''); paint(false); break; }
         }
         speak = finalSay || speaks.join(' ');
+        if(A.vm){ try{ vmSet('think'); const t = await askAI('You are a friendly, smart female voice assistant for a factory manager. Reply as JSON {"say":"..."}. Speak naturally and warmly in 1 to 3 short sentences, like a person talking, not reading a table. Use only the facts in the data. Mention the key numbers. Same language as the manager. No lists, no symbols.', 'Manager asked: ' + q + '\nData found: ' + allData.join(' | ').slice(0, 3500)); const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if(j.say) speak = String(j.say); }catch(e){} }
         const who = A.hist.slice(hl).reduce((s, h) => s.concat(h.who || []), []); A.hist.length = hl; A.hist.push({ q, who });
       }
     }catch(err){ console.error(err); A.msgs[wi] = { html: note(typeof aiErrText === 'function' ? aiErrText(err) : 'Something went wrong.') }; speak = ''; }
     drawMsgs(); A.busy = false; syncGo();
+    if(A.vm){ if(speak){ vmSet('talk', speak); say(speak, () => vmLoop()); } else vmLoop(); return; }
     if(speak && (A.voice.speak || fromVoice)) say(speak);
   }
 
@@ -33476,27 +33485,27 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     const r = new SR(); r.lang = A.voice.lang; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
     let finalT = '', last = '';
     r.onstart = () => { A.voice.listening = true; syncGo(); setLive('Listening…'); };
-    r.onresult = (e) => { let t = ''; for(let i = 0; i < e.results.length; i++){ t += e.results[i][0].transcript; if(e.results[i].isFinal) finalT = t; } last = t; const inp = document.getElementById('askIn'); if(inp){ inp.value = t; syncGo(); } setLive(''); };
-    r.onerror = (e) => { A.voice.listening = false; syncGo(); setLive(''); if(e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Please allow the microphone for this site'); else if(e.error === 'no-speech') toast('I did not hear anything'); };
-    r.onend = () => { A.voice.listening = false; syncGo(); setLive(''); const t = (finalT || last).trim(); if(t){ A.voice.fromVoice = true; ask(t); } };
+    r.onresult = (e) => { if(A.vm){ const x = Array.from(e.results).map(z => z[0].transcript).join(''); vmSet('listen', x); } let t = ''; for(let i = 0; i < e.results.length; i++){ t += e.results[i][0].transcript; if(e.results[i].isFinal) finalT = t; } last = t; const inp = document.getElementById('askIn'); if(inp){ inp.value = t; syncGo(); } setLive(''); };
+    r.onerror = (e) => { A.voice.listening = false; syncGo(); setLive(''); if(A.vm){ A.vmErr = e.error; if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){ toast('Please allow the microphone for this site'); vmStop(); } return; } if(e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Please allow the microphone for this site'); else if(e.error === 'no-speech') toast('I did not hear anything'); };
+    r.onend = () => { A.voice.listening = false; syncGo(); setLive(''); const t = (finalT || last).trim(); if(t){ A.vmMiss = 0; A.voice.fromVoice = true; if(A.vm) vmSet('think', t); ask(t); } else if(A.vm){ A.vmMiss = (A.vmMiss || 0) + 1; if(A.vmMiss >= 3){ vmStop(); toast('Voice assistant stopped. Tap the wave icon to start again.'); } else setTimeout(vmLoop, 300); } };
     A.voice.rec = r; try{ r.start(); }catch(e){ A.voice.listening = false; syncGo(); }
   }
   function stopListen(){ try{ if(A.voice.rec) A.voice.rec.stop(); }catch(e){} }
   let unlocked = false;
   function unlockSpeech(){ if(unlocked || !('speechSynthesis' in window)) return; unlocked = true; try{ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){} }
-  function stopSpeak(){ try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){} A.voice.speaking = false; syncGo(); }
+  function stopSpeak(){ A.sayId = (A.sayId || 0) + 1; try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){} A.voice.speaking = false; syncGo(); }
   const BADV = /(fred|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy)/i;
   function pickVoice(lang){
     try{ const vs = speechSynthesis.getVoices(), base = lang.slice(0, 2); let best = null, bs = -1;
-      vs.forEach(v => { if(v.lang.replace('_', '-').slice(0, 2) !== base) return; let sc = 0; if(v.lang.replace('_', '-') === lang) sc += 3; if(/premium|enhanced|neural|natural|siri/i.test(v.name)) sc += 6; if(/google|online/i.test(v.name)) sc += 4; if(/samantha|daniel|karen|moira|ava|allison|majed|tarik|laila|maged/i.test(v.name)) sc += 2; if(BADV.test(v.name)) sc -= 10; if(v.default) sc += 0.5; if(sc > bs){ bs = sc; best = v; } });
+      vs.forEach(v => { if(v.lang.replace('_', '-').slice(0, 2) !== base) return; let sc = 0; if(v.lang.replace('_', '-') === lang) sc += 3; if(/premium|enhanced|neural|natural|siri|online/i.test(v.name)) sc += 7; if(/google|online/i.test(v.name)) sc += 4; if(/samantha|karen|moira|ava|allison|susan|tessa|serena|zira|aria|jenny|libby|sonia|female|laila|zeina|hoda|salma|amira/i.test(v.name)) sc += 5; if(/daniel|alex|fred|tom|david|mark|male|majed|tarik|maged|oliver|george/i.test(v.name) && !/female/i.test(v.name)) sc -= 5; if(BADV.test(v.name)) sc -= 10; if(v.default) sc += 0.5; if(sc > bs){ bs = sc; best = v; } });
       return best; }catch(e){ return null; }
   }
   const cleanSpeech = (t) => String(t).replace(/(\d),(\d{3})/g, '$1$2').replace(/\s+/g, ' ').trim().slice(0, 700);
-  function say(text){
-    if(!('speechSynthesis' in window)) return; stopSpeak();
+  function say(text, done){
+    if(!('speechSynthesis' in window)){ done && done(); return; } stopSpeak();
     const ar = /[؀-ۿ]/.test(text), lang = ar ? 'ar-SA' : 'en-US', u = new SpeechSynthesisUtterance(cleanSpeech(text));
-    u.lang = lang; const v = pickVoice(lang); if(v){ u.voice = v; u.lang = v.lang; } u.rate = 1; u.pitch = 1;
-    u.onstart = () => { A.voice.speaking = true; syncGo(); }; u.onend = u.onerror = () => { A.voice.speaking = false; syncGo(); };
+    u.lang = lang; const v = pickVoice(lang); if(v){ u.voice = v; u.lang = v.lang; } u.rate = 1.02; u.pitch = 1.08;
+    u.onstart = () => { A.voice.speaking = true; syncGo(); }; const my = A.sayId = (A.sayId || 0) + 1; u.onend = u.onerror = () => { if(A.sayId !== my) return; A.voice.speaking = false; syncGo(); if(done) done(); };
     try{ speechSynthesis.speak(u); }catch(e){}
   }
   try{ if('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {}; }catch(e){}
@@ -33509,16 +33518,24 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     const sp = document.getElementById('askSpk'); if(sp){ sp.innerHTML = A.voice.speak ? IC.spk : IC.spkoff; sp.title = A.voice.speak ? 'Voice replies are on' : 'Voice replies are off'; sp.style.color = A.voice.speak ? '#4f46e5' : ''; }
   }
 
+  /* ---------- voice assistant mode (hands free) ---------- */
+  function vmSet(st, tx){ const v = document.getElementById('askVm'); if(!v) return; v.className = 'askVm on ' + st; document.getElementById('vmSt').textContent = st === 'listen' ? 'Listening…' : st === 'think' ? 'Thinking…' : 'Speaking'; if(tx !== undefined) document.getElementById('vmTx').textContent = tx; }
+  function vmLoop(){ if(!A.vm) return; if(A.busy){ setTimeout(vmLoop, 300); return; } vmSet('listen', ''); A.voice.fromVoice = true; listen(); }
+  function vmStart(){ if(!SR){ toast('Voice assistant needs Safari or Chrome with speech support'); return; } A.vm = true; A.vmMiss = 0; unlockSpeech(); lsSet('rvfAskVm', '1'); vmSet('talk', ''); say('Hi, I am listening. What would you like to know?', () => vmLoop()); }
+  function vmStop(){ A.vm = false; stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(e){} A.voice.listening = false; const v = document.getElementById('askVm'); if(v) v.className = 'askVm'; syncGo(); }
+
   /* ---------- page ---------- */
   const EX = ['Top 10 operators this month', 'Who went on vacation last month?', 'VIP prayer mats in stock', 'Who runs RVF 51?'];
   function askMount(){
     if(document.getElementById('screen-ask')) return;
     const s = document.createElement('section'); s.className = 'screen'; s.id = 'screen-ask';
     s.innerHTML = `<div class="askWrap"><div class="askHead"><h2>Ask</h2><div style="display:flex;gap:8px;">
+        <button type="button" class="askTg" id="askVmB" aria-label="Voice assistant" title="Voice assistant"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button>
         <button type="button" class="askTg" id="askSpk" aria-label="Voice replies"></button>
         <button type="button" class="askTg" id="askClr" title="New chat" aria-label="New chat">${IC.new}</button></div></div>
       <div class="askScroll" id="askScroll"><div class="askMsgs" id="askMsgs"></div></div>
       <div class="askLive" id="askLive"></div>
+      <div class="askVm" id="askVm"><div class="vmOrb" id="vmOrb"></div><div class="vmSt" id="vmSt"></div><div class="vmTx" id="vmTx"></div><button type="button" class="vmEnd" id="vmEnd">End</button></div>
       <div class="askBar"><textarea id="askIn" class="askIn" rows="1" placeholder="Ask anything" autocomplete="off" enterkeyhint="send"></textarea><button type="button" class="askGo mic" id="askGo" aria-label="Speak"></button></div></div>`;
     const ref = document.getElementById('screen-mystatus'); (ref && ref.parentNode ? ref.parentNode : document.body).appendChild(s);
     A.msgs = []; drawMsgs(); syncGo();
@@ -33530,7 +33547,9 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       go.addEventListener('pointerdown', () => { A.micHold = false; if(go.dataset.mode !== 'mic') return; ht = setTimeout(() => { A.micHold = true; A.voice.lang = A.voice.lang === 'en-US' ? 'ar-SA' : 'en-US'; toast('Voice language: ' + (A.voice.lang === 'ar-SA' ? 'Arabic' : 'English')); }, 700); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => go.addEventListener(ev, clr)); }
     s.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-ask-q],[data-ask-pin],[data-ask-open],[data-ask-say],#askGo,#askSpk,#askClr'); if(!t) return;
+      const t = e.target.closest('[data-ask-q],[data-ask-pin],[data-ask-open],[data-ask-say],#askGo,#askSpk,#askClr,#askVmB,#vmEnd,#vmOrb'); if(!t) return;
+      if(t.id === 'askVmB'){ vmStart(); return; } if(t.id === 'vmEnd'){ vmStop(); return; }
+      if(t.id === 'vmOrb'){ if(A.voice.speaking){ stopSpeak(); vmLoop(); } else if(!A.voice.listening && !A.busy) vmLoop(); return; }
       if(t.dataset.askQ){ unlockSpeech(); ask(t.dataset.askQ); return; }
       if(t.dataset.askPin){ A.pin[t.dataset.askStr] = t.dataset.askPin; if(A.lastQ){ A.msgs.splice(-2); drawMsgs(); ask(A.lastQ); } return; }
       if(t.dataset.askOpen){ if(typeof skShowDesign === 'function') skShowDesign(t.dataset.askOpen); return; }
