@@ -33376,9 +33376,20 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     const a = t.indexOf('{'), b = t.lastIndexOf('}'); if(a < 0 || b <= a) return null;
     try{ const j = JSON.parse(t.slice(a, b + 1)); return j && typeof j === 'object' ? j : null; }catch(e){ return null; }
   }
+  /* people whose names sound like words in the message: the AI picks the right one (smart, like a human) */
+  function shortList(q){
+    try{
+      const ws = norm(q).split(' ').filter(w => w.length >= 3 && !/^(the|and|for|who|what|how|many|top|show|last|this|month|week|year|day|night|vacation|salary|picks|stock|machine|operator|operators|compare|with|from|and|has|have|did|does|his|her|are|was|were|all|any|list|give|tell|about|that|his|there|total|today|yesterday|design|colour|color|size|vip)$/.test(w));
+      if(!ws.length) return '';
+      const P = (state.users || []).filter(u => u && u.loginId && u.role !== 'pending' && u.role !== 'rejected' && !u.spare), seen = new Map();
+      ws.forEach(w => P.map(u => ({ u, sc: simText([w], u.name || '') })).filter(x => x.sc >= 0.6).sort((x, y) => y.sc - x.sc).slice(0, 8).forEach(x => seen.set(x.u.loginId, x.u)));
+      if(!seen.size) return '';
+      return '\n\nPeople in the app whose names sound like the words above (id | name | department | status). If the manager means one of them, write the name argument as "#<id>" exactly. If it is truly unclear which one, write the name as the manager said it.\n' + Array.from(seen.values()).slice(0, 40).map(u => u.loginId + ' | ' + u.name + ' | ' + (deptOf(u) || '-') + ' | ' + statusOf(u)).join('\n');
+    }catch(e){ return ''; }
+  }
   async function makePlan(q){
     const prev = A.hist.slice(-4).map(h => h.q ? '- "' + h.q + '"' + (h.who && h.who.length ? ' (people: ' + h.who.join(', ') + ')' : '') : '').filter(Boolean).join('\n');
-    const user = (prev ? 'Earlier in this chat:\n' + prev + '\n\n' : '') + 'Manager says: ' + q;
+    const user = (prev ? 'Earlier in this chat:\n' + prev + '\n\n' : '') + 'Manager says: ' + q + shortList(q);
     let txt = await askAI(planPrompt(), user), plan = parsePlan(txt);
     if(!plan){ txt = await askAI(planPrompt(), user + '\n\nReply with the JSON object only.'); plan = parsePlan(txt); }
     return plan;
