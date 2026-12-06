@@ -33814,13 +33814,13 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   const aud = new Audio(); aud.preload = 'auto';
   let audUnlocked = false;
   function unlockAudio(){ try{ const AC = window.AudioContext || window.webkitAudioContext; if(AC){ A.ac = A.ac || new AC(); A.ac.resume(); } }catch(e){} if(audUnlocked) return; audUnlocked = true; try{ aud.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; aud.play().catch(() => {}); }catch(e){} }
-  function chunkText(t){ const parts = String(t).replace(/\s+/g, ' ').match(/[^.!?؟۔]+[.!?؟۔]*/g) || [t]; const out = []; let cur = ''; parts.forEach(x => { x = x.trim(); if(!x) return; if((cur + ' ' + x).trim().length <= 190) cur = (cur + ' ' + x).trim(); else { if(cur) out.push(cur); while(x.length > 190){ let k = x.lastIndexOf(' ', 190); if(k < 60) k = 190; out.push(x.slice(0, k)); x = x.slice(k).trim(); } cur = x; } }); if(cur) out.push(cur); return out.slice(0, 5); }
+  function chunkText(t){ const parts = String(t).replace(/\s+/g, ' ').match(/[^.!?؟۔]+[.!?؟۔]*/g) || [t]; const out = []; let cur = ''; parts.forEach(x => { x = x.trim(); if(!x) return; if((cur + ' ' + x).trim().length <= (out.length ? 190 : 80)) cur = (cur + ' ' + x).trim(); else { if(cur) out.push(cur); while(x.length > 190){ let k = x.lastIndexOf(' ', 190); if(k < 60) k = 190; out.push(x.slice(0, k)); x = x.slice(k).trim(); } cur = x; } }); if(cur) out.push(cur); return out.slice(0, 5); }
   function helloWarm(){ if(A.helloP || A.tts === false) return; A.helloP = ttsFetch('Hello.', false, true).catch(() => { A.helloP = null; return null; }); }
   /* natural voice from Google when the assistant runs on Gemini (it follows the key you switch to); otherwise the Groq voice */
   async function gemKey(){ try{ const c = await aiLoadConn(); if(!c || aiPresetOf(c.baseUrl) !== 'gemini') return ''; return c.key || (c.profiles && c.profiles.gemini && c.profiles.gemini.key) || ''; }catch(e){ return ''; } }
   async function gemTts(text, key, attempt){
     const style = 'calm, warm, relaxed and natural, like a friendly colleague talking in person, not reading aloud';
-    for(const model of (attempt % 2 ? ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'] : ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'])){
+    for(const model of (attempt % 2 ? ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] : ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'])){
       try{
         const r = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ model, input: [{ type: 'user_input', content: [{ type: 'text', text, annotations: [{ type: 'speech_metadata', style }] }] }], response_format: { type: 'audio' }, generation_config: { speech_config: [{ voice: 'Sulafat' }] } }) });
         if(!r.ok) continue; const j = await r.json(); let b64 = '';
