@@ -19245,6 +19245,7 @@ function aiCompose(T, bodyText){
 }
 function aiSetType(id, bodyText){
   const T = ((AI.cfg && AI.cfg.types) || []).find(t => t.id === id); if(!T) return;
+  aiU.log = [];
   const L = (AI.cfg && AI.cfg.layout) || {}, pos = L.apos === 'center' ? 'center' : L.apos === 'right' || L.apos === 'beside' ? 'right' : 'left', saved = aiPicksLoad();
   Object.assign(aiU, { typeId: id, ask: '', table: [], amount: '', toText: T.toText || '', from: '', to: '', sep: false, dl: [], ov: {}, noLh: false, prevDoc: '', dirty: false, files: [], msg: '', savedId: '', objs: [], aoNew: true });
   aiU.tcols = (T.tableCols || ['name', 'id', 'dept', 'joining']).slice();
@@ -19628,6 +19629,8 @@ const AI_APP_PROMPT = `You are the writing and page-layout assistant inside the 
 
 The application prints the letterhead on top by itself - never write it. Where the current document contains <div data-region="sig"></div> the application prints the signatures, and where it contains <div data-region="tbl"></div> it prints the employee table: keep such placeholders exactly as they are, in the right place, and leave them empty. If there is none, do not add one.
 
+WHEN THE PAGE ALREADY HAS TEXT you are EDITING it, not writing a new one: change only what HR asks, keep every other word, number and layout exactly as it is, and never start over unless HR clearly asks for a new letter. HR often sends short corrections ("make it shorter", "no, the date is the 5th", "put it in bullets"): apply that correction to the current page and keep all earlier changes.
+
 YOU HAVE FULL FREEDOM over wording, structure and formatting. You may change anything on the page - the date line, title, To / From / Subject lines, greeting, paragraphs, bullets, numbering, headings, boxes, lines, icons, alignment, font sizes, bold / italic / underline, spacing - whenever HR asks, or when it makes the page clearer. Do exactly what HR asks, nothing more. If HR asks only for a small change, return the whole page with only that change and keep everything else exactly as it is (including its formatting). If HR asks for a new letter, write the whole page.
 
 Facts: use only the facts given and what is already on the page. Never invent dates, amounts, names, reasons, medical details or promises. If a fact is missing, leave it out or keep the existing text. Dates look like "17 August 2026"; money like "100 SAR".
@@ -19657,12 +19660,13 @@ async function aiGenerate(){
       + ((T.instruction || '').trim() ? '\n\nKIND OF LETTER HR STARTED FROM: ' + T.name + '. Guidance: ' + T.instruction.trim() + (T.example ? '\nSample of this kind (for tone and length only; HR may want something different):\n"""\n' + T.example + '\n"""' : '') : '') + sepNote;
     const facts = { today: aiLong(aiToday()), letter_date: V.date, employee_name: V.name || undefined, employee_id: V.id || undefined, position: V.position || undefined, department: V.department || undefined, nationality: V.nationality || undefined, joining_date: V.joiningDate || undefined, last_day_or_to_date: V.endDate || V.to || undefined,
       from_date: aiSep() ? undefined : V.from || undefined, to_date: aiSep() ? undefined : V.to || undefined, days: V.days || undefined, leave_dates_separate_days: aiSep() ? V.from : undefined, deduction_or_other_amount_SAR: V.amount || undefined, pronoun: T.pronoun ? aiU.pron : undefined, addressed_to: T.to === 'text' ? ((aiU.toText || '').trim() || undefined) : undefined, number_of_employees_in_table: aiHasRegion('tbl') ? aiTrows().filter(r => r.u).length : undefined, available_table_columns: aiColCat().map(c => ({ key: c[0], label: c[1] })), available_signers: aiSigners().map(x => ({ id: x.id, name: x.name, title: x.title })), people_in_this_letter: aiPeople().map(x => ({ id: x.loginId, name: x.name, position: (x.profile && x.profile.position) || '', department: x.department || '' })), table_now: aiHasRegion('tbl') ? { columns: aiTcols().map(c => ({ key: c.k, heading: c.title })), rows: aiTrows().map(r => ({ row: r.id, person: r.u ? r.u.name : '(blank row)' })) } : 'no table', signatures_now: aiHasRegion('sig') ? { employee_signature: aiU.empSign, boxes: aiU.groups.map(g => ({ heading: g.label, align: g.align, who: g.ids.map(id => { const x = aiSignerById(id); return x ? x.name : id; }) })) } : 'no signatures' };
-    const txt = 'FACTS (JSON):\n' + JSON.stringify(facts) + '\n\nCURRENT PAGE (HTML):\n' + aiDocForAi() + '\n\nHR SAYS:\n' + (ask || (blank ? 'Write this letter now, using the guidance above and the facts.' : 'Improve the page.'));
+    const txt = 'FACTS (JSON):\n' + JSON.stringify(facts) + '\n\nCURRENT PAGE (HTML):\n' + aiDocForAi() + (!blank && (aiU.log || []).length ? '\n\nEARLIER REQUESTS HR ALREADY MADE ON THIS LETTER (their results are in the current page; keep them, do not undo or redo them):\n' + aiU.log.map((x, i) => (i + 1) + '. ' + x).join('\n') : '')
+      + '\n\nHR SAYS NOW:\n' + (ask || (blank ? 'Write this letter now, using the guidance above and the facts.' : 'Improve the page.')) + (!blank && ask ? '\n\nIMPORTANT: the page above is the real, current letter. Change ONLY what HR just asked and copy everything else exactly as it is, word for word, with the same layout. Do not rewrite or restart the letter, and do not change anything HR did not mention. If HR is correcting your last change, fix that change only.' : '');
     const useImg = aiU.files.some(f => f.kind === 'image');
-    const raw0 = await chApi([{ role: 'system', content: sys }, { role: 'user', content: chUserContent(txt, aiU.files) }], useImg ? (c0 && c0.visionModel) : (c0 && c0.model), 6000);
+    const raw0 = await chApi([{ role: 'system', content: sys }, { role: 'user', content: chUserContent(txt, aiU.files) }], useImg ? (c0 && c0.visionModel) : (c0 && c0.model), 6000, blank ? 0.6 : 0.15);
     const ex = aiExtractSetup(raw0), raw = ex.rest;
     const html = aiParseHtml(raw); if(!aiDocText(html).trim() && !/<hr|<table/.test(html)) throw new Error('EMPTY');
-    aiU.prevDoc = aiU.doc; aiU.prevSetup = aiSnapSetup(); aiU.doc = html; aiApplySetup(ex.setup); aiU.dirty = true; aiU.ask = ''; aiU.files = []; aiU.msg = 'Done. Read it - you can change anything on the page, or ask again.';
+    if(ask){ (aiU.log = aiU.log || []).push(ask.slice(0, 300)); aiU.log = aiU.log.slice(-8); } aiU.prevDoc = aiU.doc; aiU.prevSetup = aiSnapSetup(); aiU.doc = html; aiApplySetup(ex.setup); aiU.dirty = true; aiU.ask = ''; aiU.files = []; aiU.msg = 'Done. Read it - you can change anything on the page, or ask again.';
     aiU.busy = false; aiDraw();
   }catch(err){ console.error(err); aiU.busy = false; aiU.msg = aiErrText(err); aiDraw(); const mm = $('aiMsg'); if(mm) mm.style.color = 'var(--danger)'; toast('The AI could not do it'); }
 }
@@ -19759,7 +19763,7 @@ async function aiSaveViolation(){
 /* ---------- events ---------- */
 function aiNewDocFor(id){
   if(aiU.dirty && !confirm('Start a new letter? What you changed on the page will be replaced.')) return false;
-  aiSetType(id); aiU.tplId = ''; return true;
+  aiSetType(id); aiU.tplId = ''; aiU.log = []; return true;
 }
 function aiTableOn(on){
   aiU.open = on ? { emp: 1 } : {};
@@ -19813,7 +19817,7 @@ function aiOnClick(e){
   switch(a){
     case 'mode': AI.mode = el.dataset.v; hrRenderBody(); break;
     case 'gen': aiGenerate(); break;
-    case 'aiundo': { const p = aiU.prevDoc; aiU.prevDoc = ''; if(aiU.prevSetup){ aiRestoreSetup(aiU.prevSetup); aiU.prevSetup = ''; } aiSetDoc(p); aiU.msg = 'The last AI change is undone.'; aiDraw(); break; }
+    case 'aiundo': { if(aiU.log && aiU.log.length) aiU.log.pop(); const p = aiU.prevDoc; aiU.prevDoc = ''; if(aiU.prevSetup){ aiRestoreSetup(aiU.prevSetup); aiU.prevSetup = ''; } aiSetDoc(p); aiU.msg = 'The last AI change is undone.'; aiDraw(); break; }
     case 'pdf': aiPdf(); break;
     case 'savel': aiSaveLetter(false); break;
     case 'savenew': aiSaveLetter(true); break;
@@ -20094,13 +20098,13 @@ function chDownload(blob, name){ const a = document.createElement('a'); a.href =
 function chLoadScript(url, test){ return new Promise((res, rej) => { if(test()) return res(); const s = document.createElement('script'); s.src = url; s.onload = () => test() ? res() : rej(new Error('LIB')); s.onerror = () => rej(new Error('LIB')); document.head.appendChild(s); }); }
 function chJson(raw){ const t = String(raw).trim().replace(/^```(?:json)?/i, '').replace(/```$/, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); if(a < 0 || b <= a) throw new Error('BADJSON'); return JSON.parse(t.slice(a, b + 1)); }
 /* ----- the AI calls ----- */
-async function chApi(messages, model, maxTokens){
+async function chApi(messages, model, maxTokens, temp){
   const c = await aiLoadConn();
   if(!c.baseUrl || !(model || c.chatModel || c.model)) throw new Error('NOT_SET');
   if(!c.key && /api\.(groq|openai)\.com|generativelanguage\.googleapis\.com/.test(c.baseUrl)) throw new Error('NO_KEY');
   const headers = { 'Content-Type': 'application/json' }; if(c.key) headers.Authorization = 'Bearer ' + c.key;
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 120000); let res;
-  try{ res = await fetch(c.baseUrl.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers, signal: ctl.signal, body: JSON.stringify({ model: model || c.chatModel || c.model, temperature: 0.7, max_tokens: maxTokens || 4096, messages }) }); }
+  try{ res = await fetch(c.baseUrl.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers, signal: ctl.signal, body: JSON.stringify({ model: model || c.chatModel || c.model, temperature: temp == null ? 0.7 : temp, max_tokens: maxTokens || 4096, messages }) }); }
   catch(err){ clearTimeout(t); throw new Error(err.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK'); }
   clearTimeout(t); let j = null; try{ j = await res.json(); if(Array.isArray(j)) j = j[0]; }catch(e){}
   if(!res.ok){ const er = new Error(res.status === 401 || res.status === 403 ? 'KEY' : res.status === 429 ? 'LIMIT' : 'HTTP'); er.detail = String((j && j.error && (j.error.message || j.error)) || '').slice(0, 200); throw er; }
