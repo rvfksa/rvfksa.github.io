@@ -33459,6 +33459,7 @@ body.askOn{ overflow:hidden; overscroll-behavior:none; }
   function planPrompt(){
     const t = new Date(), depts = (state.departments || []).map(d => typeof d === 'string' ? d : (d && d.name) || '').filter(Boolean).slice(0, 20).join(', ');
     return `You are the planner of a factory data assistant for Riyadh Velvet Factory. Turn the manager's message into a JSON plan. The manager often has spelling or grammar mistakes, half names, or writes in Arabic. Understand the meaning and do not refuse.
+You are the manager's smart working partner with full access to ALL the factory's own app data (and nothing from outside). Besides looking things up you can: analyse and calculate, solve problems, find errors or odd things in the data (duplicates, missing values, wrong dates, numbers that do not add up, people with no machine, stock below minimum, expiring passports), give your honest opinion and practical suggestions, and ask the manager a short question back when something is really unclear. When asked for an opinion or advice, first collect the facts with tools, then answer clearly: what you found, what it means, and what you suggest. Check your numbers with the math tool. Never invent data; if the app does not have it, say so.
 Reply with ONLY one JSON object, no other text: {"steps":[{"tool":"...","args":{...}}],"say":""}
 Use "say" (a short plain sentence) only when no tool fits (greetings, thanks, or something outside the factory data). Otherwise "say" is "".
 Today is ${todayStr()} (${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][t.getDay()]}). Dates are always YYYY-MM-DD. A month name means the whole calendar month of the current year (or the last one that already started). "last month", "this week", "yesterday" etc. must be turned into exact from/to dates.
@@ -33487,7 +33488,7 @@ Extra datasets are also in the app: files (photos/PDFs, use look), yarn_moves, u
 employees fields: id, name, role, department, position, shift, machines, status (On the job / Vacation / Exited...), joined, exit_date, years_service, basic_salary, overtime_rate, type (Sponsor/Non-Sponsor/Saudi), sponsor_company, home_country, supervisor, birth_date, passport_expiry, passport_location, phone.
 vacations fields: name, department, employee_id, last_work, vacation_from, vacation_to, back_to_work, days, for_year, money, ticket, note.
 stock_items fields: code, item, group, design, colour, size, thickness, available, unit, pieces. designs: name, code, picks_per_cm, colours, running_on_machines, machines_running. machines: machine, status, design, colour, type, since, day_operators, night_operators, note. picks_daily (give from/to): operator, operator_id, department, shift, date, machine, picks, stopped_hours.
-You can answer almost anything by combining where / group_by / metrics. When the answer needs numbers you have not seen yet, use query or describe first: you will be shown the results and can then add more steps or give the final short answer in "say" (1 to 3 plain sentences with the real numbers, in the language the manager used).
+You can answer almost anything by combining where / group_by / metrics. When the answer needs numbers you have not seen yet, use query or describe first: you will be shown the results and can then add more steps or give the final answer in "say": plain words with the real numbers, in the language the manager used. Usually 1 to 3 sentences; for analysis, problems, errors or advice use up to 8 short sentences or short lines (Found / Meaning / Suggestion). Do not repeat tables that are already shown.
 Prefer the specialised tools (person, picks, compare, vacations, stock, design, machine) when they fit, because they match the app's own pages exactly. For any question about how much is IN STOCK (VIP, carpets, upholstery, a design, a colour, a size) ALWAYS use the stock tool, never query. Give every query a short plain "title" (for example "Employees on vacation").`;
   }
   function parsePlan(txt){
@@ -33530,7 +33531,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     if(!c.key && /api\.(groq|openai)\.com|generativelanguage\.googleapis\.com/.test(c.baseUrl)) throw new Error('NO_KEY');
     const headers = { 'Content-Type': 'application/json' }; if(c.key) headers.Authorization = 'Bearer ' + c.key;
     const gem = /generativelanguage/.test(c.baseUrl), json = /api\.(groq|openai)\.com/.test(c.baseUrl);
-    const body = { model: c.model, temperature: 0.1, max_tokens: gem ? 4000 : 900, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+    const body = { model: c.model, temperature: 0.1, max_tokens: gem ? 4000 : 1400, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
     if(/gpt-oss|o\d|gemini|gpt-5/i.test(c.model)) body.reasoning_effort = 'low'; if(json) body.response_format = { type: 'json_object' };
     for(let attempt = 0; attempt < 3; attempt++){
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000); let res;
@@ -33585,14 +33586,14 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       else {
         let htmls = [], speaks = [], finalSay = '', trace = '', allData = [];
         const paint = (think) => { A.msgs[wi] = { html: (finalSay ? '<div class="askSay">' + esc(finalSay) + '</div>' : '') + htmls.map(h => '<div class="blk">' + h + '</div>').join('') || note('I could not find anything for that.'), think, say: finalSay || speaks.join(' ') }; drawMsgs(); };
-        for(let round = 0; round < 4 && plan && (plan.steps || []).length; round++){
+        for(let round = 0; round < 6 && plan && (plan.steps || []).length; round++){
           const blocks = await runPlan(plan);
           blocks.forEach(b => { allData.push((b.speak ? b.speak + ' ' : '') + (typeof b.data === 'string' ? b.data : JSON.stringify(b.data || ''))); if(b.html) htmls.push(b.html); if(b.speak) speaks.push(b.speak); });
           const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe' || s.tool === 'guide' || s.tool === 'look' || s.tool === 'math');
           if(!open){ paint(false); break; }
-          paint(round < 3);
+          paint(round < 5);
           trace += '\nSteps: ' + JSON.stringify(plan.steps) + '\nResults: ' + blocks.map(b => typeof b.data === 'string' ? b.data : JSON.stringify(b.data || '')).join(' || ').slice(0, 10000);
-          if(round >= 3){ paint(false); break; }
+          if(round >= 5){ paint(false); break; }
           const next = parsePlan(await askAI(planPrompt(), 'Manager says: ' + q + '\n\nWork done so far:' + trace + '\n\nNow reply with the JSON object: more steps if you still need data, otherwise {"steps":[],"say":"<final short answer with the real numbers>"}.'));
           if(!next){ paint(false); break; } plan = next; if(!(next.steps || []).length){ finalSay = String(next.say || ''); paint(false); break; }
         }
