@@ -33363,6 +33363,44 @@ body.askOn{ overflow:hidden; overscroll-behavior:none; }
     const html = top.length ? '<h4>Where to find it</h4><div class="askCh">' + top.map(h => '<button type="button" data-ask-goto="' + h.k + '">Open ' + esc(h.lab) + ' page</button>').join('') + '</div>' : '';
     return { html, speak: '', data: top.length ? 'Pages that may hold it:\n' + top.map(h => h.lab + ': ' + h.txt).join('\n') : 'No page matched. All pages: ' + Object.keys(GUIDE).map(k => ((PAGE_DEFS[k] && PAGE_DEFS[k].label) || k) + ' (' + GUIDE[k].slice(0, 70) + ')').join(' | ') };
   };
+  /* ---------- photos and PDF files kept in the app: Ask can open and read them ---------- */
+  const isRef = (v) => typeof v === 'string' && /^[A-Za-z0-9]{20}$/.test(v);
+  function walkRefs(o, ctx, out, key, d){
+    if(o == null || d > 5) return;
+    if(isRef(o)){ if(/ref|attach|photo|file|img|image|sign|doc|scan|pic/i.test(key || '')) out.push(Object.assign({ ref: o, kind: key || '' }, ctx)); return; }
+    if(Array.isArray(o)){ o.slice(0, 30).forEach(x => walkRefs(x, ctx, out, key, d + 1)); return; }
+    if(typeof o === 'object'){ const c2 = Object.assign({}, ctx); if(typeof o.name === 'string' && o.ref) c2.file = o.name; Object.keys(o).forEach(k => { if(/password|token/i.test(k)) return; walkRefs(o[k], c2, out, k, d + 1); }); }
+  }
+  DS.files = { about: 'photos and PDF files saved in the app (tickets, leave requests, violations, purchase orders, profile photos): who/what they belong to, kind, file name, date. Use the look tool to open and read them.',
+    load: async () => { const out = [], by = {}; peoplePool().forEach(u => { by[String(u.loginId)] = u; });
+      const nameOf = (r) => { const u = by[String(r.employeeId || r.loginId || r.userId || r.uid || '')]; return u ? u.name : ''; };
+      try{ if(typeof tkLoad === 'function') await tkLoad(); ((typeof TK !== 'undefined' && TK.items) || []).forEach(t => walkRefs(t, { source: 'ticket', owner: String(t.name || t.pax || t.passenger || t.title || t.id || ''), date: String(t.date || t.dep || t.travelDate || '') }, out, '', 0)); }catch(e){}
+      try{ let r = []; try{ r = await window.__db.listLeaveRequests(); }catch(e){ r = await window.__db.listLeaveScope(); } (r || []).forEach(x => walkRefs(x, { source: 'leave request', owner: nameOf(x), date: String(x.createdAt ? dateToStr(new Date(x.createdAt)) : x.from || '') }, out, '', 0)); }catch(e){}
+      try{ (await window.__db.listViolations() || []).forEach(x => walkRefs(x, { source: 'violation', owner: nameOf(x), date: String(x.date || '') }, out, '', 0)); }catch(e){}
+      try{ (await window.__db.poLoadOpen() || []).forEach(x => walkRefs(x, { source: 'purchase order', owner: String(x.no || x.docId || x.id || ''), date: String(x.created || '') }, out, '', 0)); }catch(e){}
+      peoplePool().forEach(u => { const p = u.profile || {}; if(isRef(p.photoRef)) out.push({ source: 'profile photo', owner: u.name, kind: 'photoRef', ref: p.photoRef, date: '' }); walkRefs(p, { source: 'employee file', owner: u.name, date: '' }, out, '', 0); });
+      const seen = new Set(); return out.filter(r => !seen.has(r.ref) && seen.add(r.ref)); } };
+  async function fileImages(dataUrl){
+    if(/^data:image\//.test(dataUrl)) return [await shrinkImg(dataUrl)];
+    if(/^data:application\/pdf/.test(dataUrl)){ await chLoadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', () => window.pdfjsLib); window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const bin = atob(dataUrl.split(',')[1]), u8 = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const pdf = await window.pdfjsLib.getDocument({ data: u8 }).promise, outs = []; for(let i = 1; i <= Math.min(2, pdf.numPages); i++){ const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 1.6 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; outs.push(cv.toDataURL('image/jpeg', 0.8)); } return outs; }
+    return [];
+  }
+  function shrinkImg(url){ return new Promise(res => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1400 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/jpeg', 0.82)); }; im.onerror = () => res(url); im.src = url; }); }
+  TOOLS.look = async (a) => {
+    let rows = await dsRows('files', {}); (a.where || []).forEach(w => { if(w && w.field) rows = rows.filter(r => matchRow(r, w)); });
+    if(!rows.length) return { html: note('I could not find a saved file for that.'), speak: 'I could not find a saved file for that.', data: 'no files matched' };
+    const pick = rows.slice(0, 3), imgs = [];
+    for(const r of pick){ try{ const d = await window.__db.getPhotoBlob(r.ref); if(d) (await fileImages(d)).forEach(u => imgs.push({ u, r })); }catch(e){ console.error(e); } }
+    if(!imgs.length) return { html: note('I found the file record but could not open the file.'), speak: '', data: 'files found but could not be opened: ' + pick.map(r => r.source + ' ' + r.owner).join(', ') };
+    const c = await aiLoadConn(), model = /qwen|vision|vl|gemini|gpt-4|gpt-5|llama-4|claude/i.test(c.model) ? c.model : (/groq/.test(c.baseUrl) ? 'qwen/qwen3.8-27b' : c.model);
+    const content = [{ type: 'text', text: 'Look at the image(s) from a factory\'s files (' + pick.map(r => r.source + ' ' + (r.owner || '')).join('; ') + '). ' + String(a.question || 'Read everything important in it.') + ' Answer briefly with the exact values you can read. If something is not readable, say so.' }].concat(imgs.slice(0, 4).map(x => ({ type: 'image_url', image_url: { url: x.u } })));
+    const res = await fetch(c.baseUrl.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: JSON.stringify({ model, max_tokens: 700, temperature: 0.1, messages: [{ role: 'user', content }] }) });
+    const j = await res.json().catch(() => null); if(!res.ok) return { html: note('I could not read the file now.'), speak: '', data: 'vision failed ' + res.status };
+    const ans = String((j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    return { html: '<h4>From the saved file</h4><div class="askPh">' + imgs.slice(0, 4).map(x => '<figure><img src="' + x.u + '" alt=""><figcaption>' + esc((x.r.source || '') + (x.r.owner ? ' · ' + x.r.owner : '')) + '</figcaption></figure>').join('') + '</div><div class="askSay" style="margin-top:10px;">' + esc(ans).replace(/\n/g, '<br>') + '</div>', speak: ans.slice(0, 400), data: ans };
+  };
   const DSC = {};
   async function dsRows(name, a){ const d = DS[name]; if(!d) return null; if(d.needsDates){ const x = pastDates(a || {}), k = name + '|' + x.from + '|' + x.to; if(!DSC[k]) DSC[k] = await d.load(x); return DSC[k]; } if(!DSC[name] || Date.now() - (DSC[name + '_t'] || 0) > 120000){ DSC[name] = await d.load(); DSC[name + '_t'] = Date.now(); } return DSC[name]; }
   const fieldsOf = (rows) => { const f = {}; rows.slice(0, 200).forEach(r => Object.keys(r).forEach(k => { if(r[k] !== '' && r[k] != null && !(k in f)) f[k] = typeof r[k] === 'number' ? 'number' : 'text'; })); return f; };
@@ -33432,12 +33470,13 @@ Departments in the factory: ${depts || 'RVF, SSTM'}.
 If the message continues the earlier talk ("and his salary", "same for last month", "compare him with Ali"), reuse the people and dates from the earlier talk. You may use up to 3 steps.
 By default questions about employees mean people who still work here: add where status ne "Exited" (and status ne "Vacation" only if asked) unless the manager asks about exited or all people.
 For ANY other question about the factory's data, use the open tools (no limit on what can be asked):
+- look {where?:[{field,op,value}], question}: open and READ saved photos and PDF files (passport / iqama copies, tickets, leave attachments, violations, purchase documents, profile photos). Choose the file with where on the files dataset (fields: source, owner, kind, file, date), for example owner like the person's name. question says what to find in it. Use it whenever the answer may be inside a photo or a PDF.
 - guide {topic}: where something is in the app and how to open or use a page (use it when the manager asks "where can I see", "how do I", "how can I add", or about a report/page). Then answer with the steps in "say" in simple short steps (Step 1, Step 2...), naming the page buttons exactly.
 - query {dataset, where?:[{field,op,value}], group_by?:[fields], metrics?:[{fn:"count"|"sum"|"avg"|"min"|"max"|"distinct", field?, as?}], sort?:{field,dir:"asc"|"desc"}, limit?, columns?:[fields], from?, to?}. ops: eq ne gt gte lt lte contains like(fuzzy text, for names) in notin empty notempty. Dates in data are YYYY-MM-DD strings, so gte/lte work on them.
 - describe {dataset, field?}: look at the fields of a table, or the values of one field, when you are not sure.
 Datasets (field names are exact):
 ${Object.keys(DS).map(k => '* ' + k + ': ' + DS[k].about + (DS[k].fields ? ' | fields: ' + DS[k].fields : '')).join('\n')}
-Extra datasets are also in the app: yarn_moves, unrolling_moves, finished_moves (give from/to), yarn_stock, purchase_orders (give from/to), suppliers, tickets, holidays, attendance (give from/to, max 35 days), machine_plan_log. If unsure of the fields use describe first. You only answer from the factory app's own data; if a question is about something else, say so briefly.
+Extra datasets are also in the app: files (photos/PDFs, use look), yarn_moves, unrolling_moves, finished_moves (give from/to), yarn_stock, purchase_orders (give from/to), suppliers, tickets, holidays, attendance (give from/to, max 35 days), machine_plan_log. If unsure of the fields use describe first. You only answer from the factory app's own data; if a question is about something else, say so briefly.
 employees fields: id, name, role, department, position, shift, machines, status (On the job / Vacation / Exited...), joined, exit_date, years_service, basic_salary, overtime_rate, type (Sponsor/Non-Sponsor/Saudi), sponsor_company, home_country, supervisor, birth_date, passport_expiry, passport_location, phone.
 vacations fields: name, department, employee_id, last_work, vacation_from, vacation_to, back_to_work, days, for_year, money, ticket, note.
 stock_items fields: code, item, group, design, colour, size, thickness, available, unit, pieces. designs: name, code, picks_per_cm, colours, running_on_machines, machines_running. machines: machine, status, design, colour, type, since, day_operators, night_operators, note. picks_daily (give from/to): operator, operator_id, department, shift, date, machine, picks, stopped_hours.
@@ -33542,7 +33581,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
         for(let round = 0; round < 4 && plan && (plan.steps || []).length; round++){
           const blocks = await runPlan(plan);
           blocks.forEach(b => { allData.push((b.speak ? b.speak + ' ' : '') + (typeof b.data === 'string' ? b.data : JSON.stringify(b.data || ''))); if(b.html) htmls.push(b.html); if(b.speak) speaks.push(b.speak); });
-          const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe' || s.tool === 'guide');
+          const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe' || s.tool === 'guide' || s.tool === 'look');
           if(!open){ paint(false); break; }
           paint(round < 3);
           trace += '\nSteps: ' + JSON.stringify(plan.steps) + '\nResults: ' + blocks.map(b => typeof b.data === 'string' ? b.data : JSON.stringify(b.data || '')).join(' || ').slice(0, 6000);
