@@ -33341,7 +33341,7 @@ body.askOn{ overflow:hidden; overscroll-behavior:none; }
     ceo: 'Dashboard page: overview of production. Buttons PDF, Section PDF, Excel. Sections: Breakdown, Machine & Production, Team & Machine Summary, Checks, By supervisor, By operator, By machine, Performance & Statistics, Machine Layout (RVF / SSTM).',
     employees: 'Employees page: same production overview as the Dashboard for managers (Breakdown, By operator, By machine, Machine Layout RVF/SSTM, PDF/Excel).',
     accounts: 'Accounts page (HR): tabs Employees (the full people list), To-Do (what needs action), My Tasks, People, Tickets (flight/bus tickets), Message, Letters, Forms, Violations, Settings. Inside Employees you find salary details, vacations, passport tracking and documents. Salary sheet and PDF/Excel exports are here.',
-    purchase: 'Purchase page: tabs To do, Open orders, Completed, Compare (quotation comparison). Tap New order to create a purchase order.',
+    purchase: 'Purchase page: tabs To do, Open orders, Completed, and Compare. The Compare tab is the quotation comparison: it compares supplier prices for the items of an order, can use the past purchase prices, and exports a one-page PDF. Tap New order to create a purchase order (requests, supplier quotations, approvals, signed copy). Suppliers and the item catalogue are kept in the Purchase settings.',
     stock: 'Stock page: Stock & Production Plan overview.',
     stk_raw: 'Raw Yarn page: Update (add or issue yarn), History (every entry, 10 per page). Balances per yarn and store.',
     stk_rew: 'Rewound Yarn page: Update to record rewinding, History for entries.',
@@ -33479,7 +33479,7 @@ By default questions about employees mean people who still work here: add where 
 For ANY other question about the factory's data, use the open tools (no limit on what can be asked):
 - look {where?:[{field,op,value}], question}: open and READ saved photos and PDF files (passport / iqama copies, tickets, leave attachments, violations, purchase documents, profile photos). Choose the file with where on the files dataset (fields: source, owner, kind, file, date), for example owner like the person's name. question says what to find in it. Use it whenever the answer may be inside a photo or a PDF.
 - math {expr}: exact arithmetic (numbers, + - * / % ( ), round, min, max, abs, sqrt). Use it for any calculation (totals, differences, percentages, salary maths, per-day averages) instead of working in your head, then give the answer in "say". You can compute from query results: ask with query, then math.
-- guide {topic}: where something is in the app and how to open or use a page (use it when the manager asks "where can I see", "how do I", "how can I add", or about a report/page). Then answer with the steps in "say" in simple short steps (Step 1, Step 2...), naming the page buttons exactly.
+- guide {topic}: where something is in the app and how to open or use a page (use it when the manager asks "where can I see", "how do I", "how can I add", or about a report/page). Then answer with the steps in "say" in simple short steps (Step 1, Step 2...), using ONLY the page names and buttons written in the guide result; never invent a button. If the guide is not detailed enough, tell the manager which page to open and what you know about it.
 - query {dataset, where?:[{field,op,value}], group_by?:[fields], metrics?:[{fn:"count"|"sum"|"avg"|"min"|"max"|"distinct", field?, as?}], sort?:{field,dir:"asc"|"desc"}, limit?, columns?:[fields], from?, to?}. ops: eq ne gt gte lt lte contains like(fuzzy text, for names) in notin empty notempty. Dates in data are YYYY-MM-DD strings, so gte/lte work on them.
 - describe {dataset, field?}: look at the fields of a table, or the values of one field, when you are not sure.
 Datasets (field names are exact):
@@ -33508,7 +33508,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     }catch(e){ return ''; }
   }
   async function makePlan(q){
-    const prev = A.hist.slice(-4).map(h => h.q ? '- "' + h.q + '"' + (h.who && h.who.length ? ' (people: ' + h.who.join(', ') + ')' : '') : '').filter(Boolean).join('\n');
+    const prev = A.hist.slice(-5).map(h => h.q ? '- Manager: "' + h.q + '"' + (h.who && h.who.length ? ' (people: ' + h.who.join(', ') + ')' : '') + (h.a ? '\n  You answered: ' + h.a : '') : '').filter(Boolean).join('\n');
     const user = (prev ? 'Earlier in this chat:\n' + prev + '\n\n' : '') + 'Manager says: ' + q + shortList(q);
     let txt = await askAI(planPrompt(), user), plan = parsePlan(txt);
     if(!plan){ txt = await askAI(planPrompt(), user + '\n\nReply with the JSON object only.'); plan = parsePlan(txt); }
@@ -33518,7 +33518,10 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   async function runPlan(plan){
     const out = [];
     for(const st of (plan.steps || []).slice(0, 3)){
-      const fn = TOOLS[st && st.tool]; if(!fn){ out.push({ html: note('I did not understand that part.'), speak: '' }); continue; }
+      let fn = TOOLS[st && st.tool]; const tn = String((st && st.tool) || '').toLowerCase();
+      if(!fn && DS[tn]) fn = (x) => TOOLS.query(Object.assign({ dataset: tn }, x || {}));
+      if(!fn && (tn === 'stock_balance' || tn === 'yarn')) fn = (x) => TOOLS.query(Object.assign({ dataset: 'yarn_stock' }, x || {}));
+      if(!fn){ out.push({ html: '', speak: '', data: 'Unknown tool "' + tn + '". Use only: person, find_people, picks, compare, vacations, stock, design, machine, query, describe, look, math, guide.' }); st.tool = 'describe'; continue; }
       try{ out.push(await fn(st.args || {})); }catch(e){ console.error('Ask tool failed', st, e); out.push({ html: note('Something went wrong with that part. Please try asking another way.'), speak: 'Something went wrong with that part.' }); }
     }
     return out;
@@ -33540,7 +33543,9 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       clearTimeout(t); let j = null; try{ j = await res.json(); if(Array.isArray(j)) j = j[0]; }catch(e){}
       if(!res.ok){
         if(res.status === 400 && (body.reasoning_effort || body.response_format)){ delete body.reasoning_effort; delete body.response_format; continue; }
-        const m = (j && j.error && (j.error.message || j.error)) || ''; const er = new Error(res.status === 401 || res.status === 403 ? 'KEY' : res.status === 429 ? 'LIMIT' : 'HTTP'); er.detail = String(m).slice(0, 200); throw er;
+        const m = (j && j.error && (j.error.message || j.error)) || '';
+        if(res.status === 429 && attempt < 2){ let w = Number(res.headers.get('retry-after')) || 0; const mm = /try again in ([0-9.]+)\s*(ms|s)/i.exec(String(m)); if(!w && mm) w = mm[2] === 'ms' ? Number(mm[1]) / 1000 : Number(mm[1]); w = Math.min(Math.max(w + 0.5, 2), 20); await new Promise(r => setTimeout(r, w * 1000)); continue; }
+        const er = new Error(res.status === 401 || res.status === 403 ? 'KEY' : res.status === 429 ? 'LIMIT' : 'HTTP'); er.detail = String(m).slice(0, 200); throw er;
       }
       const txt = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if(!txt) throw new Error('EMPTY'); return String(txt);
     }
@@ -33602,7 +33607,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
         const who = A.hist.slice(hl).reduce((s, h) => s.concat(h.who || []), []); A.hist.length = hl; A.hist.push({ q, who });
       }
     }catch(err){ console.error(err); A.msgs[wi] = { html: note(typeof aiErrText === 'function' ? aiErrText(err) : 'Something went wrong.') }; speak = ''; }
-    drawMsgs(); A.busy = false; syncGo(); try{ if(A.msgs[wi] && !A.msgs[wi].wait) hRecord(q, A.msgs[wi]); }catch(e){ console.error(e); }
+    drawMsgs(); A.busy = false; syncGo(); try{ if(A.msgs[wi] && !A.msgs[wi].wait){ hRecord(q, A.msgs[wi]); const lh = A.hist[A.hist.length - 1], ans = plainOf(A.msgs[wi]).slice(0, 350); if(lh && lh.q === q) lh.a = ans; else A.hist.push({ q, who: [], a: ans }); } }catch(e){ console.error(e); }
     if(A.vm){ if(speak){ vmSet('talk', speak); say(speak, () => vmLoop()); } else vmLoop(); return; }
     if(speak && (A.voice.speak || fromVoice)) say(speak);
   }
