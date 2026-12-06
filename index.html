@@ -32955,7 +32955,7 @@ function yNotFound(def){
 #screen-ask .askScroll::-webkit-scrollbar{ display:none; width:0; height:0; }
 body.askOn{ overflow:hidden; overscroll-behavior:none; }
 #screen-ask .askBc.plain{ background:transparent; border:0; box-shadow:none; padding:2px 2px 0; border-radius:0; }
-#screen-ask .askBc.plain .askSay{ font-size:17px; font-weight:500; margin:0; line-height:1.5; }
+#screen-ask .askBc.plain .askSay{ font-size:17px; font-weight:400; margin:0; line-height:1.55; } #screen-ask .askSay p{ margin:0 0 10px; } #screen-ask .askSay p:last-child{ margin-bottom:0; } #screen-ask .askSay ol, #screen-ask .askSay ul{ margin:0 0 10px; padding-left:24px; } #screen-ask .askSay li{ margin:0 0 8px; padding-left:2px; } #screen-ask .askSay b{ font-weight:700; }
 #screen-ask .askMsgs{ display:flex; flex-direction:column; gap:14px; min-height:100%; }
 #screen-ask .askEmpty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:14px; padding:6px 4px 26px; }
 #screen-ask .askLogo{ width:58px; height:58px; border-radius:19px; background:linear-gradient(135deg,#6366f1,#4338ca); display:flex; align-items:center; justify-content:center; color:#fff; box-shadow:0 10px 24px rgba(79,70,229,.28); }
@@ -33469,6 +33469,7 @@ body.askOn{ overflow:hidden; overscroll-behavior:none; }
 FIRST decide what kind of message it is. You are a normal, friendly, all-round AI assistant AND you also know the factory data. If it is small talk, a greeting, thanks, a question about you, a general question, advice, writing help, or anything that does not need factory data (for example "how are you", "hello", "thanks", "what can you do"), answer it normally and helpfully from your own knowledge in "say" with steps [] and do NOT use any tool or show any data. If the message is only one or two unclear words, ask what he wants in "say" with steps []. Use the data tools only when the manager asks about the factory data or the app.
 You are the manager's smart working partner with full access to ALL the factory's own app data. Besides looking things up you can: analyse and calculate, solve problems, find errors or odd things in the data (duplicates, missing values, wrong dates, numbers that do not add up, people with no machine, stock below minimum, expiring passports), give your honest opinion and practical suggestions, and ask the manager a short question back when something is really unclear. When asked for an opinion or advice, first collect the facts with tools, then answer clearly: what you found, what it means, and what you suggest. Check your numbers with the math tool. Never invent data; if the app does not have it, say so.
 Reply with ONLY one JSON object, no other text: {"steps":[{"tool":"...","args":{...}}],"say":""}
+FORMAT every "say" like ChatGPT: short paragraphs separated by a blank line; use a numbered list (each item on its own line starting 1. 2. 3.) or bullets (- ) when giving several points or steps; put the key words in **bold**; start with the direct answer, no filler. Use \n for new lines inside the JSON string. Never write a list as one long paragraph.
 Use "say" when no tool is needed (small talk, general questions, follow-up questions, or asking him what he means). Otherwise "say" is "".
 READ the whole message and the earlier chat carefully. If he gives details (a name, a ticket, a date, an amount), use exactly those details in the tool arguments. If he is answering your earlier question, continue that task with his answer. If he gives you information or a command, do what he says or reply to it; never reply with unrelated data.
 Today is ${todayStr()} (${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][t.getDay()]}). Dates are always YYYY-MM-DD. A month name means the whole calendar month of the current year (or the last one that already started). "last month", "this week", "yesterday" etc. must be turned into exact from/to dates.
@@ -33598,10 +33599,10 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       if(!(state.users && state.users.length)) state.users = await window.__db.listUsersOnce();
       const hl = A.hist.length; let plan = await makePlan(q); A.lastPlan = plan;
       if(!plan){ A.msgs[wi] = { html: note('I could not understand that. Please try again in other words.') }; }
-      else if(!(plan.steps || []).length){ speak = plan.say || 'You can ask me about people, picks, vacations, stock, designs or machines.'; A.msgs[wi] = { html: '<div class="askSay">' + esc(speak) + '</div>', say: speak }; }
+      else if(!(plan.steps || []).length){ speak = plan.say || 'You can ask me about people, picks, vacations, stock, designs or machines.'; A.msgs[wi] = { html: '<div class="askSay">' + fmt(speak) + '</div>', say: speak }; }
       else {
         let htmls = [], speaks = [], finalSay = '', trace = '', allData = [];
-        const paint = (think) => { A.msgs[wi] = { html: (finalSay ? '<div class="askSay">' + esc(finalSay) + '</div>' : '') + htmls.filter((h, i, arr) => !(/Nothing matches that/.test(h) && arr.length > 1)).map(h => '<div class="blk">' + h + '</div>').join('') || note('I could not find anything for that.'), think, say: finalSay || speaks.join(' ') }; drawMsgs(); };
+        const paint = (think) => { A.msgs[wi] = { html: (finalSay ? '<div class="askSay">' + fmt(finalSay) + '</div>' : '') + htmls.filter((h, i, arr) => !(/Nothing matches that/.test(h) && arr.length > 1)).map(h => '<div class="blk">' + h + '</div>').join('') || note('I could not find anything for that.'), think, say: finalSay || speaks.join(' ') }; drawMsgs(); };
         for(let round = 0; round < 6 && plan && (plan.steps || []).length; round++){
           const blocks = await runPlan(plan);
           blocks.forEach(b => { if(b.html && htmls.indexOf(b.html) >= 0) b = Object.assign({}, b, { html: '' }); allData.push((b.speak ? b.speak + ' ' : '') + (typeof b.data === 'string' ? b.data : JSON.stringify(b.data || ''))); if(b.html) htmls.push(b.html); if(b.speak) speaks.push(b.speak); });
@@ -33649,7 +33650,24 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       return best; }catch(e){ return null; }
   }
   const cleanSpeech = (t) => String(t).replace(/(\d),(\d{3})/g, '$1$2').replace(/\s+/g, ' ').trim().slice(0, 700);
-  function say(text, done){
+  /* tidy chat text like ChatGPT: paragraphs, numbered / bullet lists, **bold** */
+  function fmt(t){
+    t = String(t || '').replace(/\r/g, '').trim();
+    if((t.match(/(^|\s)\d+[.)]\s+\S/g) || []).length >= 2 && t.indexOf('\n') < 0) t = t.replace(/\s+(?=\d+[.)]\s+\S)/g, '\n');
+    if((t.match(/\s[-•]\s+\S/g) || []).length >= 2 && t.indexOf('\n') < 0) t = t.replace(/\s+(?=[-•]\s+\S)/g, '\n');
+    const inl = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    let out = '', list = '';
+    const close = () => { if(list){ out += '</' + list + '>'; list = ''; } };
+    t.split('\n').forEach(raw => {
+      const l = raw.trim(); if(!l){ close(); return; }
+      let m;
+      if((m = /^(\d+)[.)]\s+(.*)$/.exec(l))){ if(list !== 'ol'){ close(); out += '<ol>'; list = 'ol'; } out += '<li>' + inl(m[2]) + '</li>'; }
+      else if((m = /^[-•*]\s+(.*)$/.exec(l))){ if(list !== 'ul'){ close(); out += '<ul>'; list = 'ul'; } out += '<li>' + inl(m[1]) + '</li>'; }
+      else { close(); out += '<p>' + inl(l.replace(/^#+\s*/, '')) + '</p>'; }
+    });
+    close(); return out;
+  }
+  function say(text, done){ text = String(text || '').replace(/\*\*/g, '').replace(/^\s*[-•*]\s+/gm, '').replace(/^\s*(\d+)[.)]\s+/gm, '$1. ');
     if(!('speechSynthesis' in window)){ done && done(); return; } stopSpeak();
     const ar = /[؀-ۿ]/.test(text), lang = ar ? 'ar-SA' : 'en-US', u = new SpeechSynthesisUtterance(cleanSpeech(text));
     if(A.tts !== false){ const my2 = A.sayId; A.voice.speaking = true; syncGo(); sayNatural(text, done, my2).catch(e => { if(A.sayId !== my2) return; A.voice.speaking = false; if(String(e.message) === 'TERMS' && !A.termsToast){ A.termsToast = 1; toast('Natural voice needs a one-time OK in the Groq console. Using the phone voice for now.'); } A.tts = false; setTimeout(() => A.sayId === my2 && say(text, done), 0); }); return; }
@@ -33755,7 +33773,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   }
   function hOpen(id){
     const c = hAll().find(x => x.id === id); if(!c) return; stopSpeak(); A.cur = c.id; A.pin = {}; A.hist = c.m.map(x => ({ q: x.q, who: [] }));
-    A.msgs = []; c.m.forEach(x => { A.msgs.push({ u: x.q }); A.msgs.push({ html: '<div class="askSay">' + esc(x.a || '…') + '</div>', say: x.a }); }); drawMsgs(); hShow(false);
+    A.msgs = []; c.m.forEach(x => { A.msgs.push({ u: x.q }); A.msgs.push({ html: '<div class="askSay">' + fmt(x.a || '…') + '</div>', say: x.a }); }); drawMsgs(); hShow(false);
   }
   function hShow(on){ const w = document.querySelector('#screen-ask .askWrap'); if(!w) return; w.classList.toggle('hist', !!on); if(on){ hRender(); hSync().then(hRender); } else { fit(); const sc = document.getElementById('askScroll'); if(sc) sc.scrollTop = sc.scrollHeight; } }
 
