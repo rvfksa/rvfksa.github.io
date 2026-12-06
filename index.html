@@ -33522,6 +33522,7 @@ FIRST decide what kind of message it is. You are a normal, friendly, all-round A
 You are the manager's smart working partner with full access to ALL the factory's own app data. Besides looking things up you can: analyse and calculate, solve problems, find errors or odd things in the data (duplicates, missing values, wrong dates, numbers that do not add up, people with no machine, stock below minimum, expiring passports), give your honest opinion and practical suggestions, and ask the manager a short question back when something is really unclear. When asked for an opinion or advice, first collect the facts with tools, then answer clearly: what you found, what it means, and what you suggest. Check your numbers with the math tool. Never invent data; if the app does not have it, say so.
 Reply with ONLY one JSON object, no other text: {"steps":[{"tool":"...","args":{...}}],"say":""}
 FORMAT every "say" like ChatGPT: short paragraphs separated by a blank line; use a numbered list (each item on its own line starting 1. 2. 3.) or bullets (- ) when giving several points or steps; put the key words in **bold**; start with the direct answer, no filler. Use \n for new lines inside the JSON string. Never write a list as one long paragraph.
+NEVER say "not found" after one try. If a name or detail finds nothing, search again with a shorter or differently spelled name (for example Akhtar, Akter, Akhter), with the people list, and in the related datasets (tickets, vacations, files, attendance) before telling him. Names written in speech can be spelled differently, so match by sound. When he asks about flights or tickets, look in the tickets dataset first.
 Answer EXACTLY what he asked, like a person would: if he asks for a ticket number and terminal, give just those in a sentence, nothing extra. After using the open tools (query, describe, look, math, guide) the final "say" must contain the answer itself, and the raw data table is hidden. Add "show":true to the JSON ONLY when he asks to see a list, table or report.
 Use "say" when no tool is needed (small talk, general questions, follow-up questions, or asking him what he means). Otherwise "say" is "".
 READ the whole message and the earlier chat carefully. If he gives details (a name, a ticket, a date, an amount), use exactly those details in the tool arguments. If he is answering your earlier question, continue that task with his answer. If he gives you information or a command, do what he says or reply to it; never reply with unrelated data.
@@ -33609,6 +33610,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       if(!res.ok){
         if(res.status === 400 && (body.reasoning_effort || body.response_format)){ delete body.reasoning_effort; delete body.response_format; continue; }
         const m = (j && j.error && (j.error.message || j.error)) || '';
+        if((res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504) && attempt < 2){ await new Promise(r => setTimeout(r, 1500 + attempt * 1500)); continue; }
         if(res.status === 429 && attempt < 2){ let w = Number(res.headers.get('retry-after')) || 0; const mm = /try again in ([0-9.]+)\s*(ms|s)/i.exec(String(m)); if(!w && mm) w = mm[2] === 'ms' ? Number(mm[1]) / 1000 : Number(mm[1]); w = Math.min(Math.max(w + 0.5, 2), 20); await new Promise(r => setTimeout(r, w * 1000)); continue; }
         const er = new Error(res.status === 401 || res.status === 403 ? 'KEY' : res.status === 429 ? 'LIMIT' : 'HTTP'); er.detail = String(m).slice(0, 200); throw er;
       }
@@ -33664,7 +33666,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
           paint(round < 5);
           trace += '\nSteps: ' + JSON.stringify(plan.steps) + '\nResults: ' + blocks.map(b => typeof b.data === 'string' ? b.data : JSON.stringify(b.data || '')).join(' || ').slice(0, 10000);
           if(round >= 5){ paint(false); break; }
-          const next = parsePlan(await askAI(planPrompt(), 'Manager says: ' + q + '\n\nWork done so far:' + trace + '\n\nNow reply with the JSON object: more steps if you still need data, otherwise {"steps":[],"say":"<final short answer with the real numbers>"}.'));
+          const next = parsePlan(await askAI(planPrompt(), 'Manager says: ' + q + '\n\nWork done so far:' + trace + '\n\nIf a result is empty or does not match what he asked, do NOT give up: try another spelling, a shorter name, or another dataset first. Now reply with the JSON object: more steps if you still need data, otherwise {"steps":[],"say":"<final short answer with the real numbers>"}.'));
           if(!next){ paint(false); break; } plan = next; if(next.show) showData = true; if(!(next.steps || []).length){ finalSay = String(next.say || ''); paint(false); break; }
         }
         speak = finalSay || speaks.join(' ');
@@ -33768,10 +33770,10 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   async function transcribe(blob){
     const c = await groqOk(); if(!c) throw new Error('NOGROQ');
     const fd = new FormData(); const ext = /mp4/.test(blob.type) ? 'mp4' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
-    fd.append('file', blob, 'a.' + ext); fd.append('model', 'whisper-large-v3-turbo'); fd.append('response_format', 'json'); fd.append('temperature', '0'); fd.append('language', A.voice.lang.slice(0, 2)); fd.append('prompt', 'A factory manager asks a short question about operators, picks, vacations, salary, stock, designs or machines at Riyadh Velvet Factory.');
+    fd.append('file', blob, 'a.' + ext); fd.append('model', 'whisper-large-v3-turbo'); fd.append('response_format', 'json'); fd.append('temperature', '0'); fd.append('language', A.voice.lang.slice(0, 2));
     const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + c.key }, body: fd });
     if(r.status === 401 || r.status === 403) throw new Error('KEY'); if(!r.ok) throw new Error('HTTP');
-    const j = await r.json(); let t = String(j.text || '').trim(); if(blob.size < 9000) return ''; if(/^(thank you\.?|thanks for watching\.?|you|bye\.?|\.|شكرا.*)$/i.test(t)) t = ''; return t;
+    const j = await r.json(); let t = String(j.text || '').trim(); if(blob.size < 9000) return ''; if(/^(thank you\.?|thanks for watching\.?|you|bye\.?|\.|شكرا.*)$/i.test(t) || /factory manager asks a short question/i.test(t)) t = ''; return t;
   }
   /* speaking with a natural female voice (needs the Groq terms accepted once; otherwise the phone voice is used) */
   const aud = new Audio(); aud.preload = 'auto';
@@ -33833,7 +33835,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   /* ---------- voice assistant mode (hands free) ---------- */
   function vmSet(st, tx){ const v = document.getElementById('askVm'); if(!v) return; v.className = 'askVm on ' + st; document.getElementById('vmSt').textContent = st === 'listen' ? 'Listening… speak now' : st === 'think' ? 'Thinking…' : 'Speaking · tap to interrupt'; if(tx !== undefined) document.getElementById('vmTx').textContent = tx; }
   function vmLoop(){ if(!A.vm) return; if(A.busy){ setTimeout(vmLoop, 300); return; } vmSet('listen', ''); A.voice.fromVoice = true; listen(); }
-  function vmStart(){ if(!SR && !canRec()){ toast('Voice assistant needs Safari or Chrome with speech support'); return; } A.vm = true; A.vmMiss = 0; unlockSpeech(); lsSet('rvfAskVm', '1'); vmSet('talk', ''); say('Hi, I am listening. What would you like to know?', () => vmLoop()); }
+  function vmStart(){ if(!SR && !canRec()){ toast('Voice assistant needs Safari or Chrome with speech support'); return; } A.vm = true; A.vmMiss = 0; unlockSpeech(); lsSet('rvfAskVm', '1'); vmSet('talk', ''); say('Hello.', () => vmLoop()); }
   function vmStop(){ A.vm = false; stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(e){} A.voice.listening = false; const v = document.getElementById('askVm'); if(v) v.className = 'askVm'; syncGo(); }
 
   /* ---------- page ---------- */
