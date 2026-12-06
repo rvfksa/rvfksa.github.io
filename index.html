@@ -32947,7 +32947,11 @@ function yNotFound(def){
 #screen-ask .askHead{ flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px 8px; }
 #screen-ask .askHead h2{ margin:0; font-size:24px; }
 #screen-ask .askTg{ height:38px; width:38px; border-radius:50%; border:1px solid var(--line); background:#fff; color:var(--text); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
-#screen-ask .askScroll{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 0 10px; }
+#screen-ask .askScroll{ flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 0 14px; scrollbar-width:none; -ms-overflow-style:none; }
+#screen-ask .askScroll::-webkit-scrollbar{ display:none; width:0; height:0; }
+body.askOn{ overflow:hidden; overscroll-behavior:none; }
+#screen-ask .askBc.plain{ background:transparent; border:0; box-shadow:none; padding:2px 2px 0; border-radius:0; }
+#screen-ask .askBc.plain .askSay{ font-size:17px; font-weight:500; margin:0; line-height:1.5; }
 #screen-ask .askMsgs{ display:flex; flex-direction:column; gap:14px; min-height:100%; }
 #screen-ask .askEmpty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:14px; padding:6px 4px 26px; }
 #screen-ask .askLogo{ width:58px; height:58px; border-radius:19px; background:linear-gradient(135deg,#6366f1,#4338ca); display:flex; align-items:center; justify-content:center; color:#fff; box-shadow:0 10px 24px rgba(79,70,229,.28); }
@@ -33443,14 +33447,14 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   function drawMsgs(){
     const box = document.getElementById('askMsgs'); if(!box) return;
     if(!A.msgs.length){ box.innerHTML = emptyHtml(); return; }
-    box.innerHTML = A.msgs.map((m, i) => m.u ? '<div class="askU">' + esc(m.u) + '</div>' : '<div class="askB">' + (m.wait ? '<span class="askDots"><i></i><i></i><i></i></span>' : '<div class="askBc">' + m.html + (m.think ? '<span class="askDots"><i></i><i></i><i></i></span>' : '') + '</div>' + (m.say && !m.think ? '<div class="askAct"><button type="button" data-ask-say="' + i + '" title="Read aloud" aria-label="Read aloud">' + IC.spk + '</button></div>' : '')) + '</div>').join('');
-    const sc = document.getElementById('askScroll'); if(sc) sc.scrollTop = sc.scrollHeight;
+    box.innerHTML = A.msgs.map((m, i) => m.u ? '<div class="askU">' + esc(m.u) + '</div>' : '<div class="askB">' + (m.wait ? '<span class="askDots"><i></i><i></i><i></i></span>' : '<div class="askBc' + (m.html.indexOf('class="blk"') < 0 && m.html.indexOf('class="askSay"') >= 0 && !m.think ? ' plain' : '') + '">' + m.html + (m.think ? '<span class="askDots"><i></i><i></i><i></i></span>' : '') + '</div>' + (m.say && !m.think ? '<div class="askAct"><button type="button" data-ask-say="' + i + '" title="Read aloud" aria-label="Read aloud">' + IC.spk + '</button></div>' : '')) + '</div>').join('');
+    const sc = document.getElementById('askScroll'); if(sc){ const bs = box.querySelectorAll('.askB'), last = bs[bs.length - 1], lastIsBot = A.msgs.length && !A.msgs[A.msgs.length - 1].u && !A.msgs[A.msgs.length - 1].wait; if(last && lastIsBot && last.offsetHeight > sc.clientHeight * 0.8) sc.scrollTop = last.offsetTop - 6; else sc.scrollTop = sc.scrollHeight; }
   }
   function addMsg(m){ A.msgs.push(m); drawMsgs(); return A.msgs.length - 1; }
   function fit(){
-    const s = document.getElementById('screen-ask'); if(!s || !s.offsetParent) return; const w = s.querySelector('.askWrap'); if(!w) return;
+    const s = document.getElementById('screen-ask'); if(!s || !s.offsetParent){ document.body.classList.remove('askOn'); return; } const w = s.querySelector('.askWrap'); if(!w) return;
     const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight, top = w.getBoundingClientRect().top;
-    s.style.setProperty('--askH', Math.max(340, Math.floor(vh - Math.max(0, top) - 4)) + 'px');
+    document.body.classList.add('askOn'); s.style.setProperty('--askH', Math.max(340, Math.floor(vh - Math.max(0, top) - 4)) + 'px');
   }
   async function ask(q){
     q = String(q || '').trim(); if(!q || A.busy) return;
@@ -33560,10 +33564,10 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   async function transcribe(blob){
     const c = await groqOk(); if(!c) throw new Error('NOGROQ');
     const fd = new FormData(); const ext = /mp4/.test(blob.type) ? 'mp4' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
-    fd.append('file', blob, 'a.' + ext); fd.append('model', 'whisper-large-v3-turbo'); fd.append('response_format', 'json'); fd.append('temperature', '0'); fd.append('language', A.voice.lang.slice(0, 2)); fd.append('prompt', nameHint().slice(0, 600));
+    fd.append('file', blob, 'a.' + ext); fd.append('model', 'whisper-large-v3-turbo'); fd.append('response_format', 'json'); fd.append('temperature', '0'); fd.append('language', A.voice.lang.slice(0, 2)); fd.append('prompt', 'A factory manager asks a short question about operators, picks, vacations, salary, stock, designs or machines at Riyadh Velvet Factory.');
     const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + c.key }, body: fd });
     if(r.status === 401 || r.status === 403) throw new Error('KEY'); if(!r.ok) throw new Error('HTTP');
-    const j = await r.json(); let t = String(j.text || '').trim(); if(/^(thank you\.?|thanks for watching\.?|you|bye\.?|\.|شكرا.*)$/i.test(t)) t = ''; return t;
+    const j = await r.json(); let t = String(j.text || '').trim(); if(blob.size < 9000) return ''; if(/^(thank you\.?|thanks for watching\.?|you|bye\.?|\.|شكرا.*)$/i.test(t)) t = ''; return t;
   }
   /* speaking with a natural female voice (needs the Groq terms accepted once; otherwise the phone voice is used) */
   const aud = new Audio(); aud.preload = 'auto';
@@ -33632,7 +33636,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
       if(t.id === 'askSpk'){ A.voice.speak = !A.voice.speak; lsSet('rvfAskSpeak', A.voice.speak ? '1' : '0'); if(!A.voice.speak) stopSpeak(); syncGo(); toast(A.voice.speak ? 'Voice replies on' : 'Voice replies off'); return; }
       if(t.id === 'askClr'){ stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(x){} A.hist = []; A.pin = {}; A.msgs = []; drawMsgs(); return; }
     });
-    window.addEventListener('resize', fit); if(window.visualViewport){ window.visualViewport.addEventListener('resize', fit); }
+    document.addEventListener('click', () => setTimeout(fit, 80), true); window.addEventListener('resize', fit); if(window.visualViewport){ window.visualViewport.addEventListener('resize', fit); }
     syncGo();
   }
   document.addEventListener('visibilitychange', () => { if(document.hidden && A.vm) vmStop(); });
