@@ -33491,8 +33491,9 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function setLive(t){ const l = document.getElementById('askLive'); if(l) l.textContent = t || ''; }
   function listen(){
-    if(!SR){ toast('Voice typing is not available in this browser. Tap the microphone on your keyboard instead.'); return; }
+    if(!SR && !canRec()){ toast('Voice typing is not available in this browser. Tap the microphone on your keyboard instead.'); return; }
     if(A.voice.listening || A.busy) return; stopSpeak(); unlockSpeech();
+    if(canRec()){ recListen(); return; }
     const r = new SR(); r.lang = A.voice.lang; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
     let finalT = '', last = '';
     r.onstart = () => { A.voice.listening = true; syncGo(); setLive('Listening…'); };
@@ -33503,8 +33504,8 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   }
   function stopListen(){ try{ if(A.voice.rec) A.voice.rec.stop(); }catch(e){} }
   let unlocked = false;
-  function unlockSpeech(){ if(unlocked || !('speechSynthesis' in window)) return; unlocked = true; try{ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){} }
-  function stopSpeak(){ A.sayId = (A.sayId || 0) + 1; try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){} A.voice.speaking = false; syncGo(); }
+  function unlockSpeech(){ unlockAudio(); if(unlocked || !('speechSynthesis' in window)) return; unlocked = true; try{ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){} }
+  function stopSpeak(){ A.sayId = (A.sayId || 0) + 1; try{ aud.pause(); }catch(e){} try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){} A.voice.speaking = false; syncGo(); }
   const BADV = /(fred|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy)/i;
   function pickVoice(lang){
     try{ const vs = speechSynthesis.getVoices(), base = lang.slice(0, 2); let best = null, bs = -1;
@@ -33515,6 +33516,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   function say(text, done){
     if(!('speechSynthesis' in window)){ done && done(); return; } stopSpeak();
     const ar = /[؀-ۿ]/.test(text), lang = ar ? 'ar-SA' : 'en-US', u = new SpeechSynthesisUtterance(cleanSpeech(text));
+    if(A.tts !== false){ const my2 = A.sayId; A.voice.speaking = true; syncGo(); sayNatural(text, done, my2).catch(e => { if(A.sayId !== my2) return; A.voice.speaking = false; if(String(e.message) === 'TERMS' && !A.termsToast){ A.termsToast = 1; toast('Natural voice needs a one-time OK in the Groq console. Using the phone voice for now.'); } A.tts = false; setTimeout(() => A.sayId === my2 && say(text, done), 0); }); return; }
     u.lang = lang; const v = pickVoice(lang); if(v){ u.voice = v; u.lang = v.lang; } u.rate = 1.02; u.pitch = 1.08;
     u.onstart = () => { A.voice.speaking = true; syncGo(); }; const my = A.sayId = (A.sayId || 0) + 1; u.onend = u.onerror = () => { if(A.sayId !== my) return; A.voice.speaking = false; syncGo(); if(done) done(); };
     try{ speechSynthesis.speak(u); }catch(e){}
@@ -33529,10 +33531,71 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     const sp = document.getElementById('askSpk'); if(sp){ sp.innerHTML = A.voice.speak ? IC.spk : IC.spkoff; sp.title = A.voice.speak ? 'Voice replies are on' : 'Voice replies are off'; sp.style.color = A.voice.speak ? '#4f46e5' : ''; }
   }
 
+  /* ---------- better ears and voice: Whisper (listening) and Orpheus (speaking) on the same Groq key ---------- */
+  const groqOk = async () => { try{ const c = await aiLoadConn(); return c && c.key && /api\.groq\.com/.test(c.baseUrl || '') ? c : null; }catch(e){ return null; } };
+  const canRec = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) && A.stt !== false;
+  function nameHint(){ try{ const P = (state.users || []).filter(u => u && u.name && u.role !== 'pending' && u.role !== 'rejected' && !u.spare && !(typeof isExitedEmployee === 'function' && isExitedEmployee(u))); return 'Riyadh Velvet Factory. RVF, SSTM, VIP, picks, vacation. Names: ' + P.slice(0, 45).map(u => u.name).join(', '); }catch(e){ return ''; } }
+  async function getMic(){ if(A.stream && A.stream.active) return A.stream; A.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); return A.stream; }
+  function recListen(){
+    let stopped = false, aborted = false, chunks = [], mr, ac, raf, started = false, lastVoice = 0, t0 = Date.now(), mime = '';
+    const ctrl = { stop(){ stopped = true; try{ mr && mr.state !== 'inactive' && mr.stop(); }catch(e){} }, abort(){ aborted = true; ctrl.stop(); } };
+    A.voice.rec = ctrl; A.voice.listening = true; syncGo(); setLive('Listening…');
+    getMic().then(stream => {
+      if(aborted){ A.voice.listening = false; syncGo(); return; }
+      mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+      mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      mr.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+      const AC = window.AudioContext || window.webkitAudioContext; ac = new AC(); const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
+      const tick = () => { if(stopped) return; an.getByteTimeDomainData(buf); let sum = 0; for(let i = 0; i < buf.length; i++){ const v = (buf[i] - 128) / 128; sum += v * v; } const rms = Math.sqrt(sum / buf.length), now = Date.now();
+        if(rms > 0.03){ lastVoice = now; if(!started){ started = true; if(A.vm) vmSet('listen', '…'); } }
+        if(started && now - lastVoice > 1300) return ctrl.stop(); if(!started && now - t0 > 8000) return ctrl.stop(); if(now - t0 > 25000) return ctrl.stop();
+        raf = requestAnimationFrame(tick); };
+      mr.onstop = async () => { stopped = true; cancelAnimationFrame(raf); try{ ac.close(); }catch(e){} A.voice.listening = false; setLive(''); if(aborted){ syncGo(); return; }
+        let text = ''; if(started && chunks.length){ if(A.vm) vmSet('think', ''); setLive('Understanding…'); try{ text = await transcribe(new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' })); }catch(e){ console.error(e); if(String(e.message) === 'KEY') toast('AI key problem'); else { A.stt = false; toast('Switching to basic voice typing'); } } setLive(''); }
+        syncGo(); done(text.trim()); };
+      mr.start(250); raf = requestAnimationFrame(tick);
+    }).catch(e => { A.voice.listening = false; syncGo(); setLive(''); toast('Please allow the microphone for this site'); if(A.vm) vmStop(); });
+    function done(t){ if(t){ A.vmMiss = 0; A.voice.fromVoice = true; const inp = document.getElementById('askIn'); if(inp) inp.value = ''; if(A.vm) vmSet('think', t); ask(t); } else if(A.vm){ A.vmMiss = (A.vmMiss || 0) + 1; if(A.vmMiss >= 3){ vmStop(); toast('Voice assistant stopped. Tap the wave icon to start again.'); } else setTimeout(vmLoop, 300); } }
+  }
+  async function transcribe(blob){
+    const c = await groqOk(); if(!c) throw new Error('NOGROQ');
+    const fd = new FormData(); const ext = /mp4/.test(blob.type) ? 'mp4' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
+    fd.append('file', blob, 'a.' + ext); fd.append('model', 'whisper-large-v3-turbo'); fd.append('response_format', 'json'); fd.append('temperature', '0'); fd.append('language', A.voice.lang.slice(0, 2)); fd.append('prompt', nameHint().slice(0, 600));
+    const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + c.key }, body: fd });
+    if(r.status === 401 || r.status === 403) throw new Error('KEY'); if(!r.ok) throw new Error('HTTP');
+    const j = await r.json(); let t = String(j.text || '').trim(); if(/^(thank you\.?|thanks for watching\.?|you|bye\.?|\.|شكرا.*)$/i.test(t)) t = ''; return t;
+  }
+  /* speaking with a natural female voice (needs the Groq terms accepted once; otherwise the phone voice is used) */
+  const aud = new Audio(); aud.preload = 'auto';
+  let audUnlocked = false;
+  function unlockAudio(){ if(audUnlocked) return; audUnlocked = true; try{ aud.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; aud.play().catch(() => {}); }catch(e){} }
+  function chunkText(t){ const parts = String(t).replace(/\s+/g, ' ').match(/[^.!?؟۔]+[.!?؟۔]*/g) || [t]; const out = []; let cur = ''; parts.forEach(x => { x = x.trim(); if(!x) return; if((cur + ' ' + x).trim().length <= 190) cur = (cur + ' ' + x).trim(); else { if(cur) out.push(cur); while(x.length > 190){ let k = x.lastIndexOf(' ', 190); if(k < 60) k = 190; out.push(x.slice(0, k)); x = x.slice(k).trim(); } cur = x; } }); if(cur) out.push(cur); return out.slice(0, 5); }
+  async function ttsFetch(text, ar){
+    const c = await groqOk(); if(!c) throw new Error('NOGROQ');
+    const model = ar ? 'canopylabs/orpheus-arabic-saudi' : 'canopylabs/orpheus-v1-english', voices = ar ? ['lulwa', 'noura'] : ['hannah', 'diana', 'autumn'];
+    let last = null;
+    for(const v of (A.ttsVoice && A.ttsVoice[model] ? [A.ttsVoice[model]] : voices)){
+      const r = await fetch('https://api.groq.com/openai/v1/audio/speech', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: JSON.stringify({ model, voice: v, input: text, response_format: 'wav' }) });
+      if(r.ok){ (A.ttsVoice = A.ttsVoice || {})[model] = v; return URL.createObjectURL(await r.blob()); }
+      last = r.status; let m = ''; try{ m = JSON.stringify(await r.json()); }catch(e){} if(/terms/i.test(m)){ const er = new Error('TERMS'); throw er; } if(!/voice/i.test(m)) throw new Error('HTTP' + r.status);
+    }
+    throw new Error('HTTP' + last);
+  }
+  async function sayNatural(text, done, my){
+    const ar = /[؀-ۿ]/.test(text), parts = chunkText(cleanSpeech(text)); if(!parts.length) throw new Error('EMPTY');
+    let next = ttsFetch(parts[0], ar);
+    for(let i = 0; i < parts.length; i++){
+      const url = await next; if(A.sayId !== my) return true; if(i + 1 < parts.length) next = ttsFetch(parts[i + 1], ar); next && next.catch && next.catch(() => {});
+      await new Promise((res, rej) => { aud.onended = res; aud.onerror = () => rej(new Error('PLAY')); aud.src = url; if(i === 0){ A.voice.speaking = true; syncGo(); } aud.play().catch(rej); });
+      if(A.sayId !== my) return true;
+    }
+    A.voice.speaking = false; syncGo(); if(done) done(); return true;
+  }
+
   /* ---------- voice assistant mode (hands free) ---------- */
   function vmSet(st, tx){ const v = document.getElementById('askVm'); if(!v) return; v.className = 'askVm on ' + st; document.getElementById('vmSt').textContent = st === 'listen' ? 'Listening…' : st === 'think' ? 'Thinking…' : 'Speaking'; if(tx !== undefined) document.getElementById('vmTx').textContent = tx; }
   function vmLoop(){ if(!A.vm) return; if(A.busy){ setTimeout(vmLoop, 300); return; } vmSet('listen', ''); A.voice.fromVoice = true; listen(); }
-  function vmStart(){ if(!SR){ toast('Voice assistant needs Safari or Chrome with speech support'); return; } A.vm = true; A.vmMiss = 0; unlockSpeech(); lsSet('rvfAskVm', '1'); vmSet('talk', ''); say('Hi, I am listening. What would you like to know?', () => vmLoop()); }
+  function vmStart(){ if(!SR && !canRec()){ toast('Voice assistant needs Safari or Chrome with speech support'); return; } A.vm = true; A.vmMiss = 0; unlockSpeech(); lsSet('rvfAskVm', '1'); vmSet('talk', ''); say('Hi, I am listening. What would you like to know?', () => vmLoop()); }
   function vmStop(){ A.vm = false; stopSpeak(); try{ A.voice.rec && A.voice.rec.abort(); }catch(e){} A.voice.listening = false; const v = document.getElementById('askVm'); if(v) v.className = 'askVm'; syncGo(); }
 
   /* ---------- page ---------- */
