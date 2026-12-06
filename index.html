@@ -33571,6 +33571,7 @@ For ANY other question about the factory's data, use the open tools (no limit on
 - describe {dataset, field?}: look at the fields of a table, or the values of one field, when you are not sure.
 Datasets (field names are exact):
 ${Object.keys(DS).map(k => '* ' + k + ': ' + DS[k].about + (DS[k].fields ? ' | fields: ' + DS[k].fields : '')).join('\n')}
+ACCURACY RULES (very important): Every number, date, name or fact in "say" must come from a query result you were shown in this conversation. NEVER guess, estimate or answer a count from memory. For "how many days / how many times / total / how much", run a query with metrics count (or sum) first, then answer with that exact number. For attendance: a person is PRESENT on a day when that day has at least one punch row, so present days = number of rows in the date range; count them with query and say the dates range you used. If the manager says a number looks wrong, run the query again, check, and admit plainly if the earlier answer was wrong ("You are right, it is 9 days") - NEVER invent an explanation to defend an earlier number, and NEVER promise to behave differently in the future. If the data is missing, say exactly what is missing.
 How to read the data correctly: an EMPTY exit_date is normal for people who still work here (only flag it if status is Exited and exit_date is empty). A person on vacation is still an employee. Flag real problems only: working people with no joined date, no phone, no passport expiry, no basic salary, no machine for operators, passport or iqama already expired or expiring within 60 days, duplicate names or ids, dates in the wrong order, stock below the minimum, and so on. Say how many people each problem affects and list the first few.
 When the manager asks about ONE named person and the answer is in a dataset (attendance, files, vacations, picks, tickets...), do not use find_people: use query on that dataset and filter by the person (employee_id or id = the id from the people list below the message, or name like the name). If two people have almost the same name and nothing tells which one is meant, ask ONE short question in "say" with steps [] naming them (with ids), then continue when he answers.
 Extra datasets are also in the app: files (photos/PDFs, use look), yarn_moves, unrolling_moves, finished_moves (give from/to), yarn_stock, purchase_orders (give from/to), suppliers, tickets, holidays, attendance (give from/to, max 35 days), machine_plan_log. If unsure of the fields use describe first. If a question is not about the factory data, just answer it normally like any good AI assistant.
@@ -33759,7 +33760,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   function say(text, done, retry){ text = String(text || '').replace(/\*\*/g, '').replace(/^\s*[-•*]\s+/gm, '').replace(/^\s*(\d+)[.)]\s+/gm, '$1. ');
     if(!('speechSynthesis' in window)){ done && done(); return; } stopSpeak(); micOff(); try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}
     const ar = /[؀-ۿ]/.test(text), lang = ar ? 'ar-SA' : 'en-US', u = new SpeechSynthesisUtterance(cleanSpeech(text));
-    if(A.tts !== false){ const my2 = A.sayId; A.voice.speaking = true; syncGo(); sayNatural(text, done, my2).catch(e => { if(A.sayId !== my2) return; A.voice.speaking = false; if(!retry && !/^(TERMS|NOGROQ)$/.test(String(e.message))){ setTimeout(() => A.sayId === my2 && say(text, done, true), 350); return; } if(String(e.message) === 'TERMS' && !A.termsToast){ A.termsToast = 1; toast('Natural voice needs a one-time OK in the Groq console. Using the phone voice for now.'); } A.tts = false; setTimeout(() => A.sayId === my2 && say(text, done), 0); }); return; }
+    if(A.tts !== false){ const my2 = A.sayId; A.voice.speaking = true; syncGo(); sayNatural(text, done, my2).catch(e => { if(A.sayId !== my2) return; A.voice.speaking = false; if(String(e.message) === 'GEMFAIL'){ syncGo(); if(!A.gemToast){ A.gemToast = 1; setTimeout(() => { A.gemToast = 0; }, 20000); toast('The voice is busy, showing the answer in writing'); } if(done) done(); return; } if(!retry && !/^(TERMS|NOGROQ)$/.test(String(e.message))){ setTimeout(() => A.sayId === my2 && say(text, done, true), 350); return; } if(String(e.message) === 'TERMS' && !A.termsToast){ A.termsToast = 1; toast('Natural voice needs a one-time OK in the Groq console. Using the phone voice for now.'); } A.tts = false; setTimeout(() => A.sayId === my2 && say(text, done), 0); }); return; }
     u.lang = lang; const v = pickVoice(lang); if(v){ u.voice = v; u.lang = v.lang; } u.rate = 1.02; u.pitch = 1.08;
     u.onstart = () => { A.voice.speaking = true; syncGo(); }; const my = A.sayId = (A.sayId || 0) + 1; u.onend = u.onerror = () => { if(A.sayId !== my) return; A.voice.speaking = false; syncGo(); if(done) done(); };
     try{ speechSynthesis.speak(u); }catch(e){}
@@ -33817,9 +33818,9 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
   function helloWarm(){ if(A.helloP || A.tts === false) return; A.helloP = ttsFetch('Hello.', false, true).catch(() => { A.helloP = null; return null; }); }
   /* natural voice from Google when the assistant runs on Gemini (it follows the key you switch to); otherwise the Groq voice */
   async function gemKey(){ try{ const c = await aiLoadConn(); if(!c || aiPresetOf(c.baseUrl) !== 'gemini') return ''; return c.key || (c.profiles && c.profiles.gemini && c.profiles.gemini.key) || ''; }catch(e){ return ''; } }
-  async function gemTts(text, key){
+  async function gemTts(text, key, attempt){
     const style = 'calm, warm, relaxed and natural, like a friendly colleague talking in person, not reading aloud';
-    for(const model of ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']){
+    for(const model of (attempt % 2 ? ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'] : ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'])){
       try{
         const r = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ model, input: [{ type: 'user_input', content: [{ type: 'text', text, annotations: [{ type: 'speech_metadata', style }] }] }], response_format: { type: 'audio' }, generation_config: { speech_config: [{ voice: 'Sulafat' }] } }) });
         if(!r.ok) continue; const j = await r.json(); let b64 = '';
@@ -33831,7 +33832,11 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     return null;
   }
   async function ttsFetch(text, ar, raw){
-    const gk = await gemKey(); if(gk){ const u = await gemTts(text, gk); if(u) return u; }
+    const gk = await gemKey();
+    if(gk){   /* same Google voice every time: retry, never swap to another voice in the middle of a chat */
+      for(let n = 0; n < 4; n++){ const u = await gemTts(text, gk, n); if(u) return u; await new Promise(r => setTimeout(r, 500 + n * 700)); }
+      throw new Error('GEMFAIL');
+    }
     if(!raw && !ar && text === 'Hello.' && A.helloP){ const u = await A.helloP; if(u) return u; }
     const c = await groqOk(); if(!c) throw new Error('NOGROQ');
     const model = ar ? 'canopylabs/orpheus-arabic-saudi' : 'canopylabs/orpheus-v1-english', voices = ar ? ['lulwa', 'noura'] : ['hannah', 'diana', 'autumn'];
