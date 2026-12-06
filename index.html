@@ -19083,9 +19083,12 @@ async function aiSave(){
 async function aiLoadConn(force){
   if(AI.conn && !force) return AI.conn;
   const d = await window.__db.getConfigObject('aiConn', {});
-  AI.conn = { baseUrl: d.baseUrl || 'https://api.groq.com/openai/v1', key: d.key || '', model: d.model || 'llama-3.3-70b-versatile', chatModel: d.chatModel || '', visionModel: d.visionModel || 'meta-llama/llama-4-scout-17b-16e-instruct', imgBaseUrl: d.imgBaseUrl || '', imgKey: d.imgKey || '', imgModel: d.imgModel || '', chatSystem: d.chatSystem || '' };
+  AI.conn = { baseUrl: d.baseUrl || 'https://api.groq.com/openai/v1', key: d.key || '', model: d.model || 'llama-3.3-70b-versatile', chatModel: d.chatModel || '', visionModel: d.visionModel || 'meta-llama/llama-4-scout-17b-16e-instruct', imgBaseUrl: d.imgBaseUrl || '', imgKey: d.imgKey || '', imgModel: d.imgModel || '', chatSystem: d.chatSystem || '', voiceKey: d.voiceKey || '', profiles: (d.profiles && typeof d.profiles === 'object') ? d.profiles : {} };
   return AI.conn;
 }
+function aiPresetOf(u){ return /groq\.com/.test(u || '') ? 'groq' : /openai\.com/.test(u || '') ? 'openai' : /generativelanguage\.googleapis\.com/.test(u || '') ? 'gemini' : 'custom'; }
+/* every service keeps its own key and model; the top-level fields are the one in use */
+function aiStoreProfile(){ const c = AI.conn; if(!c) return; c.profiles = c.profiles || {}; const n = aiPresetOf(c.baseUrl); c.profiles[n] = { baseUrl: c.baseUrl, key: c.key, model: c.model, chatModel: c.chatModel, visionModel: c.visionModel }; if(c.profiles.groq && c.profiles.groq.key) c.voiceKey = c.profiles.groq.key; }
 async function aiSaveConn(){ await window.__db.saveConfigObject('aiConn', AI.conn); }
 // one call to the AI service (works with Groq, OpenAI and any other "OpenAI-compatible" address)
 async function aiAsk(system, user){
@@ -19975,7 +19978,8 @@ function aiAdminDraw(){
   const chk = (k, l) => `<label class="aiChk"><input type="checkbox" data-aia="tc" data-k="${k}" ${T[k] ? 'checked' : ''}> ${l}</label>`;
   p.innerHTML = `<div class="card aiAdm">
     <div class="aiH">1 &middot; AI connection</div>
-    <div class="hrForm">${fld('Service', `<select data-aia="preset"><option value="groq" ${preset === 'groq' ? 'selected' : ''}>Groq</option><option value="openai" ${preset === 'openai' ? 'selected' : ''}>OpenAI</option><option value="gemini" ${preset === 'gemini' ? 'selected' : ''}>Google Gemini</option><option value="custom" ${preset === 'custom' ? 'selected' : ''}>Other / my own proxy</option></select>`)}
+    <div class="hrForm">${fld('Use this service now', `<select data-aia="preset"><option value="groq" ${preset === 'groq' ? 'selected' : ''}>Groq</option><option value="openai" ${preset === 'openai' ? 'selected' : ''}>OpenAI</option><option value="gemini" ${preset === 'gemini' ? 'selected' : ''}>Google Gemini</option><option value="custom" ${preset === 'custom' ? 'selected' : ''}>Other / my own proxy</option></select>`)}
+      <div class="field wide"><div class="hrNote" style="margin:0;">${(() => { const pr = K.profiles || {}, ok = (n) => (n === preset ? !!K.key : !!(pr[n] && pr[n].key)); return 'Saved keys: <b>Groq ' + (ok('groq') ? '✓' : '–') + '</b> · <b>Gemini ' + (ok('gemini') ? '✓' : '–') + '</b>. Each service keeps its own key and model, so switching never removes the other. Choose the one the AI should use, check the key, then press Save connection. Voice (listening and speaking) always uses the Groq key.'; })()}</div></div>
       ${fld('Model', `<input type="text" data-aia="cf" data-k="model" value="${aiAEsc(K.model)}">`)}
       ${fld('Address (base URL)', `<input type="text" data-aia="cf" data-k="baseUrl" value="${aiAEsc(K.baseUrl)}">`, true)}
       ${fld('API key', `<input type="password" autocomplete="off" data-aia="cf" data-k="key" value="${aiAEsc(K.key)}" placeholder="paste the key here">`, true)}</div>
@@ -19993,19 +19997,14 @@ function aiAdminDraw(){
       <p class="hrNote">Some services (Groq may be one) do not allow calls straight from a web page. If Test says it could not reach the service, put a tiny free proxy in between (Cloudflare Workers): keep the key as a secret named GROQ_KEY there, paste the code below, then put the Worker address in "Address" and leave the key here empty.</p>
       <pre class="aiCode">${aiAEsc(AI_WORKER)}</pre></details>
 
-    <div class="aiH">2 &middot; Main instruction for the AI</div>
-    <div class="hrNote">This is the teacher's note the AI reads for every letter. The app adds the letterhead, date, names and signatures itself, so the AI writes only the middle paragraphs.</div>
-    <textarea rows="10" data-aia="master" class="aiMaster">${aiAEsc(C.master)}</textarea>
-    <div class="aiRow"><button class="pillBtn" data-aia="master-reset">Restore the original</button></div>
-
-    <div class="aiH">3 &middot; Signatures</div>
+    <div class="aiH">2 &middot; Signatures</div>
     <div class="hrForm">${fld('The approver (CEO) - always the same', `<select data-aia="appr">${uopt(C.approver.id)}</select>`)}
       ${fld('Shown as', `<div class="aiShown">${aiAEsc(C.approver.name)}<small>${aiAEsc(C.approver.title)}</small></div>`)}</div>
     <div class="hrNote" style="margin:4px 0 6px;">People who can be picked as "Recommended by", "Action taken by" and so on (name, ID and designation only):</div>
     <div class="aiChips">${C.signers.map(s => `<span class="aiChip">${aiAEsc(s.name)} <small>${aiAEsc(s.title || '')}${s.id ? ' &middot; ' + aiAEsc(s.id) : ''}</small><button data-aia="sdel" data-id="${aiAEsc(s.id)}" aria-label="Remove">&times;</button></span>`).join('') || '<span class="hrNote">Nobody added yet</span>'}</div>
     <div class="aiRow"><select data-aia="sadd" style="flex:1;min-width:0;">${uopt('')}</select></div>
 
-    <div class="aiH">4 &middot; Letter types</div>
+    <div class="aiH">3 &middot; Letter types</div>
     <div class="aiRow"><select data-aia="tsel" style="flex:1;min-width:0;">${C.types.map(t => `<option value="${aiAEsc(t.id)}" ${t.id === T.id ? 'selected' : ''}>${aiAEsc(t.name)}</option>`).join('')}</select><button class="pillBtn" data-aia="tnew">New type</button></div>
     <div class="hrForm" style="margin-top:10px;">
       ${fld('Name', inp('name', T.name))}
@@ -20029,7 +20028,7 @@ async function aiSaveCfg(){
 }
 function aiAOnClick(e){
   const el = e.target.closest('[data-aia]'); if(!el || !AI.cfg) return; const a = el.dataset.aia, C = AI.cfg;
-  if(a === 'saveconn'){ aiSaveConn().then(() => { aiA.msg = 'Saved.'; aiAMsg('aiAMsg1', 'Saved.'); toast('Saved'); }).catch(() => aiAMsg('aiAMsg1', 'Could not save.', true)); }
+  if(a === 'saveconn'){ aiStoreProfile(); aiSaveConn().then(() => { aiA.msg = 'Saved.'; aiAMsg('aiAMsg1', 'Saved.'); toast('Saved'); }).catch(() => aiAMsg('aiAMsg1', 'Could not save.', true)); }
   else if(a === 'test'){
     aiAMsg('aiAMsg1', 'Testing…');
     aiAsk('Reply with only the word OK.', 'Test').then(r => aiAMsg('aiAMsg1', 'Working. The AI answered: ' + String(r).trim().slice(0, 40))).catch(err => aiAMsg('aiAMsg1', aiErrText(err), true));
@@ -20043,7 +20042,10 @@ function aiAOnClick(e){
 }
 function aiAOnChange(e){
   const el = e.target, a = el.dataset && el.dataset.aia; if(!a || !AI.cfg) return; const C = AI.cfg, T = C.types.find(t => t.id === aiA.sel);
-  if(a === 'preset'){ const P = AI_PRESETS[el.value]; if(P && P[0]){ AI.conn.baseUrl = P[0]; AI.conn.model = P[1]; if(el.value === 'gemini'){ AI.conn.visionModel = 'gemini-3.8-flash'; AI.conn.chatModel = ''; } } else AI.conn.baseUrl = ''; aiAdminDraw(); }
+  if(a === 'preset'){ aiStoreProfile(); const K = AI.conn, P = AI_PRESETS[el.value], sv = (K.profiles || {})[el.value];
+    if(sv && sv.baseUrl){ K.baseUrl = sv.baseUrl; K.key = sv.key || ''; K.model = sv.model || (P && P[1]) || ''; K.chatModel = sv.chatModel || ''; K.visionModel = sv.visionModel || K.visionModel; }
+    else if(P && P[0]){ K.baseUrl = P[0]; K.model = P[1]; K.key = ''; if(el.value === 'gemini'){ K.visionModel = 'gemini-3.8-flash'; K.chatModel = ''; } } else { K.baseUrl = ''; K.key = ''; }
+    if(sv && sv.key) aiSaveConn().catch(() => {}); aiAdminDraw(); }
   else if(a === 'appr'){ const u = (state.users || []).find(x => x.loginId === el.value); if(u){ C.approver = { id: u.loginId, name: String(u.name || '').toUpperCase(), title: (u.profile && u.profile.position) || C.approver.title || 'C.E.O' }; aiAdminDraw(); aiSaveCfg(); } }
   else if(a === 'sadd'){ const u = (state.users || []).find(x => x.loginId === el.value); if(u && !C.signers.some(s => s.id === u.loginId)){ C.signers.push({ id: u.loginId, name: u.name, title: (u.profile && u.profile.position) || '' }); aiAdminDraw(); aiSaveCfg(); } }
   else if(a === 'tsel'){ aiA.sel = el.value; aiAdminDraw(); }
