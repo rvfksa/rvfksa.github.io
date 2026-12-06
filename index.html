@@ -19104,30 +19104,30 @@ async function aiLoadConn(force){
 }
 /* what the Ask assistant may read: a section is open unless the admin switched it off (AI.conn.access[key] === false) */
 function aiCan(key){ try{ const a = (AI.conn && AI.conn.access) || {}; return a[key] !== false; }catch(e){ return true; } }
-const AI_ACCESS = [   /* every page of the app and its sub-sections, each with its own tick box. A box with "uses ..." controls a page whose numbers come from other data */
-  ['Admin', [['emp', 'Users: people list', 'name, ID, department, position, shift, status, phone, join date'], ['profile_changes', 'Profile changes', 'who edited which profile, old and new value'], ['exec_access', 'Executive Access', 'who can see the executive pages'], ['passport_access', 'Passport Access', 'who can see passport details']]],
-  ['Approvals', [['picks_daily', 'Readings and earned picks']]],
-  ['Log Reading', [['v_logreading', 'Start a reading (camera)', 'uses Readings and earned picks']]],
-  ['Report', [['v_report', 'Reports by date range', 'uses Readings and earned picks, Machines, people list']]],
-  ['My Status', [['v_mystatus', 'Own earned picks', 'uses Readings and earned picks']]],
-  ['Profile', [['v_profile', 'Own profile', 'uses the people list']]],
-  ['Leave / Request', [['leave_requests', 'Leave and request submissions']]],
-  ['Dashboard', [['v_dashboard', 'Production overview', 'uses Readings and earned picks, Machines, people list']]],
-  ['Employees', [['v_employees', 'Production overview for managers', 'uses Readings and earned picks, Machines, people list']]],
-  ['Accounts (HR)', [['emp_salary', 'Employees: salary details', 'salary, overtime, bank and payment details'], ['emp_docs', 'Employees: passport and ID details', 'passport, iqama, birth date'], ['emp_more', 'Employees: other profile details', 'family, address, emergency contacts and the rest'], ['vacations', 'Vacations'], ['todo', 'To-Do', 'what needs HR action now'], ['my_tasks', 'My Tasks', 'your own reminders'], ['tickets', 'Tickets', 'flights and buses, fare, PNR'], ['msg', 'Message', 'nothing to read yet'], ['letters', 'Letters', 'saved letters'], ['hr_forms', 'Forms'], ['violations', 'Violations'], ['hr_settings', 'Settings', 'HR and accounts settings'], ['files', 'Saved photos and PDFs', 'passport and iqama copies, tickets, attachments']]],
-  ['Purchase', [['purchase_orders', 'Orders: To do, Open, Completed'], ['suppliers', 'Suppliers'], ['v_compare', 'Compare (quotations)', 'uses Orders']]],
-  ['Stock', [['stock_items', 'Stock overview (quantities in stock)']]],
-  ['Raw Yarn', [['yarn_raw', 'Raw yarn: stock and movements']]],
-  ['Rewound Yarn', [['yarn_rew', 'Rewound yarn: stock and movements']]],
-  ['Warp Beams', [['yarn_wp', 'Warp beams: stock and movements']]],
-  ['Unrolling', [['unrolling_moves', 'Unrolling entries and history']]],
-  ['Finished Goods', [['finished_moves', 'Stock movements and history']]],
-  ['Material Requests', [['material_requests', 'Requests, open and done']]],
-  ['Machine Plan', [['machines', 'Machines: design, colour, status, operators'], ['machine_plan_log', 'Plan history'], ['designs', 'Designs']]],
-  ['Track', [['v_track', 'Yarn tracking by colour and supplier', 'uses the yarn ticks']]],
-  ['Floor', [['v_floor', 'Machine floor view', 'uses Machines and Readings and earned picks']]],
-  ['Alert', [['v_alert', 'Manager alerts', 'uses To-Do and the data behind it']]],
-  ['Attendance', [['attendance', 'Attendance punches (Today, Daily, Salary month)'], ['holidays', 'Holidays']]]
+const AI_ACCESS = [   /* every page and every tab of it, in the app's own order. A tick box = data the assistant may read. A line without a box has no data of its own: it shows data that is controlled by another tick */
+  ['Admin', [['', 'People > Users', '', 'same people list as Accounts > Employees'], ['profile_changes', 'People > Profile changes', 'who edited which profile, old and new value'], ['exec_access', 'People > Executive Access', 'who can see the executive pages'], ['passport_access', 'People > Passport Access', 'who can see passport details'], ['', 'Team > Operators & machines', '', 'from Machine Plan > Machines'], ['', 'Factory > Machines', '', 'from Machine Plan > Machines'], ['', 'Factory > Shift & Timing, Salary Month', '', 'settings, not readable'], ['holidays', 'Factory > Calendar', 'public holidays'], ['', 'Lists, Documents, Checks, Maintenance', '', 'settings and tools, not readable']]],
+  ['Approvals', [['picks_daily', 'Review and approve readings, earned picks']]],
+  ['Log Reading', [['', 'Start a reading', '', 'its readings appear in Approvals']]],
+  ['Report', [['', 'Reports by date range', '', 'built from Approvals, Machine Plan and the people list']]],
+  ['My Status', [['', 'Own earned picks', '', 'built from Approvals']]],
+  ['Profile', [['', 'Own profile', '', 'from the people list']]],
+  ['Leave / Request', [['leave_requests', 'Apply and track leave and requests']]],
+  ['Dashboard', [['', 'Breakdown, Machine & Production, Team, Checks, By supervisor / operator / machine, Performance, Machine Layout', '', 'built from the people list, Approvals and Machine Plan']]],
+  ['Employees', [['', 'Production overview for managers', '', 'built from the people list, Approvals and Machine Plan']]],
+  ['Accounts (HR)', [['emp', 'Employees > General info, Approvers, People', 'name, ID, department, position, shift, status, phone, join date'], ['emp_docs', 'Employees > Passport and Iqama', 'passport, iqama, birth date'], ['vacations', 'Employees > Vacation'], ['emp_salary', 'Employees > Salary info', 'salary, overtime, bank and payment details'], ['emp_more', 'Employees > Other profile details', 'family, address, emergency contacts and the rest'], ['files', 'Employees > Documents', 'passport and iqama copies, tickets, attachments'], ['', 'Employees > Attendance', '', 'from the Attendance page'], ['todo', 'To-Do', 'what needs HR action now'], ['my_tasks', 'My Tasks', 'your own reminders'], ['tickets', 'Tickets', 'flights and buses, fare, PNR'], ['msg', 'Message', 'nothing to read yet'], ['letters', 'Letters', 'saved letters'], ['hr_forms', 'Forms'], ['violations', 'Violations (also inside Employees)'], ['hr_settings', 'Settings', 'HR and accounts settings']]],
+  ['Purchase', [['purchase_orders', 'To do, Open orders, Completed'], ['', 'Compare', '', 'built from the orders'], ['suppliers', 'Suppliers and item catalogue']]],
+  ['Stock', [['stock_items', 'Stock and production plan overview']]],
+  ['Raw Yarn', [['yarn_raw', 'Update, stock now, History']]],
+  ['Rewound Yarn', [['yarn_rew', 'Update, stock now, History']]],
+  ['Warp Beams', [['yarn_wp', 'Update, beams available now, History']]],
+  ['Unrolling', [['unrolling_moves', 'Entries and History']]],
+  ['Finished Goods', [['finished_moves', 'Carpets, VIP Prayer Mats, Upholstery: stock entries and History']]],
+  ['Material Requests', [['material_requests', 'New request, open and done requests, History']]],
+  ['Machine Plan', [['machines', 'Machines: design, colour, status, operators, RVF / SSTM layout'], ['designs', 'Designs A to Z'], ['machine_plan_log', 'Plan history']]],
+  ['Track', [['', 'Yarn tracking by colour and supplier', '', 'built from Raw, Rewound and Warp yarn']]],
+  ['Floor', [['', 'Machine floor view, Day / Night', '', 'built from Machine Plan and Approvals']]],
+  ['Alert', [['', 'Manager alerts', '', 'built from To-Do and the data behind it']]],
+  ['Attendance', [['attendance', 'Today, Daily, Salary month'], ['', 'Link IDs, Devices', '', 'device settings, not readable']]]
 ];
 /* the list is built from the app itself: a page added later appears here by itself (as "not connected yet" until it is wired in), and so does any new data table */
 function aiAccessList(){
