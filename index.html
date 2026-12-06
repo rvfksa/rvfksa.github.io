@@ -1525,6 +1525,16 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
         return bal;
       });
     },
+    async invEditNote(monthKey, id, note) {
+      if (!dbReady) throw new Error('NOT_CONFIGURED');
+      const mref = doc(db, 'config', 'inv_mv_' + monthKey);
+      return runTransaction(db, async (tx) => { const ms = await tx.get(mref), entries = ms.exists() ? (ms.data().entries || []) : []; if (!entries.some(x => x.id === id)) throw new Error('GONE'); tx.set(mref, { entries: entries.map(x => x.id === id ? Object.assign({}, x, { n: note }) : x) }); return true; });
+    },
+    async sxEditNote(mk, id, note) {
+      if (!dbReady) throw new Error('NOT_CONFIGURED');
+      const mref = doc(db, 'config', 'inv_sx_' + mk);
+      return runTransaction(db, async (tx) => { const ms = await tx.get(mref), entries = ms.exists() ? (ms.data().entries || []) : []; if (!entries.some(x => x.id === id)) throw new Error('GONE'); tx.set(mref, { entries: entries.map(x => x.id === id ? Object.assign({}, x, { n: note }) : x) }); return true; });
+    },
     async invUndo(monthKey, id) {
       if (!dbReady) throw new Error('NOT_CONFIGURED');
       const mref = doc(db, 'config', 'inv_mv_' + monthKey), sref = doc(db, 'config', 'inv_stock');
@@ -30177,7 +30187,7 @@ async function sxSaveMove(p, e, strict){
   }finally{ SX.busy = false; }
 }
 async function sxUndo(p, ym, id){
-  if(!sxAdmin()){ toast('Only the administrator can remove an entry'); return; }
+  if(!(sxAdmin() || (p === 's' ? ['fst'] : p === 'f' ? ['fin'] : ['raw', 'rew', 'wp']).some(x => sxCan(x)))){ toast('You cannot remove entries on this page'); return; }
   if(!confirm('Remove this entry? The stock goes back as before.')) return;
   try{ SX.bal = await window.__db.sxUndo(p + '_' + ym, id); SX.mc[p + '_' + ym] = sxEnt(p, ym).filter(x => x.id !== id); toast('Removed'); skRender(); }catch(err){ console.error(err); toast('Could not remove'); }
 }
@@ -31255,9 +31265,9 @@ function sxFsHist(){
   const nm = (id) => { const i = skItem(id); return i ? skEsc(i.name || '') + (i.col ? ' <span class="sxSm2">' + skEsc(i.col) + '</span>' : '') : skEsc(id || ''); };
   const a = (SK.mv || []).map(e => ({ e, ty: e.k === 'out' ? 'OUT' : 'IN', c: e.k === 'out' ? 'out' : 'in', i: e.i, q: e.q, n: e.n }));
   const b = sxEnt('s', ym).filter(e => e.s !== 'fc').map(e => e.s === 'q2' ? ({ e, ty: e.k === 'out' ? '2ND OUT' : '2ND IN', c: e.k === 'out' ? 'out' : 'in', i: e.i, q: e.q, n: e.n }) : ({ e, ty: e.k === 'pack' ? 'PACKED' : 'FLOOR', c: 'open', i: e.i, q: e.q, n: e.k === 'pack' ? 'Packed from floor stock' : 'Finished, not packed yet' }));
-  const g = SX.fsub, l = a.concat(b).filter(r => { const i = skItem(r.i); return i && sxQCat(i) === g; }).sort((x, y) => (Number(y.e.t) || 0) - (Number(x.e.t) || 0)), pgi = sxPgInfo('fsh:' + g, l.length, 10);
-  const rows = l.slice(pgi.a, pgi.b).map(r => [sxWhen(r.e), `<span class="sxYc">${nm(r.i)}</span>`, `<span class="sxTag ${r.c}">${r.ty}</span>`, `<b>${skNum(r.q)}</b>`, `<span class="sxSm2 sxEll" title="${skEsc(r.n || '')}">${skEsc(r.n || '')}</span>`, sxByC(r.e)].concat(sxAdmin() ? [r.e.s ? `<button type="button" class="mini-icon-btn" data-sx="undo" data-p="s" data-v="${skEsc(r.e.id)}" data-ym="${ym}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>` : `<button type="button" class="mini-icon-btn" data-sk="undo" data-v="${skEsc(r.e.id)}" data-m="${skEsc(String(r.e.d).slice(0, 7))}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>`] : []));
-  return sxHead('History', '') + '<div class="card sxCard sxLg sxHs">' + sxTbl([['When', ''], ['Item', '', 'k'], ['Type', '', 'a'], ['Qty', '', 'r'], ['Note', ''], ['By', '']].concat(sxAdmin() ? [['', '']] : []), rows, null, 'No entries yet this month.') + pgi.html + '</div>';
+  const fgCan = sxAdmin() || sxCan('fst'), g = SX.fsub, l = a.concat(b).filter(r => { const i = skItem(r.i); return i && sxQCat(i) === g; }).sort((x, y) => (Number(y.e.t) || 0) - (Number(x.e.t) || 0)), pgi = sxPgInfo('fsh:' + g, l.length, 10);
+  const rows = l.slice(pgi.a, pgi.b).map(r => [sxWhen(r.e), `<span class="sxYc">${nm(r.i)}</span>`, `<span class="sxTag ${r.c}">${r.ty}</span>`, `<b>${skNum(r.q)}</b>`, `<span class="sxSm2 sxEll" title="${skEsc(r.n || '')}">${skEsc(r.n || '')}</span>`, sxByC(r.e)].concat(fgCan ? [`<span style="display:inline-flex;gap:2px;"><button type="button" class="sxPen" data-sx="fsedit" data-v="${skEsc(r.e.id)}" data-p="${r.e.s ? 's' : 'mv'}" data-m="${skEsc(r.e.s ? ym : String(r.e.d).slice(0, 7))}" title="Change the note of this entry" aria-label="Change the note of this entry">${sxIc('edit', 13)}</button>` + (r.e.s ? `<button type="button" class="sxPen" data-sx="undo" data-p="s" data-v="${skEsc(r.e.id)}" data-ym="${ym}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>` : `<button type="button" class="sxPen" data-sk="undo" data-v="${skEsc(r.e.id)}" data-m="${skEsc(String(r.e.d).slice(0, 7))}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>`) + '</span>'] : []));
+  return sxHead('History', '') + '<div class="card sxCard sxLg sxHs">' + sxTbl([['When', ''], ['Item', '', 'k'], ['Type', '', 'a'], ['Qty', '', 'r'], ['Note', ''], ['By', '']].concat(fgCan ? [['', '']] : []), rows, null, 'No entries yet this month.') + pgi.html + '</div>';
 }
 
 /* =====================================================================
@@ -31278,7 +31288,7 @@ async function sxHAppend(item){
 }
 const sxHSnap = (e) => { const o = Object.assign({}, e); delete o.dl; if(o.rows){ o.nr = o.rows.length; delete o.rows; } return o; };
 async function sxUndo(p, ym, id){
-  if(!sxAdmin()){ toast('Only the administrator can remove an entry'); return; }
+  if(!(sxAdmin() || (p === 's' ? ['fst'] : p === 'f' ? ['fin'] : ['raw', 'rew', 'wp']).some(x => sxCan(x)))){ toast('You cannot remove entries on this page'); return; }
   if(!confirm('Remove this entry? The stock goes back as before. The removal stays in the history.')) return;
   const old = sxEnt(p, ym).find(x => x.id === id);
   try{
@@ -31301,7 +31311,7 @@ function yHRows(secs){
     const ret = e.k === 'ret' || (e.s === 'rew' && e.src === 'rc' && e.k !== 'out' && e.k !== 'ret');
     const tag = rem ? '<span class="sxTag out">REMOVED</span>' : `<span class="sxTag ${e.k === 'out' ? 'out' : (e.k === 'mv' || ret) ? 'open' : 'in'}">${e.k === 'out' ? 'OUT' : e.k === 'mv' ? 'MOVE' : ret ? 'RETURN' : 'IN'}</span>`;
     const dt = rem ? 'Entry of ' + skEsc(String(e.d || '').slice(5)) + (det ? ' · ' + det : '') : det;
-    return { t, cells: [sxWhen({ t, d: rem ? sxTodayOf(t) : e.d }), name, tag, `<b>${sxN(e.kg)}</b>`, `<span class="sxSm2 sxEll" title="${dt}">${dt}</span>`, `<span class="sxSm2 sxEll">${skEsc(by || '')}</span>`, (live && (sxAdmin() || sxCan(e.s === 'yr' ? 'raw' : 'rew'))) ? `<span style="display:inline-flex;gap:2px;">${e.open ? '' : `<button type="button" class="sxPen" data-sx="fixedit" data-v="${skEsc(e.id)}" data-ym="${ym}" title="Edit this entry" aria-label="Edit this entry">${sxIc('edit', 13)}</button>`}${sxAdmin() ? `<button type="button" class="sxPen" data-sx="undo" data-p="w" data-v="${skEsc(e.id)}" data-ym="${ym}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>` : ''}</span>` : ''] };
+    return { t, cells: [sxWhen({ t, d: rem ? sxTodayOf(t) : e.d }), name, tag, `<b>${sxN(e.kg)}</b>`, `<span class="sxSm2 sxEll" title="${dt}">${dt}</span>`, `<span class="sxSm2 sxEll">${skEsc(by || '')}</span>`, (live && (sxAdmin() || sxCan(e.s === 'yr' ? 'raw' : 'rew'))) ? `<span style="display:inline-flex;gap:2px;">${e.open ? '' : `<button type="button" class="sxPen" data-sx="fixedit" data-v="${skEsc(e.id)}" data-ym="${ym}" title="Edit this entry" aria-label="Edit this entry">${sxIc('edit', 13)}</button>`}${(sxAdmin() || sxCan(e.s === 'yr' ? 'raw' : e.s === 'wp' ? 'wp' : 'rew')) ? `<button type="button" class="sxPen" data-sx="undo" data-p="w" data-v="${skEsc(e.id)}" data-ym="${ym}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>` : ''}</span>` : ''] };
   };
   sxEnt('w', ym).filter(e => secs.indexOf(e.s) >= 0).forEach(e => out.push(row(e, Number(e.t) || 0, e.by, 0, 1)));
   sxHEnsure().filter(h => h.p === 'w' && h.e && secs.indexOf(h.e.s) >= 0).forEach(h => { out.push(row(h.e, Number(h.e.t) || 0, h.e.by)); out.push(row(h.e, h.t, h.by, 1)); });
@@ -31314,7 +31324,7 @@ function yRecent(secs, title){
 }
 /* admin only: a separate place to correct a wrong entry (not part of the history) */
 function sxFixBtn(secs){
-  if(!sxAdmin()) return '';
+  if(!(sxAdmin() || secs.some(x => sxCan(x === 'yr' ? 'raw' : x)))) return '';
   return `<div class="sxFixW"><button type="button" class="pcBtnSoft sm" data-sx="fix" data-v="${skEsc(secs.join(','))}">Fix a wrong entry…</button></div>`;
 }
 function sxFixOpen(secs){
@@ -32666,7 +32676,7 @@ sxFsRow = function(i, R){
   const pcs = R && R.p != null ? sxN(R.p) : per > 0 && !up ? sxN(b * per) : sxDash;
   const flc = fl > 0 ? `<span class="sxFl">${skNum(fl)}</span>` : '<span class="sxSm2">0</span>';
   const col = R && R.det && R.det.length ? R.det.map(d => '<span style="white-space:nowrap;display:inline-block;margin:0 8px 2px 0;">' + sxColT(d.col) + '<small class="sxSm2"> ' + sxN(d.p) + '</small></span>').join('') + (R.rest > 0.0001 && i.col ? ' ' + sxColT(i.col) : '') : i.col ? sxColT(i.col) : sxDash;
-  const ed = sxCan('fst') ? `<button type="button" class="mini-icon-btn" data-sx="fsm" data-v="${skEsc(i.id)}" data-k="in" title="Put stock in or out" aria-label="Put stock in or out">${sxIc('pen', 13)}</button>` : '';
+  const ed = '';
   const t = (v) => v ? skEsc(v) : sxDash, ql = t(x.q), sz = sxSizeOf(i), szc = sz ? skEsc(sxFmtSize(sz)) : sxDash, kc = `<span class="sxSm2" style="color:var(--text);">${SX_KN[kd]}</span>`;
   if(fgM2(g, QQ)){
     const avm = fgOld(i) ? `${skNum(b)} <small class="sxSm2">bundles${per > 0 ? ' · ' + sxN(b * per) + ' pcs' : ''}</small>` : `<span class="${L === 'ok' ? '' : 'sxBad'}">${skNum(b)}</span> <small class="sxSm2">m</small>`;
@@ -32797,6 +32807,16 @@ function fgDupShow(){
 document.addEventListener('input', (ev) => { const t = ev.target; if(t && t.id && /^fsN/.test(t.id)) fgDupShow(); });
 document.addEventListener('change', (ev) => { const t = ev.target; if(t && t.id && /^fsN/.test(t.id)) fgDupShow(); });
 document.addEventListener('click', (ev) => { const t = ev.target.closest && ev.target.closest('[data-fgdup]'); if(t){ ev.preventDefault(); sxFsModal(t.dataset.fgdup, SX.fsk || 'in'); } });
+document.addEventListener('click', async (ev) => {
+  const t = ev.target.closest && ev.target.closest('[data-sx="fsedit"]');
+  if(t){ ev.preventDefault(); const id = t.dataset.v, kind = t.dataset.p, m = t.dataset.m; const e = kind === 's' ? sxEnt('s', m).find(x => x.id === id) : (SK.mv || []).find(x => x.id === id); if(!e) return; window.__fgEd = { id, kind, m };
+    sxModal('Change the note', '<div class="sxNote" style="margin:0 0 10px;">' + skEsc(skItem(e.i) ? skItem(e.i).name : '') + ' · ' + skEsc(String(e.k || '').toUpperCase()) + ' · ' + skNum(e.q) + '<br>To change the quantity or the item, remove this entry and enter it again. The history keeps both.</div>' + sxField('Note', '<input id="fsEdN" type="text" autocomplete="off" value="' + skEsc(e.n || '') + '">', 1), sxSave('fsedsave', 'Save'));
+    return; }
+  const sv = ev.target.closest && ev.target.closest('[data-sx="fsedsave"]');
+  if(sv && window.__fgEd){ ev.preventDefault(); const X = window.__fgEd, note = sxVal('fsEdN').trim();
+    try{ if(X.kind === 's'){ await window.__db.sxEditNote('s_' + X.m, X.id, note); const e = sxEnt('s', X.m).find(x => x.id === X.id); if(e) e.n = note; } else { await window.__db.invEditNote(X.m, X.id, note); const e = (SK.mv || []).find(x => x.id === X.id); if(e) e.n = note; }
+      toast('Saved'); window.__fgEd = null; sxClose(); skRender(); }catch(err){ console.error(err); toast('Could not save'); } }
+});
 sxFsNewItem = async function(){
   const g = SX.fsub, name = sxVal('fsNn').trim(), size = $('fsNs') ? sxVal('fsNs').trim() : '', th = $('fsNth') ? sxVal('fsNth').trim() : '', cE = $('fsC') && $('fsC').tagName !== 'SELECT' ? $('fsC') : $('fsNcol');
   const col = cE ? cE.value.trim().toUpperCase() : '';
