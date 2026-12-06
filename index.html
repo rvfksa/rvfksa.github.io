@@ -10024,7 +10024,7 @@ function isPhotoBlobRef(value){
 }
 /* short, clear file names: Kind - Person - ID (used for tickets and for every document that is opened or downloaded) */
 const rvfAttr = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-function rvfDocName(kind, name, id, extra){ const nm = String(name || '').trim().toLowerCase().replace(/(^|[\s-])(\w)/g, (m, a, c) => a + c.toUpperCase()); return [kind, nm, id, extra].filter(Boolean).join(' - '); }
+function rvfDocName(kind, name, id, extra){ const nm = String(name || '').trim().split(/\s+/)[0].toLowerCase().replace(/(^|[\s-])(\w)/g, (m, a, c) => a + c.toUpperCase()); return [kind, nm, id, extra].filter(Boolean).join(' - '); }
 function rvfUserDoc(kind, u){ return u ? rvfAttr(rvfDocName(kind, u.name, u.loginId)) : ''; }
 async function openPhotoRef(value, title){
   if(!value) return;
@@ -23444,7 +23444,7 @@ async function tkLoad(force){
 function tkNameFiles(items){
   const U = {}; (state.users || []).forEach(u => { if(u && u.loginId) U[String(u.loginId)] = u.name; });
   items.forEach(t => { const nm = U[String(t.emp)]; if(!nm) return;
-    const fix = (arr, kind) => { (arr || []).forEach((f, i) => { if(!f || !f.ref) return; const ext = ((String(f.name || '').match(/\.([A-Za-z0-9]{2,4})$/) || [])[1] || 'pdf').toLowerCase(); f.name = rvfDocName(kind, nm, t.emp, kind === 'Ticket' ? t.pnr : '') + (arr.length > 1 ? ' (' + (i + 1) + ')' : '') + '.' + ext; }); };
+    const fix = (arr, kind) => { (arr || []).forEach((f, i) => { if(!f || !f.ref) return; const ext = ((String(f.name || '').match(/\.([A-Za-z0-9]{2,4})$/) || [])[1] || 'pdf').toLowerCase(); f.name = rvfDocName(kind, nm, t.emp) + (arr.length > 1 ? ' (' + (i + 1) + ')' : '') + '.' + ext; }); };
     fix(t.files, 'Ticket'); if(t.rf) fix(t.rf.mails, 'Refund mail'); });
 }
 async function tkCommit(fn){
