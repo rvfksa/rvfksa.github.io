@@ -32942,6 +32942,540 @@ function yNotFound(def){
 /* emergency alert banner: loads a small separate file after sign-in; touches nothing else */
 (function(){ try{ if(!('serviceWorker' in navigator) || !('PushManager' in window)) return; var n = 0; (function chk(){ n++; if(n > 40) return; try{ if(window.__db && window.__db.getCurrentUid && window.__db.getCurrentUid()){ setTimeout(function(){ import('/alert/enable.js?v=2').catch(function(){}); }, 6000); return; } }catch(e){} setTimeout(chk, 4000); })(); }catch(e){} })();
 </script>
+<style>
+#screen-ask .askWrap{ max-width:920px; margin:0 auto; padding:4px 0 90px; }
+#screen-ask .askHead{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0 10px; }
+#screen-ask .askHead h2{ margin:0; font-size:22px; }
+#screen-ask .askHead .sub{ color:var(--muted); font-size:12.5px; flex:1 1 200px; }
+#screen-ask .askTop{ display:flex; gap:6px; align-items:center; }
+#screen-ask .askTg{ height:34px; min-width:34px; padding:0 11px; border-radius:999px; border:1px solid var(--line); background:#fff; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; color:var(--text); display:inline-flex; align-items:center; justify-content:center; gap:5px; }
+#screen-ask .askTg.on{ background:#eef2ff; border-color:#a5b4fc; color:#3730a3; }
+#screen-ask .askMsgs{ display:flex; flex-direction:column; gap:12px; min-height:240px; }
+#screen-ask .askU{ align-self:flex-end; max-width:86%; background:#4f46e5; color:#fff; padding:9px 14px; border-radius:18px 18px 4px 18px; font-size:14.5px; line-height:1.4; word-break:break-word; }
+#screen-ask .askB{ align-self:stretch; background:#fff; border:1px solid var(--line); border-radius:6px 18px 18px 18px; padding:12px 14px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+#screen-ask .askB h4{ margin:0 0 8px; font-size:13px; letter-spacing:.03em; text-transform:uppercase; color:var(--muted); font-family:Oswald,sans-serif; font-weight:600; }
+#screen-ask .askB .blk + .blk{ margin-top:14px; padding-top:12px; border-top:1px dashed var(--line); }
+#screen-ask .askSay{ font-size:15px; font-weight:600; margin:0 0 8px; }
+#screen-ask .askNote{ color:var(--muted); font-size:13.5px; }
+#screen-ask .askDots{ display:inline-flex; gap:4px; padding:6px 2px; } #screen-ask .askDots i{ width:7px; height:7px; border-radius:50%; background:#a5b4fc; animation:askD 1s infinite ease-in-out; } #screen-ask .askDots i:nth-child(2){ animation-delay:.15s; } #screen-ask .askDots i:nth-child(3){ animation-delay:.3s; }
+@keyframes askD{ 0%,80%,100%{ transform:scale(.6); opacity:.5; } 40%{ transform:scale(1); opacity:1; } }
+#screen-ask .askKV{ display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:8px 14px; }
+#screen-ask .askKV div{ min-width:0; } #screen-ask .askKV span{ display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; } #screen-ask .askKV b{ font-size:14px; word-break:break-word; }
+#screen-ask .askNum{ text-align:right; font-variant-numeric:tabular-nums; }
+#screen-ask .askBest{ color:var(--ok); font-weight:700; }
+#screen-ask .askBig{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+#screen-ask .askBig div{ flex:1 1 130px; background:#f8fafc; border:1px solid var(--line); border-radius:12px; padding:9px 12px; } #screen-ask .askBig span{ display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; } #screen-ask .askBig b{ font-size:20px; }
+#screen-ask .askCh{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+#screen-ask .askCh button{ border:1px solid #c7d2fe; background:#eef2ff; color:#3730a3; border-radius:999px; padding:6px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+#screen-ask .askPh{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+#screen-ask .askPh figure{ margin:0; background:#f8fafc; border:1px solid var(--line); border-radius:12px; overflow:hidden; } #screen-ask .askPh img{ width:100%; aspect-ratio:1/1; object-fit:cover; display:block; background:#e2e8f0; cursor:zoom-in; } #screen-ask .askPh figcaption{ padding:6px 9px 8px; font-size:12.5px; }
+#screen-ask .askTab{ overflow-x:auto; } #screen-ask .askTab table{ width:100%; }
+#screen-ask .askBar{ position:sticky; bottom:0; display:flex; gap:8px; align-items:flex-end; padding:10px 0 12px; background:linear-gradient(to top, var(--bg, #f1f5ff) 70%, transparent); margin-top:14px; }
+#screen-ask .askIn{ flex:1; min-width:0; border:1px solid var(--line); background:#fff; border-radius:22px; padding:11px 16px; font:inherit; font-size:15px; resize:none; max-height:120px; line-height:1.35; box-shadow:0 1px 2px rgba(15,23,42,.05); }
+#screen-ask .askIn:focus{ outline:2px solid #a5b4fc; outline-offset:0; }
+#screen-ask .askRound{ width:46px; height:46px; border-radius:50%; border:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex:0 0 46px; }
+#screen-ask .askMic{ background:#fff; border:1px solid var(--line); color:#334155; } #screen-ask .askMic.on{ background:#dc2626; color:#fff; border-color:#dc2626; animation:askP 1.2s infinite; }
+@keyframes askP{ 0%{ box-shadow:0 0 0 0 rgba(220,38,38,.45); } 100%{ box-shadow:0 0 0 14px rgba(220,38,38,0); } }
+#screen-ask .askSend{ background:#4f46e5; color:#fff; } #screen-ask .askSend:disabled{ opacity:.5; cursor:default; }
+#screen-ask .askEx{ display:flex; flex-wrap:wrap; gap:7px; margin-top:6px; }
+#screen-ask .askEx button{ border:1px solid var(--line); background:#fff; border-radius:999px; padding:7px 13px; font:inherit; font-size:13px; cursor:pointer; color:var(--text); }
+#screen-ask .askLive{ color:#dc2626; font-size:12.5px; font-weight:600; min-height:16px; padding-left:6px; }
+@media (max-width:600px){ #screen-ask .askU{ max-width:94%; } #screen-ask .askB{ padding:10px 11px; } }
+</style>
+<script>
+/* ASK page (admins): talk or type a question about the factory data; the app finds the people, numbers, stock and designs itself and shows them in its own style.
+   The AI only turns the question into a small plan (which tool, which names, which dates). The numbers are always worked out here from the app's own data,
+   with the same functions the Report / My Status / Stock pages use, so the answer always matches those pages and your data is never sent to the AI. */
+(function(){
+  if(window.__askLoaded) return; window.__askLoaded = 1;
+  const A = { msgs: [], busy: false, hist: [], pin: {}, voice: { rec: null, listening: false, lang: 'en-US', speak: true, hands: false, fromVoice: false }, lastPlan: null, lastQ: '' };
+  PAGE_DEFS.ask = { label: 'Ask' };
+  const _up = userPages;
+  userPages = function(u){ const p = _up(u).slice(); if(u && u.role === 'admin' && p.indexOf('ask') < 0) p.push('ask'); return p; };
+  const _g = goTo;
+  goTo = function(key){
+    if(key === 'ask'){ clearCaptureDraft(); markNavActive('ask'); askMount(); showScreen('screen-ask'); setTimeout(() => { const i = document.getElementById('askIn'); if(i && !('ontouchstart' in window)) i.focus(); }, 60); return; }
+    return _g.apply(this, arguments);
+  };
+
+  /* ---------- small helpers ---------- */
+  const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const N = (x) => Number(x || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const N1 = (x) => Number(x || 0).toLocaleString('en-US', { maximumFractionDigits: 1 });
+  const DT = (s) => (typeof fmtDate === 'function' && s) ? fmtDate(s) : (s || '—');
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const todayStr = () => dateToStr(new Date());
+  const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+  const mkDay = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  const note = (t) => '<div class="askNote">' + esc(t) + '</div>';
+  const table = (heads, rows, numCols) => '<div class="askTab table-scroll"><table class="report-table"><thead><tr>' + heads.map((h, i) => '<th' + ((numCols || []).indexOf(i) >= 0 ? ' class="askNum"' : '') + '>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>'
+    + rows.map(r => '<tr>' + r.map((c, i) => '<td' + ((numCols || []).indexOf(i) >= 0 ? ' class="askNum"' : '') + '>' + (c == null ? '' : c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  const kv = (pairs) => '<div class="askKV">' + pairs.filter(p => p[1] !== '' && p[1] != null).map(p => '<div><span>' + esc(p[0]) + '</span><b>' + p[1] + '</b></div>').join('') + '</div>';
+  const big = (pairs) => '<div class="askBig">' + pairs.map(p => '<div><span>' + esc(p[0]) + '</span><b>' + p[1] + '</b></div>').join('') + '</div>';
+  const rangeTxt = (f, t) => f === t ? DT(f) : DT(f) + ' to ' + DT(t);
+
+  /* ---------- finding people even with spelling mistakes / half names ---------- */
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9؀-ۿ]+/g, ' ').trim();
+  function lev(a, b){ const m = a.length, n = b.length; if(!m) return n; if(!n) return m; let p = []; for(let j = 0; j <= n; j++) p[j] = j; for(let i = 1; i <= m; i++){ let prev = p[0]; p[0] = i; for(let j = 1; j <= n; j++){ const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return p[n]; }
+  const squash = (s) => s.replace(/(.)\1+/g, '$1').replace(/ph/g, 'f').replace(/[wv]/g, 'v').replace(/[kq]/g, 'c').replace(/z/g, 's').replace(/y/g, 'i');
+  function tokSim(q, t){
+    if(q === t) return 1;
+    const m = Math.min(q.length, t.length);
+    if(m >= 3 && (t.indexOf(q) === 0 || q.indexOf(t) === 0)) return 0.93;
+    if(q.length >= 3 && t.indexOf(q) >= 0) return 0.85;
+    const a = squash(q), b = squash(t); if(a === b && a.length >= 3) return 0.95;
+    return Math.max(0, 1 - lev(q, t) / Math.max(q.length, t.length), 1 - lev(a, b) / Math.max(a.length, b.length) - 0.03);
+  }
+  function simText(qs, text){ const ts = norm(text).split(' ').filter(Boolean); if(!qs.length || !ts.length) return 0; let sum = 0; qs.forEach(q => { let b = 0; ts.forEach(t => { const s = tokSim(q, t); if(s > b) b = s; }); sum += b; }); return sum / qs.length; }
+  const peoplePool = () => (state.users || []).filter(u => u && u.loginId && u.role !== 'pending' && u.role !== 'rejected' && !u.spare);
+  function findPeople(str, pool){
+    const raw = String(str || '').trim(); if(!raw) return [];
+    const idm = /^#?\s*(\d{2,6})$/.exec(raw); const P = pool || peoplePool();
+    if(idm){ const u = P.find(x => String(x.loginId) === idm[1]); if(u) return [{ u, score: 1 }]; }
+    const qs = norm(raw).split(' ').filter(Boolean); if(!qs.length) return [];
+    return P.map(u => ({ u, score: simText(qs, u.name || '') })).filter(x => x.score >= 0.64).sort((a, b) => b.score - a.score || String(a.u.name).localeCompare(String(b.u.name))).slice(0, 8);
+  }
+  /* one person from a typed name: { u } or { cands } (several equally good) or { none } */
+  function pickPerson(str, pool){
+    const k = norm(str); if(A.pin[k]){ const u = peoplePool().find(x => String(x.loginId) === String(A.pin[k])); if(u) return { u }; }
+    const r = findPeople(str, pool); if(!r.length) return { none: true };
+    const top = r[0], same = r.filter(x => x.score >= top.score - 0.04);
+    if(same.length === 1 && top.score >= 0.7) return { u: top.u };
+    if(same.length > 1) return { cands: same.slice(0, 5).map(x => x.u), str };
+    return { cands: r.slice(0, 4).map(x => x.u), str };
+  }
+  const candHtml = (res, str) => '<div class="askNote">Which one do you mean by <b>' + esc(str) + '</b>?</div><div class="askCh">' + res.cands.map(u => '<button type="button" data-ask-pin="' + esc(u.loginId) + '" data-ask-str="' + esc(norm(str)) + '">' + esc(u.name) + ' · ' + esc(u.loginId) + (u.department ? ' · ' + esc(u.department) : '') + '</button>').join('') + '</div>';
+  const shiftOf = (u) => { try{ return asgShiftOf(u); }catch(e){ return u.assignedShift || 'Both'; } };
+  const deptOf = (u) => u.department || (u.profile && u.profile.department) || '';
+  const machNames = (u) => (u.assignedMachines || []).map(id => { try{ return machineName(id); }catch(e){ return id; } });
+  const statusOf = (u) => { try{ if(isExitedEmployee(u)) return 'Exited'; }catch(e){} const s = u.profile && u.profile.employmentStatus; return s && s !== 'running' ? empStatusLabel(s) : 'On the job'; };
+
+  /* ---------- dates ---------- */
+  function dates(a){
+    let f = isDay(a.from) ? a.from : '', t = isDay(a.to) ? a.to : '';
+    const n = new Date(); if(!f && !t){ f = mkDay(n.getFullYear(), n.getMonth() + 1, 1); t = todayStr(); }
+    if(f && !t) t = f > todayStr() ? f : todayStr(); if(t && !f) f = t;
+    if(t < f){ const x = f; f = t; t = x; }
+    return { from: f, to: t };
+  }
+
+  /* ---------- picks: the same numbers as the Report / My Status pages ---------- */
+  function opCalc(sums, from, to){
+    const by = {};
+    (sums || []).filter(s => s.date >= from && s.date <= to).forEach(s => {
+      const stopHours = (s.stopBreakdown || []).reduce((a, b) => a + (Number(b.hours) || 0), 0);
+      const stopPicks = (s.stopBreakdown || []).reduce((a, b) => a + (Number(b.hours) || 0) * stopReasonRate(b.reason), 0);
+      by[s.date + '|' + s.machine] = { date: s.date, machine: s.machine, picks: Number(s.picks) || 0, stopHours, stopPicks, shiftsSeen: new Set(s.shifts || []) };
+    });
+    applyWeeklyAutoStop(by);
+    const rows = Object.values(by).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    const total = rows.reduce((a, r) => a + r.picks + r.stopPicks, 0), days = new Set(rows.map(r => r.date)).size;
+    const stopH = rows.reduce((a, r) => a + r.stopHours, 0), machs = new Set(rows.map(r => r.machine));
+    const perDay = {}; rows.forEach(r => { perDay[r.date] = (perDay[r.date] || 0) + r.picks + r.stopPicks; });
+    let best = null; Object.keys(perDay).forEach(d => { if(!best || perDay[d] > best.v) best = { d, v: perDay[d] }; });
+    return { rows, total, days, stopH, machs, avg: days ? total / days : 0, best };
+  }
+  async function picksOf(u, from, to){ const s = await rvfOpSumsIn(String(u.loginId), from, to); return opCalc(s, from, to); }
+
+  /* ---------- tools ---------- */
+  const TOOLS = {};
+
+  TOOLS.person = async (a) => {
+    const r = pickPerson(a.name || ''); if(r.none) return { html: note('I could not find anyone like "' + (a.name || '') + '".'), speak: 'I could not find that person.' };
+    if(r.cands) return { html: candHtml(r, a.name), speak: 'Which one do you mean?' };
+    const u = r.u, p = u.profile || {}, sal = p.salary || {};
+    let vac = []; try{ vac = (await window.__db.listVacations()).filter(v => String(v.employeeId) === String(u.loginId)).sort((x, y) => (y.from || '').localeCompare(x.from || '')); }catch(e){}
+    const j = p.joiningDate, yrs = j ? ((Date.now() - new Date(j).getTime()) / 31557600000) : null;
+    const html = '<h4>' + esc(u.name) + '</h4>' + kv([['ID', esc(u.loginId)], ['Role', esc(ROLE_LABEL[u.role] || u.role)], ['Department', esc(deptOf(u))], ['Position', esc(p.position || '')], ['Shift', esc(shiftOf(u))], ['Machines', esc(machNames(u).join(', '))],
+      ['Joined', j ? DT(j) + (yrs != null && yrs >= 0 ? ' (' + N1(yrs) + ' yrs)' : '') : ''], ['Status', esc(statusOf(u))], ['Basic salary', sal.basicSalary ? N(sal.basicSalary) + ' SAR' : ''], ['Vacations taken', vac.length ? String(vac.length) : ''],
+      ['Last vacation', vac[0] ? DT(vac[0].from) + (vac[0].to ? ' to ' + DT(vac[0].to) : '') : ''], ['Phone', esc(p.phoneNumber || p.phone || '')]])
+      + '<div class="askCh"><button type="button" data-ask-q="Picks for ' + esc(u.name) + ' this month">This month\'s picks</button><button type="button" data-ask-q="Vacation history of ' + esc(u.name) + '">Vacations</button></div>';
+    A.hist.push({ who: [u.name] });
+    return { html, speak: u.name + ', ID ' + u.loginId + (deptOf(u) ? ', ' + deptOf(u) : '') + ', ' + shiftOf(u) + ' shift' + (j ? ', joined ' + DT(j).replace(/-/g, ' ') : '') + '.' };
+  };
+
+  TOOLS.find_people = async (a) => {
+    let list = peoplePool(); const parts = [];
+    if(a.name){ const r = findPeople(a.name).map(x => x.u); list = r; parts.push('name "' + a.name + '"'); }
+    if(a.department){ const q = norm(a.department); list = list.filter(u => { const d = norm(deptOf(u)); return d && (d.indexOf(q) >= 0 || q.indexOf(d) >= 0 || tokSim(q, d) > 0.8); }); parts.push(a.department); }
+    if(a.role){ const q = norm(a.role); list = list.filter(u => norm(ROLE_LABEL[u.role] || u.role).indexOf(q) >= 0 || q.indexOf(norm(u.role)) >= 0); parts.push(a.role); }
+    if(a.shift && /^(day|night)$/i.test(a.shift)){ const s = /^day$/i.test(a.shift) ? 'Day' : 'Night'; list = list.filter(u => shiftOf(u) === s); parts.push(s + ' shift'); }
+    if(a.status){ const s = norm(a.status); list = list.filter(u => { const t = norm(statusOf(u)); return s.indexOf('exit') >= 0 ? t === 'exited' : s.indexOf('vac') >= 0 ? t.indexOf('vacation') >= 0 : s.indexOf('work') >= 0 || s.indexOf('active') >= 0 || s.indexOf('job') >= 0 ? t === 'on the job' : true; }); parts.push(a.status); }
+    else if(!a.name) list = list.filter(u => statusOf(u) !== 'Exited');
+    if(isDay(a.joined_from) || isDay(a.joined_to)){ const f = a.joined_from || '0000-00-00', t = a.joined_to || '9999-99-99'; list = list.filter(u => { const j = u.profile && u.profile.joiningDate; return j && j >= f && j <= t; }); parts.push('joined ' + (isDay(a.joined_from) ? DT(a.joined_from) : '') + '–' + (isDay(a.joined_to) ? DT(a.joined_to) : '')); }
+    if(isDay(a.exited_from) || isDay(a.exited_to)){ const f = a.exited_from || '0000-00-00', t = a.exited_to || '9999-99-99'; list = peoplePool().filter(u => { const e = u.profile && u.profile.endDate; return e && e >= f && e <= t; }); parts.push('exited ' + (isDay(a.exited_from) ? DT(a.exited_from) : '') + '–' + (isDay(a.exited_to) ? DT(a.exited_to) : '')); }
+    list = list.slice().sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    const lim = 80, show = list.slice(0, lim);
+    const html = '<h4>People' + (parts.length ? ' · ' + esc(parts.join(' · ')) : '') + '</h4>' + (list.length ? big([['Found', N(list.length)]]) + table(['#', 'ID', 'Name', 'Department', 'Shift', 'Status', 'Joined'], show.map((u, i) => [i + 1, esc(u.loginId), '<b>' + esc(u.name) + '</b>', esc(deptOf(u)), esc(shiftOf(u)), esc(statusOf(u)), DT(u.profile && u.profile.joiningDate)])) + (list.length > lim ? note('Showing the first ' + lim + ' of ' + list.length + '. Add a filter to narrow it.') : '') : note('Nobody matches that.'));
+    A.hist.push({ who: list.slice(0, 3).map(u => u.name) });
+    return { html, speak: list.length ? 'I found ' + list.length + (list.length === 1 ? ' person: ' + list[0].name + '.' : ' people.') : 'Nobody matches that.' };
+  };
+
+  TOOLS.picks = async (a) => {
+    const d = dates(a), names = (Array.isArray(a.names) ? a.names : (a.name ? [a.name] : [])).filter(Boolean);
+    if(names.length){
+      const blocks = [], sp = [], whos = [];
+      for(const nm of names.slice(0, 6)){
+        const r = pickPerson(nm); if(r.none){ blocks.push(note('I could not find anyone like "' + nm + '".')); sp.push('I could not find ' + nm + '.'); continue; }
+        if(r.cands){ blocks.push(candHtml(r, nm)); sp.push('Which ' + nm + ' do you mean?'); continue; }
+        const c = await picksOf(r.u, d.from, d.to); whos.push(r.u.name);
+        if(!c.rows.length){ blocks.push('<h4>' + esc(r.u.name) + ' · ' + esc(rangeTxt(d.from, d.to)) + '</h4>' + note('No approved readings in this period.')); sp.push(r.u.name + ' has no approved readings in this period.'); continue; }
+        let h = '<h4>' + esc(r.u.name) + ' · ' + esc(rangeTxt(d.from, d.to)) + '</h4>' + big([['Total picks', N(c.total)], ['Days worked', N(c.days)], ['Average / day', N(c.avg)], ['Stopped hours', N1(c.stopH)]]);
+        if(c.rows.length <= 62) h += table(['Date', 'Machine', 'Picks', 'Stopped h', 'Total'], c.rows.map(x => [DT(x.date), esc(machineName(x.machine)), N(x.picks), N1(x.stopHours), '<b>' + N(x.picks + x.stopPicks) + '</b>']), [2, 3, 4]);
+        blocks.push(h);
+        sp.push(r.u.name + ' made ' + N(c.total) + ' picks over ' + c.days + ' ' + (c.days === 1 ? 'day' : 'days') + ', about ' + N(c.avg) + ' a day.');
+      }
+      A.hist.push({ who: whos });
+      return { html: blocks.map(b => '<div class="blk">' + b + '</div>').join(''), speak: sp.join(' ') };
+    }
+    const rg = await rvfRangeSums(d.from, d.to);
+    if(!rg) return { html: note('For everyone at once, please ask for a period of 4 months or less.'), speak: 'Please ask for a period of four months or less.' };
+    const pool = peoplePool(); let res = [];
+    Object.keys(rg.by).forEach(id => { const u = pool.find(x => String(x.loginId) === String(id)); if(!u) return; res.push({ u, c: opCalc(rg.by[id], d.from, d.to) }); });
+    if(a.department){ const q = norm(a.department); res = res.filter(x => { const dd = norm(deptOf(x.u)); return dd && (dd.indexOf(q) >= 0 || q.indexOf(dd) >= 0 || tokSim(q, dd) > 0.8); }); }
+    if(a.shift && /^(day|night)$/i.test(a.shift)){ const s = /^day$/i.test(a.shift) ? 'Day' : 'Night'; res = res.filter(x => shiftOf(x.u) === s); }
+    res = res.filter(x => x.c.rows.length);
+    const low = /low|least|worst|bottom/i.test(a.order || ''); res.sort((x, y) => low ? x.c.total - y.c.total : y.c.total - x.c.total);
+    const top = Math.max(1, Math.min(60, Number(a.top) || 10)), show = res.slice(0, top);
+    if(!show.length) return { html: '<h4>Picks · ' + esc(rangeTxt(d.from, d.to)) + '</h4>' + note('No approved readings in this period.'), speak: 'There are no approved readings in this period.' };
+    const sum = res.reduce((s, x) => s + x.c.total, 0);
+    const html = '<h4>' + (low ? 'Lowest' : 'Highest') + ' picks · ' + esc(rangeTxt(d.from, d.to)) + '</h4>' + big([['Operators', N(res.length)], ['Total picks', N(sum)]]) + table(['#', 'Operator', 'Shift', 'Days', 'Picks', 'Avg / day'], show.map((x, i) => [i + 1, '<b>' + esc(x.u.name) + '</b> <span style="color:var(--muted)">' + esc(x.u.loginId) + '</span>', esc(shiftOf(x.u)), N(x.c.days), '<b>' + N(x.c.total) + '</b>', N(x.c.avg)]), [3, 4, 5]);
+    A.hist.push({ who: show.slice(0, 3).map(x => x.u.name) });
+    return { html, speak: (low ? 'Lowest' : 'Highest') + ' is ' + show[0].u.name + ' with ' + N(show[0].c.total) + ' picks' + (show[1] ? ', then ' + show[1].u.name + ' with ' + N(show[1].c.total) : '') + '.' };
+  };
+
+  TOOLS.compare = async (a) => {
+    const d = dates(a), names = (Array.isArray(a.names) ? a.names : []).filter(Boolean).slice(0, 4);
+    if(names.length < 2) return { html: note('Tell me the names of two or more people to compare.'), speak: 'Tell me the names of two people to compare.' };
+    const ppl = []; let vac = []; try{ vac = await window.__db.listVacations(); }catch(e){}
+    for(const nm of names){
+      const r = pickPerson(nm); if(r.none) return { html: note('I could not find anyone like "' + nm + '".'), speak: 'I could not find ' + nm + '.' };
+      if(r.cands) return { html: candHtml(r, nm), speak: 'Which ' + nm + ' do you mean?' };
+      const c = await picksOf(r.u, d.from, d.to);
+      let away = 0; vac.filter(v => String(v.employeeId) === String(r.u.loginId) && v.from).forEach(v => { const e = v.to || v.from, f = v.from > d.from ? v.from : d.from, t = e < d.to ? e : d.to; if(t >= f) away += Math.round((new Date(t) - new Date(f)) / 86400000) + 1; });
+      ppl.push({ u: r.u, c, away });
+    }
+    const best = (fn, hi) => { let b = null; ppl.forEach(p => { const v = fn(p); if(b === null || (hi ? v > b : v < b)) b = v; }); return b; };
+    const cell = (p, fn, fmt, hi) => { const v = fn(p), b = best(fn, hi), win = ppl.length > 1 && v === b && ppl.filter(q => fn(q) === b).length === 1; return (win ? '<span class="askBest">' : '') + fmt(v) + (win ? '</span>' : ''); };
+    const rows = [['Total picks', (p) => p.c.total, N, true], ['Days worked', (p) => p.c.days, N, true], ['Average picks / day', (p) => p.c.avg, N, true], ['Best day', (p) => p.c.best ? p.c.best.v : 0, (v) => N(v), true], ['Stopped hours', (p) => p.c.stopH, N1, false], ['Days on vacation', (p) => p.away, N, false], ['Machines used', (p) => p.c.machs.size, N, true]];
+    const html = '<h4>Compare · ' + esc(rangeTxt(d.from, d.to)) + '</h4>' + table([''].concat(ppl.map(p => p.u.name)), rows.map(r => ['<b>' + r[0] + '</b>'].concat(ppl.map(p => cell(p, r[1], r[2], r[3])))), ppl.map((p, i) => i + 1))
+      + '<div class="askNote" style="margin-top:6px;">Green = better. Picks are counted exactly as in the Report page.</div>';
+    A.hist.push({ who: ppl.map(p => p.u.name) });
+    const s = ppl.slice().sort((x, y) => y.c.total - x.c.total); let sp = '';
+    if(s.length >= 2 && s[1].c.total > 0){ const diff = s[0].c.total - s[1].c.total, pc = diff / s[1].c.total * 100; sp = s[0].u.name + ' made ' + N(diff) + ' more picks than ' + s[1].u.name + ', that is ' + N(pc) + ' percent more. ' + s[0].u.name + ' averaged ' + N(s[0].c.avg) + ' a day and ' + s[1].u.name + ' ' + N(s[1].c.avg) + '.'; }
+    else sp = s.map(p => p.u.name + ' made ' + N(p.c.total) + ' picks').join(', ') + '.';
+    return { html, speak: sp };
+  };
+
+  TOOLS.vacations = async (a) => {
+    const d = dates(a); let all = []; try{ all = await window.__db.listVacations(); }catch(e){ return { html: note('Could not read the vacations.'), speak: 'I could not read the vacations.' }; }
+    const pool = peoplePool(), who = String(a.who || 'both').toLowerCase(); let only = null;
+    if(Array.isArray(a.names) && a.names.length){ only = []; for(const nm of a.names){ const r = pickPerson(nm); if(r.none) return { html: note('I could not find anyone like "' + nm + '".'), speak: 'I could not find ' + nm + '.' }; if(r.cands) return { html: candHtml(r, nm), speak: 'Which ' + nm + ' do you mean?' }; only.push(String(r.u.loginId)); } }
+    const sal = !!a.show_salary, uOf = (id) => pool.find(x => String(x.loginId) === String(id));
+    let L = all.filter(v => v.employeeId && v.from && (!only || only.indexOf(String(v.employeeId)) >= 0));
+    const back = (v) => v.workStart || (v.to ? mkDay(...nextDay(v.to)) : '');
+    const left = L.filter(v => v.from >= d.from && v.from <= d.to).sort((x, y) => x.from.localeCompare(y.from));
+    const ret = L.filter(v => { const b = back(v); return b && b >= d.from && b <= d.to; }).sort((x, y) => back(x).localeCompare(back(y)));
+    const row = (v, i, withBack) => { const u = uOf(v.employeeId); return [i + 1, '<b>' + esc(u ? u.name : 'ID ' + v.employeeId) + '</b>', esc(v.employeeId), esc(u ? deptOf(u) : ''), DT(v.lastWork || v.from), DT(v.from), withBack ? DT(back(v)) : DT(v.to), v.totalDays ? N(v.totalDays) : ''].concat(sal ? [u && u.profile && u.profile.salary && u.profile.salary.basicSalary ? N(u.profile.salary.basicSalary) : '—'] : []); };
+    const heads = (b) => ['#', 'Name', 'ID', 'Department', 'Last work', 'Vacation from', b, 'Days'].concat(sal ? ['Basic salary'] : []);
+    const nm = (i) => [5, 6, 7].indexOf(i) >= 0 ? true : false;
+    let html = '<h4>Vacations · ' + esc(rangeTxt(d.from, d.to)) + '</h4>', sp = [];
+    if(who === 'left' || who === 'both' || who === 'any'){ html += '<div class="blk"><b>Went on vacation: ' + left.length + '</b>' + (left.length ? table(heads('Vacation to'), left.map((v, i) => row(v, i, false)), sal ? [7, 8] : [7]) : note('Nobody in this period.')) + '</div>'; sp.push(left.length + (left.length === 1 ? ' person' : ' people') + ' went on vacation'); }
+    if(who === 'returned' || who === 'both' || who === 'any'){ html += '<div class="blk"><b>Came back to work: ' + ret.length + '</b>' + (ret.length ? table(heads('Back to work'), ret.map((v, i) => row(v, i, true)), sal ? [7, 8] : [7]) : note('Nobody in this period.')) + '</div>'; sp.push(ret.length + (ret.length === 1 ? ' person' : ' people') + ' came back'); }
+    A.hist.push({ who: left.concat(ret).slice(0, 3).map(v => { const u = uOf(v.employeeId); return u ? u.name : ''; }).filter(Boolean) });
+    return { html, speak: sp.join(' and ') + '.' };
+  };
+  function nextDay(s){ const t = new Date(s + 'T00:00:00'); t.setDate(t.getDate() + 1); return [t.getFullYear(), t.getMonth() + 1, t.getDate()]; }
+
+  async function ensureStock(){
+    const wait = async (fn) => { for(let i = 0; i < 60 && !fn(); i++) await sleep(250); };
+    if(!SK.loaded){
+      if(SK.loading) await wait(() => SK.loaded);
+      else { SK.loading = true; try{
+        const [it, st, de, pl, cf] = await Promise.all([window.__db.invGet('items'), window.__db.invGet('stock'), window.__db.invGet('designs'), window.__db.invGet('plan'), window.__db.invGet('cfg')]);
+        SK.cfg = (cf && cf.def) ? cf : { def: {} }; SK.items = (it && it.items) || []; SK.bal = (st && st.bal) || {}; SK.designs = (de && de.designs) || []; SK.plan = (pl && pl.m) ? pl : { m: {}, log: [] }; SK.loaded = true;
+      }catch(e){ console.error(e); } SK.loading = false; }
+    }
+    if(!SX.loaded){ if(SX.loading) await wait(() => SX.loaded); else { try{ await sxLoad(); }catch(e){ console.error(e); } await wait(() => SX.loaded); } }
+    return !!(SK.loaded && SX.loaded);
+  }
+  const GROUPS = { vip: 'vip', carpet: 'cr', carpets: 'cr', rug: 'cr', rugs: 'cr', cr: 'cr', upholstery: 'up', up: 'up', '2nd': 'q2', second: 'q2', q2: 'q2', raw: 'rm' };
+  const grpName = (g) => (SK_GROUPS.find(x => x[0] === g) || [0, g])[1];
+
+  TOOLS.stock = async (a) => {
+    if(!await ensureStock()) return { html: note('Could not load the stock data. Check your connection.'), speak: 'I could not load the stock.' };
+    const gk = norm(a.group || '').split(' ').map(w => GROUPS[w]).filter(Boolean)[0] || '';
+    const qs = norm([a.name, a.design, a.colour, a.size].filter(Boolean).join(' ')).split(' ').filter(Boolean);
+    let items = SK.items.filter(i => i.on !== false && (!gk || i.g === gk) && i.g !== 'rm');
+    if(qs.length){
+      const sc = items.map(i => { const des = SK.designs.find(x => x.id === i.des); const hay = [i.name, i.col, i.code, des && des.name, sxSizeOf(i), (i.x || {}).thick].filter(Boolean).join(' '); return { i, s: simText(qs, hay) }; });
+      const mx = Math.max(0, ...sc.map(x => x.s)); items = mx < 0.7 ? [] : sc.filter(x => x.s >= Math.max(0.7, mx - 0.12)).map(x => x.i);
+    }
+    const rows = items.map(i => { const b = Number(sxQB(i, '1')) || 0, per = Number(i.per) || 0; return { i, b, pcs: i.g === 'up' ? 0 : (per > 0 ? b * per : 0) }; }).sort((x, y) => y.b - x.b);
+    const ttl = (gk ? grpName(gk) : 'Finished goods') + (qs.length ? ' · ' + qs.join(' ') : '');
+    if(!rows.length) return { html: '<h4>Stock · ' + esc(ttl) + '</h4>' + note('I found no matching item in the stock.'), speak: 'I found no matching item in the stock.' };
+    const tb = rows.reduce((s, r) => s + r.b, 0), tp = rows.reduce((s, r) => s + r.pcs, 0), lim = 60;
+    const unit = (g) => g === 'up' ? 'rolls' : 'bundles';
+    const allG = new Set(rows.map(r => r.i.g)), one = allG.size === 1 ? [...allG][0] : '';
+    const html = '<h4>Stock · ' + esc(ttl) + '</h4>' + big([[one ? unit(one) : 'In stock', N(tb)]].concat(tp > 0 ? [['Pieces', N(tp)]] : [], [['Items', N(rows.length)]]))
+      + table(['Item', 'Group', 'Available', 'Pieces'], rows.slice(0, lim).map(r => [esc(fgLabel(r.i, r.i.g)), esc(grpName(r.i.g)), N(r.b) + ' <small style="color:var(--muted)">' + unit(r.i.g) + '</small>', r.pcs > 0 ? N(r.pcs) : '—']), [2, 3]) + (rows.length > lim ? note('Showing the first ' + lim + ' of ' + rows.length + '.') : '');
+    return { html, speak: 'You have ' + N(tb) + ' ' + (one ? unit(one) : 'bundles and rolls') + (tp > 0 ? ', about ' + N(tp) + ' pieces' : '') + ' in ' + rows.length + (rows.length === 1 ? ' item.' : ' items.') };
+  };
+
+  TOOLS.design = async (a) => {
+    if(!await ensureStock()) return { html: note('Could not load the stock data. Check your connection.'), speak: 'I could not load the designs.' };
+    const qs = norm(a.name || '').split(' ').filter(Boolean); if(!qs.length) return { html: note('Tell me the design name.'), speak: 'Tell me the design name.' };
+    const sc = SK.designs.map(d => ({ d, s: simText(qs, d.name + ' ' + (d.code || '')) })).filter(x => x.s >= 0.7).sort((x, y) => y.s - x.s);
+    if(!sc.length) return { html: note('I could not find a design like "' + a.name + '".'), speak: 'I could not find that design.' };
+    const top = sc[0].d, its = SK.items.filter(i => i.des === top.id && i.on !== false);
+    let imgs = SK.imgs[top.id]; if(!imgs){ try{ const r = await window.__db.invGet('img_' + top.id); imgs = SK.imgs[top.id] = (r && r.p) || {}; }catch(e){ imgs = {}; } }
+    const onM = Object.keys((SK.plan && SK.plan.m) || {}).filter(id => (SK.plan.m[id] || {}).des === top.id && (SK.plan.m[id] || {}).st !== 'stop');
+    const figs = its.filter(i => imgs[i.id]).map(i => '<figure><img src="' + imgs[i.id] + '" alt="" data-ask-zoom="1"><figcaption><b>' + esc(i.col || i.name) + '</b><br>' + N(sxQB(i, '1')) + ' ' + (i.g === 'up' ? 'rolls' : 'bundles') + '</figcaption></figure>');
+    const html = '<h4>Design · ' + esc(top.name) + '</h4>' + kv([['Code', esc(top.code || '')], ['Colours', N(its.length)], ['Running on', onM.length ? esc(onM.map(id => { try{ return machineName(id); }catch(e){ return id; } }).join(', ')) : 'No machine now']])
+      + (figs.length ? '<div class="askPh" style="margin-top:10px;">' + figs.join('') + '</div>' : note('No photo has been added for this design yet.'))
+      + (sc.length > 1 ? '<div class="askCh">' + sc.slice(1, 4).map(x => '<button type="button" data-ask-q="Show design ' + esc(x.d.name) + '">' + esc(x.d.name) + '</button>').join('') + '</div>' : '')
+      + '<div class="askCh"><button type="button" data-ask-open="' + esc(top.id) + '">Open full design page</button></div>';
+    return { html, speak: top.name + ': ' + its.length + ' colours, ' + (onM.length ? 'running on ' + onM.length + (onM.length === 1 ? ' machine.' : ' machines.') : 'not running now.') };
+  };
+
+  TOOLS.machine = async (a) => {
+    const q = norm(a.machine || a.name || ''), dg = (q.match(/\d+/) || [''])[0], wd = q.replace(/\d+/g, '').trim();
+    const ms = (state.machines || []).filter(m => { const n = norm(m.name || ''); return dg ? (new RegExp('(^| )' + dg + '$').test(n) && (!wd || n.indexOf(wd.slice(0, 3)) >= 0 || tokSim(wd, n.split(' ')[0]) > 0.7)) : (wd && n.indexOf(wd) >= 0); });
+    if(!ms.length) return { html: note('I could not find that machine.'), speak: 'I could not find that machine.' };
+    if(ms.length > 1) return { html: '<div class="askNote">Which machine?</div><div class="askCh">' + ms.slice(0, 6).map(m => '<button type="button" data-ask-q="Machine ' + esc(m.name) + '">' + esc(m.name) + '</button>').join('') + '</div>', speak: 'Which machine do you mean?' };
+    const m = ms[0]; await ensureStock();
+    const p = (SK.plan && SK.plan.m && SK.plan.m[m.id]) || {}, des = SK.designs.find(x => x.id === p.des), pool = peoplePool().filter(u => (u.assignedMachines || []).map(String).indexOf(String(m.id)) >= 0);
+    const ops = (s) => pool.filter(u => { const x = shiftOf(u); return x === s || x === 'Both'; }).map(u => esc(u.name) + (shiftOf(u) === 'Both' ? ' (both shifts)' : '')).join(', ');
+    const st = (MP_ST[p.st] || MP_ST.none)[0];
+    const html = '<h4>' + esc(m.name) + '</h4>' + kv([['Status', esc(st)], ['Design', des ? '<b>' + esc(des.name) + '</b>' : ''], ['Colour', esc(p.col || '')], ['Type', esc(p.cat || '')], ['Day operator', ops('Day') || '—'], ['Night operator', ops('Night') || '—'], ['On this design since', p.since ? DT(p.since) : ''], ['Note', esc(p.n || '')]])
+      + (des ? '<div class="askCh"><button type="button" data-ask-q="Show design ' + esc(des.name) + '">Show design photos</button></div>' : '');
+    return { html, speak: m.name + ' is ' + st.toLowerCase() + (des ? ' on ' + des.name : '') + '.' };
+  };
+
+  /* ---------- open questions: any table of the app's data can be filtered, grouped and counted ---------- */
+  const DS = {};   // name -> { about, load: async () => rows }
+  const prim = (o, pre) => { const r = {}; Object.keys(o || {}).forEach(k => { const v = o[k]; if(v == null || typeof v === 'object' || k === '_id' || /photo|attachment|image|password|iban|bank|dataurl/i.test(k)) return; r[(pre || '') + k] = v; }); return r; };
+  const uById = (id) => peoplePool().find(x => String(x.loginId) === String(id)) || (state.users || []).find(x => String(x.loginId) === String(id));
+  DS.employees = { about: 'every employee (current and exited)', load: async () => (state.users || []).filter(u => u && u.loginId && u.role !== 'pending' && u.role !== 'rejected' && !u.spare).map(u => { const p = u.profile || {}, j = p.joiningDate || '';
+    return { id: String(u.loginId), name: u.name || '', role: ROLE_LABEL[u.role] || u.role || '', department: deptOf(u), position: p.position || '', shift: shiftOf(u), machines: machNames(u).join(', '), status: statusOf(u), joined: j, exit_date: p.endDate || '', years_service: j ? Math.round(((Date.now() - new Date(j).getTime()) / 31557600000) * 10) / 10 : '', basic_salary: Number((p.salary || {}).basicSalary) || '', overtime_rate: Number((p.salary || {}).overtime) || '', pay_by: (p.salary || {}).payBy || '', type: p.employmentType || '', sponsor_company: p.sponsorCompany || '', home_country: p.homeCountry || '', vacation_eligibility_years: p.vacationEligibility || '', supervisor: (p.directSupervisor || {}).name || '', birth_date: (p.passport || {}).dob || '', passport_expiry: (p.passport || {}).expiryDate || '', passport_location: (p.passport || {}).location || '', phone: p.phoneNumber || p.phone || '' }; }) };
+  DS.vacations = { about: 'every vacation record (last_work = last working day, vacation_from, vacation_to, back_to_work)', load: async () => (await window.__db.listVacations()).map(v => { const u = uById(v.employeeId); return Object.assign({ name: u ? u.name : '', department: u ? deptOf(u) : '' }, { employee_id: String(v.employeeId || ''), last_work: v.lastWork || '', vacation_from: v.from || '', vacation_to: v.to || '', back_to_work: v.workStart || '', days: Number(v.totalDays) || '', for_year: v.forYear || '', money: v.moneyStatus || '', ticket: (v.ticket || {}).status || '', note: v.note || '' }); }) };
+  DS.violations = { about: 'violation / warning records', load: async () => (await window.__db.listViolations()).map(v => { const u = uById(v.employeeId || v.loginId || v.userId); return Object.assign({ name: u ? u.name : '', department: u ? deptOf(u) : '' }, prim(v)); }) };
+  DS.leave_requests = { about: 'leave / request submissions from employees', load: async () => { let r = []; try{ r = await window.__db.listLeaveRequests(); }catch(e){ r = await window.__db.listLeaveScope(); } return (r || []).map(v => { const u = uById(v.employeeId || v.loginId || v.userId || v.uid); return Object.assign({ name: u ? u.name : '', department: u ? deptOf(u) : '' }, prim(v)); }); } };
+  DS.stock_items = { about: 'finished goods and upholstery items with the quantity in stock now', load: async () => { if(!await ensureStock()) return []; return SK.items.filter(i => i.on !== false && i.g !== 'rm').map(i => { const des = SK.designs.find(x => x.id === i.des), b = Number(sxQB(i, '1')) || 0, per = Number(i.per) || 0; return { code: i.code || '', item: fgLabel(i, i.g), group: grpName(i.g), design: des ? des.name : '', colour: i.col || '', size: sxSizeOf(i) || '', thickness: (i.x || {}).thick || '', available: b, unit: i.g === 'up' ? 'rolls' : 'bundles', pieces: i.g === 'up' ? '' : (per > 0 ? b * per : '') }; }); } };
+  DS.designs = { about: 'designs with colours count and the machines running them', load: async () => { if(!await ensureStock()) return []; return SK.designs.map(d => { const its = SK.items.filter(i => i.des === d.id && i.on !== false), onM = Object.keys((SK.plan && SK.plan.m) || {}).filter(id => (SK.plan.m[id] || {}).des === d.id && (SK.plan.m[id] || {}).st !== 'stop'); return { name: d.name, code: d.code || '', picks_per_cm: d.picks || '', colours: its.length, running_on_machines: onM.map(id => { try{ return machineName(id); }catch(e){ return id; } }).join(', '), machines_running: onM.length }; }); } };
+  DS.machines = { about: 'every machine with its design, colour, status and Day/Night operators now', load: async () => { await ensureStock(); const pool = peoplePool(); return (state.machines || []).map(m => { const p = (SK.plan && SK.plan.m && SK.plan.m[m.id]) || {}, des = (SK.designs || []).find(x => x.id === p.des), ops = (s) => pool.filter(u => (u.assignedMachines || []).map(String).indexOf(String(m.id)) >= 0 && (shiftOf(u) === s || shiftOf(u) === 'Both')).map(u => u.name).join(', ');
+    return { machine: m.name, status: (MP_ST[p.st] || MP_ST.none)[0], design: des ? des.name : '', colour: p.col || '', type: p.cat || '', since: p.since || '', day_operators: ops('Day'), night_operators: ops('Night'), note: p.n || '' }; }); } };
+  DS.picks_daily = { about: 'picks per operator per machine per day (needs from/to dates, at most 4 months)', needsDates: true, load: async (a) => { const d = dates(a || {}), rg = await rvfRangeSums(d.from, d.to); if(!rg) return null; const rows = [], pool = peoplePool();
+    Object.keys(rg.by).forEach(id => { const u = pool.find(x => String(x.loginId) === String(id)); const c = opCalc(rg.by[id], d.from, d.to); c.rows.forEach(r => rows.push({ operator: u ? u.name : 'ID ' + id, operator_id: String(id), department: u ? deptOf(u) : '', shift: u ? shiftOf(u) : '', date: r.date, machine: machineName(r.machine), picks: Math.round(r.picks + r.stopPicks), stopped_hours: Math.round(r.stopHours * 10) / 10 })); }); return rows; } };
+  const DSC = {};
+  async function dsRows(name, a){ const d = DS[name]; if(!d) return null; if(d.needsDates){ const x = dates(a || {}), k = name + '|' + x.from + '|' + x.to; if(!DSC[k]) DSC[k] = await d.load(x); return DSC[k]; } if(!DSC[name] || Date.now() - (DSC[name + '_t'] || 0) > 120000){ DSC[name] = await d.load(); DSC[name + '_t'] = Date.now(); } return DSC[name]; }
+  const fieldsOf = (rows) => { const f = {}; rows.slice(0, 200).forEach(r => Object.keys(r).forEach(k => { if(r[k] !== '' && r[k] != null && !(k in f)) f[k] = typeof r[k] === 'number' ? 'number' : 'text'; })); return f; };
+  const cmpv = (a, b) => (typeof a === 'number' && typeof b === 'number') ? a - b : String(a == null ? '' : a).localeCompare(String(b == null ? '' : b), 'en', { numeric: true });
+  function matchRow(r, w){
+    const f = w.field, op = String(w.op || 'eq').toLowerCase(); let v = r[f], x = w.value; const empty = v === '' || v == null;
+    if(op === 'empty') return empty; if(op === 'notempty') return !empty; if(empty && op !== 'ne' && op !== 'notin') return false;
+    const nv = typeof v === 'number' ? v : (isFinite(Number(v)) && v !== '' && typeof x !== 'string' ? Number(v) : v), nx = typeof nv === 'number' ? Number(x) : String(x == null ? '' : x);
+    if(op === 'eq') return typeof nv === 'number' ? nv === nx : norm(nv) === norm(nx);
+    if(op === 'ne') return typeof nv === 'number' ? nv !== nx : norm(nv) !== norm(nx);
+    if(op === 'gt') return cmpv(nv, nx) > 0; if(op === 'gte') return cmpv(nv, nx) >= 0; if(op === 'lt') return cmpv(nv, nx) < 0; if(op === 'lte') return cmpv(nv, nx) <= 0;
+    if(op === 'contains') return norm(v).indexOf(norm(x)) >= 0;
+    if(op === 'like'){ const qs = norm(x).split(' ').filter(Boolean); return simText(qs, String(v)) >= 0.72; }
+    if(op === 'in' || op === 'notin'){ const arr = (Array.isArray(x) ? x : String(x).split(',')).map(norm), hit = arr.indexOf(norm(v)) >= 0; return op === 'in' ? hit : !hit; }
+    return true;
+  }
+  TOOLS.query = async (a) => {
+    const name = String(a.dataset || '').toLowerCase(); if(!DS[name]) return { html: note('I do not have a table called "' + a.dataset + '".'), speak: '', data: 'Unknown dataset. Datasets: ' + Object.keys(DS).join(', ') };
+    let rows = await dsRows(name, a); if(rows === null) return { html: note('For that I need a period of 4 months or less.'), speak: 'Please ask for a period of four months or less.', data: 'period too long' };
+    const f = fieldsOf(rows), bad = [];
+    (a.where || []).forEach(w => { if(w && w.field && !(w.field in f)) bad.push(w.field); });
+    if(bad.length) return { html: '', speak: '', data: 'Unknown field(s): ' + bad.join(', ') + '. Fields of ' + name + ': ' + Object.keys(f).join(', ') };
+    (a.where || []).forEach(w => { if(w && w.field) rows = rows.filter(r => matchRow(r, w)); });
+    let heads, out, title = DS[name].about;
+    const gb = (Array.isArray(a.group_by) ? a.group_by : (a.group_by ? [a.group_by] : [])).filter(k => k in f), mets = (a.metrics || []).filter(m => m && (m.fn === 'count' || m.field in f));
+    if(gb.length || mets.length){
+      const G = {}; rows.forEach(r => { const k = gb.map(g => r[g]).join('\u0001'); (G[k] = G[k] || { key: gb.map(g => r[g]), rs: [] }).rs.push(r); });
+      const ms = mets.length ? mets : [{ fn: 'count', as: 'count' }];
+      out = Object.values(G).map(g => { const o = {}; gb.forEach((k, i) => { o[k] = g.key[i]; }); ms.forEach(m => { const fn = String(m.fn || 'count').toLowerCase(), vals = g.rs.map(r => Number(r[m.field])).filter(x => isFinite(x)), nm = m.as || (fn + (m.field ? '_' + m.field : '')); o[nm] = fn === 'count' ? (m.field ? g.rs.filter(r => r[m.field] !== '' && r[m.field] != null).length : g.rs.length) : fn === 'sum' ? vals.reduce((s, x) => s + x, 0) : fn === 'avg' ? (vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : 0) : fn === 'min' ? Math.min(...vals) : fn === 'max' ? Math.max(...vals) : fn === 'distinct' ? new Set(g.rs.map(r => r[m.field])).size : 0; if(typeof o[nm] === 'number') o[nm] = Math.round(o[nm] * 100) / 100; }); return o; });
+    } else out = rows.slice();
+    const sf = a.sort && a.sort.field, hasSf = out.length && sf && (sf in out[0]);
+    if(hasSf){ const dir = /desc/i.test(a.sort.dir || 'desc') ? -1 : 1; out.sort((x, y) => dir * cmpv(x[sf], y[sf])); }
+    else if(out.length && (gb.length || mets.length)){ const k = Object.keys(out[0]).filter(x => typeof out[0][x] === 'number').pop(); if(k) out.sort((x, y) => y[k] - x[k]); }
+    const total = out.length, lim = Math.max(1, Math.min(200, Number(a.limit) || (gb.length ? 40 : 50)));
+    let cols = (Array.isArray(a.columns) && a.columns.length ? a.columns.filter(c => out[0] && c in out[0]) : []);
+    if(!cols.length && out.length) cols = Object.keys(out[0]).filter(k => out.slice(0, 50).some(r => r[k] !== '' && r[k] != null));
+    const show = out.slice(0, lim), numc = cols.map((c, i) => typeof (out[0] || {})[c] === 'number' ? i : -1).filter(i => i >= 0);
+    const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v));
+    const html = '<h4>' + esc(title) + (a.dataset === 'picks_daily' ? ' · ' + esc(rangeTxt(dates(a).from, dates(a).to)) : '') + '</h4>' + (total ? big([[gb.length || mets.length ? 'Rows' : 'Found', N(total)]]) + table(cols.map(c => c.replace(/_/g, ' ')), show.map(r => cols.map(c => { const v = r[c]; return typeof v === 'number' ? N1(v) : isDate(v) ? DT(v) : esc(v); })), numc) + (total > lim ? note('Showing the first ' + lim + ' of ' + total + '.') : '') : note('Nothing matches that.'));
+    return { html, speak: '', data: { dataset: name, matched: total, columns: cols, rows: show.slice(0, 40).map(r => cols.map(c => r[c])) } };
+  };
+  TOOLS.describe = async (a) => {
+    const name = String(a.dataset || '').toLowerCase(); if(!DS[name]) return { html: '', speak: '', data: 'Unknown dataset. Datasets: ' + Object.keys(DS).join(', ') };
+    const rows = await dsRows(name, a); if(rows === null) return { html: '', speak: '', data: 'period too long' }; const f = fieldsOf(rows);
+    if(a.field && a.field in f){ const c = {}; rows.forEach(r => { const v = r[a.field]; if(v !== '' && v != null) c[v] = (c[v] || 0) + 1; }); const ks = Object.keys(c).sort((x, y) => c[y] - c[x]); return { html: '', speak: '', data: { field: a.field, distinct: ks.length, top_values: ks.slice(0, 40).map(k => k + ' (' + c[k] + ')'), min: ks.slice().sort(cmpv)[0], max: ks.slice().sort(cmpv).pop() } }; }
+    return { html: '', speak: '', data: { dataset: name, rows: rows.length, fields: f, sample: rows.slice(0, 2) } };
+  };
+
+  /* ---------- the plan: the AI only chooses tools and fills the names / dates ---------- */
+  function planPrompt(){
+    const t = new Date(), depts = (state.departments || []).map(d => typeof d === 'string' ? d : (d && d.name) || '').filter(Boolean).slice(0, 20).join(', ');
+    return `You are the planner of a factory data assistant for Riyadh Velvet Factory. Turn the manager's message into a JSON plan. The manager often has spelling or grammar mistakes, half names, or writes in Arabic. Understand the meaning and do not refuse.
+Reply with ONLY one JSON object, no other text: {"steps":[{"tool":"...","args":{...}}],"say":""}
+Use "say" (a short plain sentence) only when no tool fits (greetings, thanks, or something outside the factory data). Otherwise "say" is "".
+Today is ${todayStr()} (${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][t.getDay()]}). Dates are always YYYY-MM-DD. A month name means the whole calendar month of the current year (or the last one that already started). "last month", "this week", "yesterday" etc. must be turned into exact from/to dates.
+Keep people's names exactly as the manager wrote them (if written in Arabic letters, write them in English letters). Never invent names or numbers.
+Tools:
+- person {name}: profile card of one person (id, department, shift, machines, joined, status, salary, vacations).
+- find_people {name?, department?, role?, shift?:"Day"|"Night", status?:"working"|"vacation"|"exited", joined_from?, joined_to?, exited_from?, exited_to?}: a list of people.
+- picks {names?:[...], from, to, department?, shift?, top?:number, order?:"high"|"low"}: weaving picks. With names = those people (daily detail). Without names = ranking of all operators.
+- compare {names:[2 to 4 names], from, to}: compare people (picks, days, average, stops, vacation days).
+- vacations {from, to, who?:"left"|"returned"|"both", names?:[...], show_salary?:true}: who went on vacation and who came back to work in the period.
+- stock {group?:"vip"|"carpet"|"upholstery"|"2nd", name?, design?, colour?, size?}: finished goods in stock now (bundles and pieces).
+- design {name}: a design with its photos, colours and the machines running it.
+- machine {machine}: what a machine runs now (design, colour, status) and its Day/Night operators. Example "RVF 51".
+Departments in the factory: ${depts || 'RVF, SSTM'}.
+If the message continues the earlier talk ("and his salary", "same for last month", "compare him with Ali"), reuse the people and dates from the earlier talk. You may use up to 3 steps.
+For ANY other question about the factory's data, use the open tools (no limit on what can be asked):
+- query {dataset, where?:[{field,op,value}], group_by?:[fields], metrics?:[{fn:"count"|"sum"|"avg"|"min"|"max"|"distinct", field?, as?}], sort?:{field,dir:"asc"|"desc"}, limit?, columns?:[fields], from?, to?}. ops: eq ne gt gte lt lte contains like(fuzzy text, for names) in notin empty notempty. Dates in data are YYYY-MM-DD strings, so gte/lte work on them.
+- describe {dataset, field?}: look at the fields of a table, or the values of one field, when you are not sure.
+Datasets (field names are exact):
+${Object.keys(DS).map(k => '* ' + k + ': ' + DS[k].about + (DS[k].fields ? ' | fields: ' + DS[k].fields : '')).join('\n')}
+employees fields: id, name, role, department, position, shift, machines, status (On the job / Vacation / Exited...), joined, exit_date, years_service, basic_salary, overtime_rate, type (Sponsor/Non-Sponsor/Saudi), sponsor_company, home_country, supervisor, birth_date, passport_expiry, passport_location, phone.
+vacations fields: name, department, employee_id, last_work, vacation_from, vacation_to, back_to_work, days, for_year, money, ticket, note.
+stock_items fields: code, item, group, design, colour, size, thickness, available, unit, pieces. designs: name, code, picks_per_cm, colours, running_on_machines, machines_running. machines: machine, status, design, colour, type, since, day_operators, night_operators, note. picks_daily (give from/to): operator, operator_id, department, shift, date, machine, picks, stopped_hours.
+You can answer almost anything by combining where / group_by / metrics. When the answer needs numbers you have not seen yet, use query or describe first: you will be shown the results and can then add more steps or give the final short answer in "say" (1 to 3 plain sentences with the real numbers, in the language the manager used).
+Prefer the specialised tools (person, picks, compare, vacations, stock, design, machine) when they fit, because they match the app's own pages exactly.`;
+  }
+  function parsePlan(txt){
+    let t = String(txt || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    const a = t.indexOf('{'), b = t.lastIndexOf('}'); if(a < 0 || b <= a) return null;
+    try{ const j = JSON.parse(t.slice(a, b + 1)); return j && typeof j === 'object' ? j : null; }catch(e){ return null; }
+  }
+  async function makePlan(q){
+    const prev = A.hist.slice(-4).map(h => h.q ? '- "' + h.q + '"' + (h.who && h.who.length ? ' (people: ' + h.who.join(', ') + ')' : '') : '').filter(Boolean).join('\n');
+    const user = (prev ? 'Earlier in this chat:\n' + prev + '\n\n' : '') + 'Manager says: ' + q;
+    let txt = await aiAsk(planPrompt(), user), plan = parsePlan(txt);
+    if(!plan){ txt = await aiAsk(planPrompt(), user + '\n\nReply with the JSON object only.'); plan = parsePlan(txt); }
+    return plan;
+  }
+
+  async function runPlan(plan){
+    const out = [];
+    for(const st of (plan.steps || []).slice(0, 3)){
+      const fn = TOOLS[st && st.tool]; if(!fn){ out.push({ html: note('I did not understand that part.'), speak: '' }); continue; }
+      try{ out.push(await fn(st.args || {})); }catch(e){ console.error('Ask tool failed', st, e); out.push({ html: note('Something went wrong with that part. Please try asking another way.'), speak: 'Something went wrong with that part.' }); }
+    }
+    return out;
+  }
+
+  /* ---------- the chat ---------- */
+  function addMsg(m){ A.msgs.push(m); drawMsgs(); }
+  function drawMsgs(){
+    const box = document.getElementById('askMsgs'); if(!box) return;
+    box.innerHTML = A.msgs.map(m => m.u ? '<div class="askU">' + esc(m.u) + '</div>' : '<div class="askB">' + (m.wait ? '<span class="askDots"><i></i><i></i><i></i></span>' : m.html) + '</div>').join('');
+    const sc = document.scrollingElement || document.documentElement; sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
+  }
+  async function ask(q){
+    q = String(q || '').trim(); if(!q || A.busy) return;
+    A.busy = true; stopSpeak(); const fromVoice = A.voice.fromVoice; A.voice.fromVoice = false; A.lastQ = q;
+    const inp = document.getElementById('askIn'); if(inp){ inp.value = ''; inp.style.height = ''; } setSend();
+    addMsg({ u: q }); addMsg({ wait: true });
+    let reply = '', speak = '', plan = null;
+    try{
+      plan = await makePlan(q); A.lastPlan = plan;
+      if(!plan) reply = note('I could not understand that. Please try again in other words.');
+      else if(!(plan.steps || []).length){ reply = '<div class="askSay">' + esc(plan.say || 'Ask me anything about your people, picks, vacations, stock, designs or machines.') + '</div>'; speak = plan.say || ''; }
+      else {
+        const hl = A.hist.length; let htmls = [], speaks = [], finalSay = '', trace = '';
+        for(let round = 0; round < 4 && plan && (plan.steps || []).length; round++){
+          const blocks = await runPlan(plan);
+          blocks.forEach(b => { if(b.html) htmls.push(b.html); if(b.speak) speaks.push(b.speak); });
+          const open = (plan.steps || []).some(s => s.tool === 'query' || s.tool === 'describe');
+          if(!open) break;
+          trace += '\nSteps: ' + JSON.stringify(plan.steps) + '\nResults: ' + blocks.map(b => typeof b.data === 'string' ? b.data : JSON.stringify(b.data || '')).join(' || ').slice(0, 6000);
+          if(round >= 3) break;
+          setLive('Thinking…');
+          const next = parsePlan(await aiAsk(planPrompt(), 'Manager says: ' + q + '\n\nWork done so far:' + trace + '\n\nNow reply with the JSON object: more steps if you still need data, otherwise {"steps":[],"say":"<final short answer with the real numbers>"}.'));
+          setLive('');
+          if(!next){ break; } plan = next; if(!(next.steps || []).length){ finalSay = String(next.say || ''); break; }
+        }
+        const head = finalSay ? '<div class="askSay">' + esc(finalSay) + '</div>' : '';
+        reply = head + htmls.map(h => '<div class="blk">' + h + '</div>').join('') || note('I could not find anything for that.');
+        speak = finalSay || speaks.join(' ');
+        const who = A.hist.slice(hl).reduce((s, h) => s.concat(h.who || []), []); A.hist.length = hl; A.hist.push({ q, who });
+      }
+    }catch(err){ console.error(err); reply = note(typeof aiErrText === 'function' ? aiErrText(err) : 'Something went wrong.'); speak = ''; }
+    A.msgs.pop(); addMsg({ html: reply }); A.busy = false; setSend();
+    if(speak && (A.voice.speak && (fromVoice || A.voice.hands))) say(speak);
+    else if(A.voice.hands) listen();
+  }
+
+  /* ---------- voice: listening and speaking ---------- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function setLive(t){ const l = document.getElementById('askLive'); if(l) l.textContent = t || ''; }
+  function listen(){
+    if(!SR){ toast('Voice typing needs Chrome or Edge'); return; }
+    if(A.voice.listening || A.busy) return; stopSpeak();
+    const r = new SR(); r.lang = A.voice.lang; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    let finalT = '';
+    r.onstart = () => { A.voice.listening = true; syncMic(); setLive('Listening…'); };
+    r.onresult = (e) => { let t = ''; for(let i = e.resultIndex; i < e.results.length; i++){ t += e.results[i][0].transcript; if(e.results[i].isFinal) finalT = t; } const inp = document.getElementById('askIn'); if(inp){ inp.value = t; setSend(); } setLive(t ? '' : 'Listening…'); };
+    r.onerror = (e) => { A.voice.listening = false; syncMic(); setLive(''); if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){ A.voice.hands = false; syncTg(); toast('Please allow the microphone for this site'); } };
+    r.onend = () => { A.voice.listening = false; syncMic(); setLive('');
+      const inp = document.getElementById('askIn'), t = (finalT || (inp ? inp.value : '')).trim();
+      if(t){ A.voice.fromVoice = true; ask(t); } else if(A.voice.hands && !A.busy) setTimeout(listen, 400); };
+    A.voice.rec = r; try{ r.start(); }catch(e){ A.voice.listening = false; syncMic(); }
+  }
+  function stopListen(){ try{ if(A.voice.rec) A.voice.rec.abort(); }catch(e){} A.voice.listening = false; syncMic(); setLive(''); }
+  function stopSpeak(){ try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){} }
+  function pickVoice(lang){ try{ const vs = speechSynthesis.getVoices(), base = lang.slice(0, 2); return vs.find(v => v.lang === lang && /natural|google|online/i.test(v.name)) || vs.find(v => v.lang === lang) || vs.find(v => v.lang.slice(0, 2) === base && /natural|google|online/i.test(v.name)) || vs.find(v => v.lang.slice(0, 2) === base) || null; }catch(e){ return null; } }
+  function say(text){
+    if(!('speechSynthesis' in window) || !A.voice.speak) { if(A.voice.hands) listen(); return; }
+    const ar = /[؀-ۿ]/.test(text), lang = ar ? 'ar-SA' : 'en-US', u = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').slice(0, 600));
+    u.lang = lang; const v = pickVoice(lang); if(v) u.voice = v; u.rate = 1.02;
+    u.onend = u.onerror = () => { if(A.voice.hands && !A.busy) setTimeout(listen, 350); };
+    try{ speechSynthesis.speak(u); }catch(e){}
+  }
+  function syncMic(){ const b = document.getElementById('askMic'); if(b) b.classList.toggle('on', !!A.voice.listening); }
+  function syncTg(){ const s = document.getElementById('askSpk'), h = document.getElementById('askHands'), l = document.getElementById('askLang'); if(s){ s.classList.toggle('on', A.voice.speak); s.title = A.voice.speak ? 'Voice answers are on' : 'Voice answers are off'; } if(h) h.classList.toggle('on', A.voice.hands); if(l) l.textContent = A.voice.lang === 'ar-SA' ? 'Arabic' : 'English'; }
+  function setSend(){ const b = document.getElementById('askSend'), i = document.getElementById('askIn'); if(b) b.disabled = A.busy || !(i && i.value.trim()); }
+
+  /* ---------- page ---------- */
+  const EX = ['Picks of Bishal in December', 'Top 10 operators this month', 'Who went on vacation last month and who came back?', 'How many VIP prayer mats in stock?', 'Show design Andalus', 'Who runs RVF 51?', 'Compare Bishal and Tusar this month'];
+  function welcome(){ return '<div class="askSay">Ask me about your factory data.</div><div class="askNote">Type or tap the microphone. I find the numbers in your own app data and show them here the same way the app does.</div><div class="askEx">' + EX.map(x => '<button type="button" data-ask-q="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>'; }
+  function askMount(){
+    if(document.getElementById('screen-ask')) return;
+    const s = document.createElement('section'); s.className = 'screen'; s.id = 'screen-ask';
+    s.innerHTML = `<div class="askWrap"><div class="askHead"><h2>Ask</h2><span class="sub">Your own assistant for your own data</span><div class="askTop">
+      <button type="button" class="askTg on" id="askSpk" title="Voice answers"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg></button>
+      <button type="button" class="askTg" id="askHands" title="Talk back and forth without pressing anything">Hands-free</button>
+      <button type="button" class="askTg" id="askLang" title="Language you speak">English</button>
+      <button type="button" class="askTg" id="askClr" title="Start a new chat">New chat</button></div></div>
+      <div class="askMsgs" id="askMsgs"></div>
+      <div class="askLive" id="askLive"></div>
+      <div class="askBar"><textarea id="askIn" class="askIn" rows="1" placeholder="Ask anything… or tap the microphone" autocomplete="off"></textarea>
+        <button type="button" class="askRound askMic" id="askMic" title="Speak" aria-label="Speak"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button>
+        <button type="button" class="askRound askSend" id="askSend" title="Send" aria-label="Send" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button></div></div>`;
+    const ref = document.getElementById('screen-mystatus'); (ref && ref.parentNode ? ref.parentNode : document.body).appendChild(s);
+    A.msgs = [{ html: welcome() }]; drawMsgs(); syncTg();
+    const inp = s.querySelector('#askIn');
+    inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; setSend(); });
+    inp.addEventListener('keydown', (e) => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); ask(inp.value); } });
+    s.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-ask-q],[data-ask-pin],[data-ask-open],[data-ask-zoom],#askMic,#askSend,#askSpk,#askHands,#askLang,#askClr'); if(!t) return;
+      if(t.dataset.askQ){ ask(t.dataset.askQ); return; }
+      if(t.dataset.askPin){ A.pin[t.dataset.askStr] = t.dataset.askPin; if(A.lastQ) ask(A.lastQ); return; }
+      if(t.dataset.askOpen){ if(typeof skShowDesign === 'function') skShowDesign(t.dataset.askOpen); return; }
+      if(t.dataset.askZoom){ if(typeof openLightbox === 'function') try{ openLightbox(t.src); }catch(x){} return; }
+      if(t.id === 'askMic'){ if(A.voice.listening) stopListen(); else { A.voice.fromVoice = true; listen(); } return; }
+      if(t.id === 'askSend'){ ask(inp.value); return; }
+      if(t.id === 'askSpk'){ A.voice.speak = !A.voice.speak; if(!A.voice.speak) stopSpeak(); syncTg(); return; }
+      if(t.id === 'askHands'){ A.voice.hands = !A.voice.hands; if(A.voice.hands){ A.voice.speak = true; A.voice.fromVoice = true; listen(); } else { stopListen(); stopSpeak(); } syncTg(); return; }
+      if(t.id === 'askLang'){ A.voice.lang = A.voice.lang === 'en-US' ? 'ar-SA' : 'en-US'; syncTg(); toast('Speaking language: ' + (A.voice.lang === 'ar-SA' ? 'Arabic' : 'English')); return; }
+      if(t.id === 'askClr'){ stopListen(); stopSpeak(); A.hist = []; A.pin = {}; A.msgs = [{ html: welcome() }]; drawMsgs(); return; }
+    });
+  }
+})();
+</script>
 <script>
 /* Alert page inside the app (admins): same header and menu as other pages; the page itself is the separate /alert/ page shown in a frame */
 PAGE_DEFS.alert = { label: 'Alert' };
