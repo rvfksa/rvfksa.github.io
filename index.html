@@ -33678,6 +33678,82 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     s.style.setProperty('--askL', Math.round(r.left + (parseFloat(cs.paddingLeft) || 0)) + 'px');
     s.style.setProperty('--askR', Math.round(window.innerWidth - r.right + (parseFloat(cs.paddingRight) || 0)) + 'px');
   }
+  /* ---------- free assistant: normal AI chat + tools that let it read the app's data (no scripted plan) ---------- */
+  const _S = (type, description, extra) => Object.assign({ type, description }, extra || {});
+  const _STR = (d) => _S('string', d), _ARR = (d, items) => _S('array', d, { items: items || { type: 'string' } });
+  const _WHERE = _ARR('Filters: [{field, op, value}]. op: eq ne gt gte lt lte contains like(fuzzy text, for names) in notin empty notempty. Dates are YYYY-MM-DD strings.', { type: 'object', properties: { field: { type: 'string' }, op: { type: 'string' }, value: { type: 'string' } }, required: ['field'] });
+  const _SHOW = { show: _S('boolean', 'true only if the manager asked to SEE the list/table on screen. Leave out when you only need the facts to answer.') };
+  const AGENT_TOOLS = [
+    { name: 'query', description: 'Read rows from any dataset of the app: filter, group, count, sum, sort. Use it for every question about the factory data (attendance, picks, vacations, people, tickets, stock, purchases, machines...). For counts use metrics with fn count.', properties: Object.assign({ dataset: _STR('dataset name'), where: _WHERE, group_by: _ARR('fields to group by'), metrics: _ARR('[{fn: count|sum|avg|min|max|distinct, field, as}]', { type: 'object', properties: { fn: { type: 'string' }, field: { type: 'string' }, as: { type: 'string' } } }), sort: { type: 'object', properties: { field: { type: 'string' }, dir: { type: 'string' } } }, limit: _S('integer', 'max rows'), columns: _ARR('fields to return'), from: _STR('start date YYYY-MM-DD (for datasets that need a period)'), to: _STR('end date YYYY-MM-DD'), title: _STR('short title') }, _SHOW), required: ['dataset'] },
+    { name: 'describe', description: 'See the fields of a dataset, or the values of one field, when unsure.', properties: { dataset: _STR('dataset name'), field: _STR('optional field'), from: _STR('start date'), to: _STR('end date') }, required: ['dataset'] },
+    { name: 'look', description: 'Open and READ a saved photo or PDF (passport, iqama, ticket, leave attachment, purchase document...). Choose the file with where on the files dataset (fields: source, owner, kind, file, date).', properties: { where: _WHERE, question: _STR('what to find inside the file') }, required: ['question'] },
+    { name: 'math', description: 'Exact arithmetic for any calculation.', properties: { expr: _STR('expression with numbers + - * / % ( ) round min max abs sqrt') }, required: ['expr'] },
+    { name: 'guide', description: 'Where something is in the app and how to use a page.', properties: { topic: _STR('what he wants to do or find') }, required: ['topic'] },
+    { name: 'person', description: 'Show a profile CARD of one person on screen. Only when he asks to see/open someone. For facts use query on employees.', properties: { name: _STR('name, or #id') }, required: ['name'] },
+    { name: 'design', description: 'Show a design CARD (photos, colours, machines) on screen. Only when he asks to see a design.', properties: { name: _STR('design name') }, required: ['name'] },
+    { name: 'machine', description: 'Show a machine CARD (what runs now, operators) on screen. Only when he asks to see a machine.', properties: { machine: _STR('e.g. RVF 51') }, required: ['machine'] },
+    { name: 'stock', description: 'Show finished-goods stock cards on screen. Only when he asks to see stock; for numbers use query on stock_items.', properties: { group: _STR('vip|carpet|upholstery|2nd'), name: _STR('item name'), design: _STR('design'), colour: _STR('colour'), size: _STR('size') } }
+  ].map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: { type: 'object', properties: t.properties, required: t.required || [] } } }));
+  function agentPrompt(spoken){
+    const t = new Date(), dn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][t.getDay()];
+    return 'You are the personal AI assistant of the manager of Riyadh Velvet Factory (KSA). Talk like a smart, friendly colleague, the way Gemini or ChatGPT does: understand what he really means (he may make spelling mistakes, and speech recognition may mangle names), and answer exactly what he asked, in his language. You can talk about anything, not only the factory.\n'
+      + 'You also have tools to read the factory\'s own app data. Whenever a question needs the factory\'s data, look it up yourself with the tools, as many times as you need, and base every fact and number on what the tools return, never guess. If one search finds nothing, try other spellings or other datasets before saying it is not there.\n'
+      + 'Today is ' + todayStr() + ' (' + dn + '). Show dates to him as DD-MM-YYYY; in tool filters use YYYY-MM-DD. "last month", "yesterday" etc. mean exact dates from today.'
+      + (spoken ? '\nThis message was spoken: answer in one or two short natural sentences, no lists or symbols.' : '')
+      + '\n\nDatasets you can query (field names are exact; use describe if unsure):\n' + Object.keys(DS).map(k => '- ' + k + ': ' + String(DS[k].about || '').slice(0, 520) + (DS[k].fields ? ' | fields: ' + DS[k].fields : '')).join('\n')
+      + '\nemployees fields: id, name, role, department, position, shift, machines, status (On the job / Vacation / Exited...), joined, exit_date, years_service, basic_salary, overtime_rate, type, sponsor_company, home_country, supervisor, birth_date, passport_expiry, passport_location, phone. People who left are in employees with status Exited. vacations fields: name, department, employee_id, last_work, vacation_from, vacation_to, back_to_work, days, for_year, money, ticket, note. stock_items fields: code, item, group, design, colour, size, thickness, available, unit, pieces. picks_daily (give from/to): operator, operator_id, department, shift, date, machine, picks, stopped_hours.';
+  }
+  async function aiChat(messages, tools, noTools){
+    const c = await aiLoadConn();
+    if(!c.baseUrl || !c.model) throw new Error('NOT_SET');
+    if(!c.key && /api\.(groq|openai)\.com|generativelanguage\.googleapis\.com/.test(c.baseUrl)) throw new Error('NO_KEY');
+    const headers = { 'Content-Type': 'application/json' }; if(c.key) headers.Authorization = 'Bearer ' + c.key;
+    const gem = /generativelanguage/.test(c.baseUrl);
+    const body = { model: c.model, temperature: 0.4, max_tokens: gem ? 4000 : 1800, messages };
+    if(!noTools){ body.tools = tools; body.tool_choice = 'auto'; }
+    if(/gpt-oss|o\d|gemini|gpt-5/i.test(c.model)) body.reasoning_effort = 'low';
+    for(let attempt = 0; attempt < 3; attempt++){
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40000); let res;
+      try{ res = await fetch(c.baseUrl.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers, signal: ctl.signal, body: JSON.stringify(body) }); }
+      catch(err){ clearTimeout(t); throw new Error(err.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK'); }
+      clearTimeout(t); let j = null; try{ j = await res.json(); if(Array.isArray(j)) j = j[0]; }catch(e){}
+      if(!res.ok){
+        const m = (j && j.error && (j.error.message || j.error)) || '';
+        if(res.status === 400){ if(body.reasoning_effort){ delete body.reasoning_effort; continue; } if(body.tools && !messages.some(x => x.role === 'tool')) throw new Error('NOTOOLS'); }
+        if((res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504) && attempt < 2){ await new Promise(r => setTimeout(r, 1500 + attempt * 1500)); continue; }
+        if(res.status === 429 && attempt < 2){ let w = Number(res.headers.get('retry-after')) || 0; const mm = /try again in ([0-9.]+)\s*(ms|s)/i.exec(String(m)); if(!w && mm) w = mm[2] === 'ms' ? Number(mm[1]) / 1000 : Number(mm[1]); w = Math.min(Math.max(w + 0.5, 2), 20); await new Promise(r => setTimeout(r, w * 1000)); continue; }
+        const er = new Error(res.status === 401 || res.status === 403 ? 'KEY' : res.status === 429 ? 'LIMIT' : 'HTTP'); er.detail = String(m).slice(0, 200); throw er;
+      }
+      const msg = j && j.choices && j.choices[0] && j.choices[0].message; if(!msg) throw new Error('EMPTY'); return msg;
+    }
+    throw new Error('HTTP');
+  }
+  async function agentRun(q, wi){
+    const spoken = !!(A.vm || A.voice.fromVoice);
+    const msgs = [{ role: 'system', content: agentPrompt(spoken) }];
+    A.hist.slice(-8).forEach(h => { if(h && h.q){ msgs.push({ role: 'user', content: h.q }); if(h.a) msgs.push({ role: 'assistant', content: h.a }); } });
+    msgs.push({ role: 'user', content: q + shortList(q) });
+    const shown = []; let final = '';
+    const paint = (think) => { A.msgs[wi] = { html: (final ? '<div class="askSay">' + fmt(final) + '</div>' : '') + shown.map(h => '<div class="blk">' + h + '</div>').join(''), think, say: final }; drawMsgs(); };
+    for(let round = 0; round < 9; round++){
+      const m = await aiChat(msgs, AGENT_TOOLS, round >= 8), calls = m.tool_calls || [];
+      if(!calls.length){ final = String(m.content || '').trim(); break; }
+      msgs.push(m);
+      for(const tc of calls){
+        const name = tc.function && tc.function.name; let args = {}; try{ args = JSON.parse(tc.function.arguments || '{}'); }catch(e){}
+        let out; const fn = TOOLS[name];
+        try{ out = fn ? await fn(args) : { data: 'Unknown tool ' + name }; }catch(e){ console.error('Ask tool failed', name, e); out = { data: 'The tool failed: ' + e.message }; }
+        const card = /^(person|design|machine|stock)$/.test(name);
+        if(out && out.html && (args.show || card) && shown.indexOf(out.html) < 0) shown.push(out.html);
+        const res = out && out.data != null ? (typeof out.data === 'string' ? out.data : JSON.stringify(out.data)) : String((out && out.speak) || 'done');
+        msgs.push({ role: 'tool', tool_call_id: tc.id, name, content: res.slice(0, 14000) });
+      }
+      paint(true);
+    }
+    if(!final) final = 'Sorry, I could not finish that. Please ask again.';
+    paint(false);
+    return { say: final };
+  }
   async function ask(q){
     q = String(q || '').trim(); if(!q || A.busy) return;
     A.busy = true; stopSpeak(); const fromVoice = A.voice.fromVoice; A.voice.fromVoice = false; A.lastQ = q;
@@ -33686,7 +33762,10 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     let speak = '';
     try{
       if(!(state.users && state.users.length)) state.users = await window.__db.listUsersOnce();
-      const hl = A.hist.length; let plan = await makePlan(q); A.lastPlan = plan;
+      const hl = A.hist.length; let ag = null;
+      if(!A.noTools){ try{ ag = await agentRun(q, wi); }catch(e){ if(String(e.message) === 'NOTOOLS') A.noTools = true; else throw e; } }
+      if(ag){ speak = ag.say; A.hist.push({ q, who: [] }); }
+      else { let plan = await makePlan(q); A.lastPlan = plan;
       if(!plan){ A.msgs[wi] = { html: note('I could not understand that. Please try again in other words.') }; }
       else if(!(plan.steps || []).length){ speak = plan.say || 'You can ask me about people, picks, vacations, stock, designs or machines.'; A.msgs[wi] = { html: '<div class="askSay">' + fmt(speak) + '</div>', say: speak }; }
       else {
@@ -33708,8 +33787,9 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
         if(A.vm && !finalSay){ try{ const t = await askAI('You are a friendly, smart female voice assistant for a factory manager. Reply as JSON {"say":"..."}. Speak naturally and warmly in 1 to 3 short sentences, like a person talking, not reading a table. Use only the facts in the data and write the names exactly as they appear in the data. Mention the key numbers. Same language as the manager. No lists, no symbols.', 'Manager asked: ' + q + '\nData found: ' + allData.join(' | ').slice(0, 3500)); const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if(j.say){ speak = String(j.say); finalSay = speak; paint(false); } }catch(e){} }
         const who = A.hist.slice(hl).reduce((s, h) => s.concat(h.who || []), []); A.hist.length = hl; A.hist.push({ q, who });
       }
+      }
     }catch(err){ console.error(err); A.msgs[wi] = { html: note((typeof aiErrText === 'function' ? aiErrText(err) : 'Something went wrong.') + (err && err.message === 'LIMIT' && err.detail ? ' (' + err.detail.slice(0, 160) + ')' : '')) }; speak = ''; }
-    drawMsgs(); A.busy = false; syncGo(); try{ if(A.msgs[wi] && !A.msgs[wi].wait){ hRecord(q, A.msgs[wi]); const lh = A.hist[A.hist.length - 1], ans = plainOf(A.msgs[wi]).slice(0, 350); if(lh && lh.q === q) lh.a = ans; else A.hist.push({ q, who: [], a: ans }); } }catch(e){ console.error(e); }
+    drawMsgs(); A.busy = false; syncGo(); try{ if(A.msgs[wi] && !A.msgs[wi].wait){ hRecord(q, A.msgs[wi]); const lh = A.hist[A.hist.length - 1], ans = plainOf(A.msgs[wi]).slice(0, 700); if(lh && lh.q === q) lh.a = ans; else A.hist.push({ q, who: [], a: ans }); } }catch(e){ console.error(e); }
     if(A.vm){ if(speak){ vmSet('talk', speak); say(speak, () => vmLoop()); } else vmLoop(); return; }
     if(speak && (A.voice.speak || fromVoice)) say(speak);
   }
@@ -33884,7 +33964,7 @@ Prefer the specialised tools (person, picks, compare, vacations, stock, design, 
     box.innerHTML = list.map(c => { const d = new Date(c.ts), ds = d.toDateString(), lab = ds === today ? 'Today' : ds === yest ? 'Yesterday' : dateToStr(d).split('-').reverse().join('-'); const head = lab !== last ? '<div class="hDay">' + lab + '</div>' : ''; last = lab; return head + '<div class="hRow"><button type="button" class="hOpen" data-hopen="' + esc(c.id) + '"><b>' + esc(c.title) + '</b><span>' + esc(((c.m[c.m.length - 1] || {}).a || '').slice(0, 70)) + '</span></button><button type="button" class="hDel" data-hdel="' + esc(c.id) + '" aria-label="Delete">×</button></div>'; }).join('');
   }
   function hOpen(id){
-    const c = hAll().find(x => x.id === id); if(!c) return; stopSpeak(); A.cur = c.id; A.pin = {}; A.hist = c.m.map(x => ({ q: x.q, who: [] }));
+    const c = hAll().find(x => x.id === id); if(!c) return; stopSpeak(); A.cur = c.id; A.pin = {}; A.hist = c.m.map(x => ({ q: x.q, who: [], a: String(x.a || '').replace(/\*\*/g, '').slice(0, 700) }));
     A.msgs = []; c.m.forEach(x => { A.msgs.push({ u: x.q }); A.msgs.push({ html: '<div class="askSay">' + fmt(x.a || '…') + '</div>', say: x.a }); }); drawMsgs(); hShow(false);
   }
   function hShow(on){ const w = document.querySelector('#screen-ask .askWrap'); if(!w) return; w.classList.toggle('hist', !!on); if(on){ hRender(); hSync().then(hRender); } else { fit(); const sc = document.getElementById('askScroll'); if(sc) sc.scrollTop = sc.scrollHeight; } }
