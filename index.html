@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261207-152015">
+<meta name="rvf-build" content="20261213-075800">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -9378,14 +9378,14 @@ $('fileInput').addEventListener('change', (e) => {
 // Firestore rejects any single document over ~1MB. A raw phone photo, even resized,
 // can occasionally still land close to that once base64-encoded. This shrinks in
 // steps until it's safely under the limit, so a save never silently fails on photo size.
-function compressImageSafe(file, maxChars){
+function compressImageSafe(file, maxChars, steps){
   const MAX_CHARS = maxChars || 300000; // ~300KB of base64 — a user doc can hold an iqama AND passport attachment together, so keep each one lean
   return new Promise((resolve, reject) => {
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
     img.onload = () => {
       URL.revokeObjectURL(objectUrl); // release the original photo from memory as soon as it's decoded — no need to hold onto it any longer
-      const attempts = [ [900, 0.68], [700, 0.6], [560, 0.5], [420, 0.42] ];
+      const attempts = steps || [ [900, 0.68], [700, 0.6], [560, 0.5], [420, 0.42] ];
       let result = null;
       for(const [maxDim, quality] of attempts){
         let w = img.width, h = img.height;
@@ -23747,7 +23747,7 @@ function tkChange(e){
   if(el.dataset.tkFile){ tkFilesChosen(el); }
 }
 async function tkReadFile(file){
-  if(/^image\//.test(file.type)) return await compressImageSafe(file);
+  if(/^image\//.test(file.type)) return await compressImageSafe(file, 900000, [ [2200, 0.9], [1800, 0.85], [1500, 0.8], [1300, 0.74], [1100, 0.66], [900, 0.6] ]);   // tickets and screenshots keep their small print readable
   if(file.type === 'application/pdf'){
     if(file.size > 600 * 1024) throw new Error('That PDF is bigger than 600 KB. Please take a screenshot of it instead.');
     return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
