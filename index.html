@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261213-075800">
+<meta name="rvf-build" content="20261213-092800">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -28458,9 +28458,20 @@ function hfDraftApply(){   // show unsaved edits live
   if(!hfDraft) return; const fm = hfForm(), o = HF.cfg.over; o[fm.id] = o[fm.id] || { v: {} }; o[fm.id].v = o[fm.id].v || {};
   const x = o[fm.id].v[hfUI.vk] = o[fm.id].v[hfUI.vk] || {}; Object.assign(x, hfDraft);
 }
+function hfAutoReq(id){   // the person's latest vacation request fills the start date, the days and the return date, so nothing is typed twice
+  if(!window.__db || !window.__db.listLeaveScope) return;
+  window.__db.listLeaveScope(id, false).then(all => {
+    const u = hfEmp(); if(!u || u.loginId !== id || hfUI.rq || hfUI.val.from) return;
+    const rs = (all || []).filter(r => r.employeeId === id && !/sick|exit/i.test(r.type || '')).sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0));
+    hfUI.rqs = rs; const r = rs.find(x => x.status !== 'rejected' && x.from); if(!r) { hfBar(); hfDet(); return; }
+    hfUI.rq = { id: r._id, status: r.status }; hfUI.val.from = r.from || ''; hfUI.val.days = (typeof vacCalcDays === 'function' ? vacCalcDays(r.from, r.to) : '') || ''; delete hfUI.val.ret;
+    const m = /^Early vacation:\s*(.*?)(?:\s*\(year [^)]*\))?$/i.exec(r.reason || ''); if(m && m[1]) hfUI.val.reason = m[1];
+    hfBar(); hfDet(); hfDraw();
+  }).catch(() => {});
+}
 function hfPersonChosen(val){
   const id = hrEmpFromLabel(val); if(!id) return false; const fm = hfForm(), d = hfVar(fm, hfUI.vk), multi = !!(d.multi || fm.card === 'rep');
-  if(multi){ if(!hfUI.pick.includes(id)) hfUI.pick.push(id); } else { if(hfUI.pick[0] !== id){ hfUI.who = {}; hfUI.rq = null; hfUI.rqs = null; delete hfUI.val.from; delete hfUI.val.to; delete hfUI.val.days; delete hfUI.val.ret; } hfUI.pick = [id]; hfVacLoad(id); }
+  if(multi){ if(!hfUI.pick.includes(id)) hfUI.pick.push(id); } else { if(hfUI.pick[0] !== id){ hfUI.who = {}; hfUI.rq = null; hfUI.rqs = null; delete hfUI.val.from; delete hfUI.val.to; delete hfUI.val.days; delete hfUI.val.ret; } hfUI.pick = [id]; hfVacLoad(id); if(fm.id === 'vac') hfAutoReq(id); }
   const u = hrFind(id), nat = ((u && u.profile) || {}).homeCountry || '';
   if((fm.id === 'fexit' || fm.id === 'cert') && fm.v.rc) hfUI.vk = /filip|philipp/i.test(nat) ? 'rc' : 'std';   // Filipino staff go with the Royal Crown wording
   return true;
