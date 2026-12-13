@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261213-132500">
+<meta name="rvf-build" content="20261213-143000">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -4717,6 +4717,9 @@ table.a2T td .a2In{ width:100%; min-width:36px; }
 .hv.hx.c .hvP{margin:0 0 7px;font-size:11.5px;line-height:1.55}
 .hv.hx.c .hfG{margin:6px 0 8px}
 .hv.hx.c .hxSg{margin-top:6px}.hx.c .hxSg .hvSgl{padding-top:32px}.hx.c .hfTt{font-size:16px}.hx.c .hvP{margin:0 0 5px;font-size:11.2px;line-height:1.5}.hx.c .hxSg .hvTh{bottom:22px;width:50px;height:46px}
+
+/* blanks to write by hand: enough room */
+.hv .hfU.E{min-width:150px}.hv .hfU.L.E{min-width:300px}
 
 /* lighter vacation paper */
 .hv{flex:1;display:flex;flex-direction:column;min-height:0}
@@ -28411,7 +28414,8 @@ function hfPaper(){
 function hfRender(){
   const b = $('hrBody'); if(!b) return;
   if(!HF.loaded && !HF.busy){ HF.busy = true; b.innerHTML = '<div class="hrEmpty">Loading forms...</div>'; hfLoad().then(() => { HF.busy = false; if(hrUI.tab === 'forms') hfRender(); }).catch(() => { HF.busy = false; HF.loaded = true; if(hrUI.tab === 'forms') hfRender(); }); return; }
-  const fm = hfForm(); if(!fm.v[hfUI.vk]) hfUI.vk = Object.keys(fm.v)[0];
+  const fm = hfForm(); if(!hfUI.vk && hfEmp()) hfUI.vk = hfNatVar(fm);
+  if(!fm.v[hfUI.vk]) hfUI.vk = Object.keys(fm.v)[0];
   if(hfUI.cp < 0 || hfUI.cp >= fm.cps.length) hfUI.cp = hfCps(fm);
   const list = Object.entries(HF_G).map(([g, n]) => `<div class="hfGn">${n}</div>` + HF_FORMS.filter(f => f.g === g).map(f => `<button type="button" data-hf="pick" data-v="${f.id}" class="${f.id === fm.id ? 'on' : ''}">${hfE(f.name)}</button>`).join('')).join('');
   b.innerHTML = `<div class="hfWrap"><nav class="hfList">${list}</nav><div class="hfMain"><select class="hfSel" data-hf="formsel" aria-label="Form">${Object.entries(HF_G).map(([g, n]) => `<optgroup label="${n}">` + HF_FORMS.filter(f => f.g === g).map(f => `<option value="${f.id}" ${f.id === fm.id ? 'selected' : ''}>${hfE(f.name)}</option>`).join('') + '</optgroup>').join('')}</select><div id="hfBar"></div><div id="hfDet"></div><div id="hfEd"></div><div class="hfStage" id="hfStage"><div class="hfBox" id="hfBox"><div id="hfPaper"></div></div></div></div></div>`;
@@ -28428,7 +28432,7 @@ function hfBar(){
   const vac = d.kind === 'vac' && hfUI.fill, emp = !!hfEmp();
   const ftIc = `<button type="button" class="hfIb${hfUI.ft === false ? '' : ' on'}" data-hf="ft" title="Footer: form name and page" aria-label="Footer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 16h16"/></svg></button>`;
   const thIc = d.kind ? `<button type="button" class="hfIb${hfUI.thumb === false ? '' : ' on'}" data-hf="thumb" title="Thumbprint boxes" aria-label="Thumbprint boxes"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5" stroke-dasharray="3 2.5"/><ellipse cx="12" cy="12" rx="4" ry="5"/><ellipse cx="12" cy="12" rx="1.6" ry="2.4"/></svg></button>` : '';
-  const tools = (fm.card ? '' : ftIc) + thIc + ib('pdf', 'down', 'Download PDF') + ib('edit', 'contract', hfUI.edit ? 'Close editor' : 'Edit the wording') + (vac ? ib('rqload', 'search', 'Use an existing request', !emp || hfUI.rqs) + ib('rqsend', 'plane', 'Send to Requests', !emp || !!hfUI.rq) : '');
+  const tools = (fm.card ? '' : ftIc) + thIc + ib('pdf', 'down', 'Download PDF') + (HX_SET.includes(fm.id) ? `<button type="button" class="btn btn-ghost btn-sm" data-hf="pdfset" title="One PDF with Resignation, Final exit, Certificate of release and Clearance" ${emp ? '' : 'disabled'}>Download all 4</button>` : '') + ib('edit', 'contract', hfUI.edit ? 'Close editor' : 'Edit the wording') + (vac ? ib('rqload', 'search', 'Use an existing request', !emp || hfUI.rqs) + ib('rqsend', 'plane', 'Send to Requests', !emp || !!hfUI.rq) : '');
   $('hfBar').innerHTML = `<div class="hfRow">
     ${noEmp ? '<div class="hfGrow"></div>' : `<div class="hfFld hfGrow"><label>${multi ? 'Employees' : 'Employee'}</label><div class="hfPick">${chips}<input type="text" list="hfEmpList" data-hf="emp" placeholder="${hfUI.pick.length && (!multi || hfUI.pick.length >= max) ? '' : (multi ? 'Add a person (name or ID)' : 'Type a name or ID')}" ${hfUI.pick.length >= max ? 'disabled' : ''}><datalist id="hfEmpList">${ppl.map(x => `<option value="${hfE(hrEmpLabel(x))}"></option>`).join('')}</datalist></div></div>`}
     ${d.kind && hfUI.fill ? `<div class="hfPills">${hfVacPills(d)}</div>` : ''}<div class="hfTools">${tools}</div>
@@ -28497,6 +28501,26 @@ function hfAutoReq(id){   // the person's latest vacation request fills the star
     hfBar(); hfDet(); hfDraw();
   }).catch(() => {});
 }
+const HX_SET = ['resg', 'fexit', 'cert', 'clr'];   // the exit papers that go together
+function hfNatVar(fm, u){   // Filipino staff go with the Royal Crown wording; everyone else with the standard wording
+  u = u || hfEmp(); if(!u || !(fm.id === 'fexit' || fm.id === 'cert') || !fm.v.rc) return '';
+  return /filip|philipp/i.test(((u.profile || {}).homeCountry) || '') ? 'rc' : 'std';
+}
+async function hfPdfSet(){
+  const u = hfEmp(); if(!u){ toast('Choose the employee first'); return; }
+  const keep = { id: hfUI.id, vk: hfUI.vk, cp: hfUI.cp }, pages = [];
+  try{
+    for(const id of HX_SET){
+      const fm = hfForm(id); hfUI.id = id; hfUI.vk = hfNatVar(fm, u) || Object.keys(fm.v)[0]; hfUI.cp = 0;   // one copy of each paper on its own page
+      let html = hfPaper().replace(/^<div class="hfPg/, '<div data-hfpdf="1" class="hfPg');
+      const br = hfBrand(); if(br && /^data:image\/svg/.test(br) && html.indexOf(br) >= 0){ const png = await hfSvgPng(br); if(png) html = html.split(br).join(png); }
+      pages.push('<div style="width:760px;height:1075px;overflow:hidden;background:#ffffff;">' + html + '</div>');
+    }
+  } finally { hfUI.id = keep.id; hfUI.vk = keep.vk; hfUI.cp = keep.cp; }
+  await Promise.all((pages.join('').match(/src="data:image[^"]+"/g) || []).slice(0, 6).map(m => new Promise(r => { const im = new Image(); im.onload = im.onerror = () => r(); im.src = m.slice(5, -1); }))).catch(() => {});
+  const ok = await rvfMakePdf(pages, ('exit-papers-' + u.loginId + '-' + rvfDateStamp()).replace(/[^\w\-]+/g, '-').toLowerCase() + '.pdf', { format: 'a4', m: 0 });
+  if(ok !== false) toast('PDF downloaded: all 4 exit papers');
+}
 function hfPersonChosen(val){
   const id = hrEmpFromLabel(val); if(!id) return false; const fm = hfForm(), d = hfVar(fm, hfUI.vk), multi = !!(d.multi || fm.card === 'rep');
   if(multi){ if(!hfUI.pick.includes(id)) hfUI.pick.push(id); } else { if(hfUI.pick[0] !== id){ hfUI.who = {}; hfUI.rq = null; hfUI.rqs = null; delete hfUI.val.from; delete hfUI.val.to; delete hfUI.val.days; delete hfUI.val.ret; } hfUI.pick = [id]; hfVacLoad(id); if(fm.id === 'vac') hfAutoReq(id); }
@@ -28527,6 +28551,7 @@ document.addEventListener('click', (e) => {
     case 'hdr': hfUI.hdr = v; hfBar(); hfDraw(); break;
     case 'unpick': hfUI.pick = hfUI.pick.filter(x => x !== v); hfBar(); hfDet(); hfDraw(); break;
     case 'pdf': hfPdf(); break;
+    case 'pdfset': hfPdfSet(); break;
     case 'edit': hfUndo(); hfUI.edit = !hfUI.edit; hfSnap = JSON.stringify(HF.cfg); hfBar(); hfEd(); hfDraw(); break;
     case 'tok': { const t = document.querySelector('[data-hf="etx"]'); if(t){ const s = t.selectionStart || t.value.length; t.value = t.value.slice(0, s) + '[' + v + ']' + t.value.slice(s); t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); } break; }
     case 'sigdel': { const d = hfVar(fm, hfUI.vk), sg = (d.sig || []).slice(); sg.splice(+el.dataset.i, 1); hfDraft = Object.assign(hfDraft || {}, { sig: sg.length ? sg : ['emp'] }); hfDraftApply(); hfEd(); hfDraw(); break; }
