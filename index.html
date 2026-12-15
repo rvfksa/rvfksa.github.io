@@ -36882,7 +36882,7 @@ function bzMount(page){
     const m = document.createElement('div'); m.id = 'bzModal'; m.className = 'hrModal'; m.innerHTML = '<div class="hrSheet bzSheet" id="bzSheet"></div>';
     m.addEventListener('mousedown', (e) => { m._dn = e.target === m; }); m.addEventListener('click', (e) => { if(e.target === m && m._dn) bzClose(); });
     document.body.appendChild(m);
-    const fi = document.createElement('input'); fi.type = 'file'; fi.id = 'bzFile'; fi.accept = 'image/*,application/pdf'; fi.style.display = 'none'; document.body.appendChild(fi);
+    const fi = document.createElement('input'); fi.type = 'file'; fi.id = 'bzFile'; fi.accept = 'image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip'; fi.style.display = 'none'; document.body.appendChild(fi);
     fi.addEventListener('change', () => bzFilePicked(fi));
   }
 }
@@ -37028,7 +37028,7 @@ function histHtml(r){
   return `<div class="hrLabel">History</div><div class="bzHist">${rows.map(h => `<div><span>${tOf(h.at)}</span> ${E(h.by)} &middot; ${E(h.tx)}</div>`).join('')}</div>${n > 1 ? `<div class="bzPg"><button type="button" class="iconBtn" data-bz="hp" data-v="-1" ${pg <= 0 ? 'disabled' : ''}>&lsaquo;</button><span>${pg + 1} / ${n}</span><button type="button" class="iconBtn" data-bz="hp" data-v="1" ${pg >= n - 1 ? 'disabled' : ''}>&rsaquo;</button></div>` : ''}`;
 }
 function filesFor(r, slot){ return (r.docs || []).filter(d => d.slot === slot); }
-function fileRow(r, d){ return `<div class="bzFile"><span class="bzFi">${svg('file', 13)}</span><a href="#" data-bz="view" data-ref="${E(d.ref)}" data-name="${E(d.name)}">${E(d.name)}</a><span class="bzDim">${fmtDate(dOf(d.at))} &middot; ${E(d.by)}</span><button type="button" class="iconBtn bzTiny" data-bz="delf" data-did="${d.id}" title="Delete file">${svg('trash', 13)}</button></div>`; }
+function fileRow(r, d){ return `<div class="bzFile"><span class="bzFi">${svg('file', 13)}</span><a href="#" data-bz="view" data-ref="${E(d.ref)}" data-did="${d.id}" data-name="${E(d.name)}">${E(d.name)}</a><span class="bzDim">${fmtDate(dOf(d.at))} &middot; ${E(d.by)}</span><button type="button" class="iconBtn bzTiny" data-bz="delf" data-did="${d.id}" title="Delete file">${svg('trash', 13)}</button></div>`; }
 function docSlot(t, r, s, dk){
   const slot = s.k + '.' + dk.k, F = filesFor(r, slot), gen = dk.gen && (r.gen || {})[dk.gen];
   const status = F.length ? `<span class="bzChip ok">Uploaded</span>` : (gen ? `<span class="bzChip ok">Prepared</span>` : `<span class="bzChip warn">Missing</span>`);
@@ -37135,25 +37135,28 @@ async function saveForm(){
 }
 
 /* ---------- files ---------- */
-async function bzReadFile(file){
-  if(/^image\//.test(file.type)) return await compressImageSafe(file, 900000, [[2200, .9], [1800, .85], [1500, .8], [1300, .74], [1100, .66], [900, .6]]);
-  if(file.type === 'application/pdf'){
-    if(file.size > 700 * 1024) throw new Error('That PDF is bigger than 700 KB. Please make it smaller or take photos of the pages.');
-    return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-  }
-  throw new Error('Please choose a photo or a PDF.');
+async function bzReadFile(file){   // files are kept exactly as they are, nothing is compressed
+  if(file.size > 25 * 1024 * 1024) throw new Error('That file is bigger than 25 MB.');
+  return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
 }
+const BZ_CHUNK = 700000;   // one small database document holds up to about 1 MB, so a big file is stored in parts
+async function bzStore(dataUrl){
+  const parts = []; for(let i = 0; i < dataUrl.length; i += BZ_CHUNK) parts.push(await window.__db.savePhotoBlob(dataUrl.slice(i, i + BZ_CHUNK)));
+  return parts;
+}
+async function bzUnstore(d){ for(const id of (d.parts && d.parts.length ? d.parts : (d.ref ? [d.ref] : []))){ try{ await window.__db.deletePhotoBlob(id); }catch(e){} } }
 async function bzFilePicked(el){
   const f = (el.files || [])[0]; el.value = ''; const P = BZ.pend; BZ.pend = null; if(!f || !P || !requireDb()) return;
   try{
-    toast('Uploading…'); const data = await bzReadFile(f), ref = await window.__db.savePhotoBlob(data), d = { id: uid(), slot: P.slot, c: P.c, name: f.name, ref, at: Date.now(), by: me() };
+    toast('Uploading…'); const data = await bzReadFile(f), parts = await bzStore(data), d = { id: uid(), slot: P.slot, c: P.c, name: f.name, ref: parts[0], parts, size: f.size, type: f.type || '', at: Date.now(), by: me() };
     await bzMut(P.t, P.id, (x) => { x.docs = (x.docs || []).concat([d]); addHist(x, 'File added: ' + P.c); });
     toast('Saved');
   }catch(e){ console.error(e); toast(e && e.message && !/Firebase|NOT_CONFIGURED/.test(e.message) ? e.message : 'Could not upload. Check your connection.'); }
 }
-async function viewFile(ref, name){
+async function viewFile(ref, name, did){
   try{
-    const data = await window.__db.getPhotoBlob(ref); if(!data){ toast('File not found'); return; }
+    const r = find(BZ.m.t || 'party', BZ.m.id || BZ.m.p), d = r && (r.docs || []).find(x => x.id === did), ids = d && d.parts && d.parts.length ? d.parts : [ref];
+    let data = ''; for(const id of ids){ const c = await window.__db.getPhotoBlob(id); if(!c){ toast('File not found'); return; } data += c; }
     const b = await (await fetch(data)).blob(), u = URL.createObjectURL(b), w = window.open(u, '_blank');
     if(!w){ const a = document.createElement('a'); a.href = u; a.download = name || 'file'; a.click(); }
     setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -37238,18 +37241,18 @@ const ACT = {
     try{ await bzMut(t, id, (x) => { x.done = x.done || {}; if(was){ delete x.done[key]; addHist(x, 'Taken back: ' + (item ? item.l : key)); } else { x.done[key] = { at: Date.now(), by: me() }; addHist(x, (item ? item.l : key) + ' done'); } }); }catch(e){ console.error(e); toast('Could not save. Check your connection.'); }
   },
   addf(el){ BZ.pend = { t: BZ.m.t || 'party', id: BZ.m.id || BZ.m.p, slot: el.dataset.slot, c: el.dataset.c }; $('bzFile').click(); },
-  view(el, e){ e.preventDefault(); viewFile(el.dataset.ref, el.dataset.name); },
+  view(el, e){ e.preventDefault(); viewFile(el.dataset.ref, el.dataset.name, el.dataset.did); },
   async delf(el){
     const { t, id } = BZ.m, tt = t || 'party', rid = id || BZ.m.p, r = find(tt, rid), d = (r.docs || []).find(x => x.id === el.dataset.did); if(!d || !confirm('Delete the file "' + d.name + '"? This cannot be undone.')) return;
-    try{ await bzMut(tt, rid, (x) => { x.docs = (x.docs || []).filter(y => y.id !== d.id); addHist(x, 'File deleted: ' + d.name); }); try{ await window.__db.deletePhotoBlob(d.ref); }catch(e){} toast('File deleted'); }catch(e){ console.error(e); toast('Could not delete. Check your connection.'); }
+    try{ await bzMut(tt, rid, (x) => { x.docs = (x.docs || []).filter(y => y.id !== d.id); addHist(x, 'File deleted: ' + d.name); }); await bzUnstore(d); toast('File deleted'); }catch(e){ console.error(e); toast('Could not delete. Check your connection.'); }
   },
   gen(el){ bzGenerate(el.dataset.g); },
   async fu(){ const { t, id } = BZ.m, d = $('bzFuD').value, tx = $('bzFuT').value.trim(); try{ await bzMut(t, id, (x) => { x.fu = d ? { d, t: tx } : null; addHist(x, d ? 'Follow-up set for ' + fmtDate(d) + (tx ? ': ' + tx : '') : 'Follow-up cleared'); }); toast('Saved'); }catch(e){ toast('Could not save. Check your connection.'); } },
   async fudone(){ const { t, id } = BZ.m; try{ await bzMut(t, id, (x) => { addHist(x, 'Follow-up done' + (x.fu && x.fu.t ? ': ' + x.fu.t : '')); x.fu = null; }); }catch(e){ toast('Could not save. Check your connection.'); } },
   async cancel(){ const { t, id } = BZ.m; if(!confirm('Cancel this? It stays in the list under Cancelled and can be reopened.')) return; try{ await bzMut(t, id, (x) => { x.st = 'cancelled'; addHist(x, 'Cancelled'); }); }catch(e){ toast('Could not save. Check your connection.'); } },
   async reopen(){ const { t, id } = BZ.m; try{ await bzMut(t, id, (x) => { delete x.st; addHist(x, 'Reopened'); }); }catch(e){ toast('Could not save. Check your connection.'); } },
-  async del(){ const { t, id } = BZ.m, r = find(t, id); if(!confirm('Delete ' + r.no + ' and its history for good? This cannot be undone. Files kept in it will also be removed.')) return; try{ for(const d of (r.docs || [])){ try{ await window.__db.deletePhotoBlob(d.ref); }catch(e){} } await window.__db.bzDel(id); bzClose(); toast('Deleted'); }catch(e){ toast('Could not delete. Check your connection.'); } },
-  async delp(){ const p = find('party', BZ.m.p); const used = BZ.D.ord.concat(BZ.D.po, BZ.D.shp).some(o => o.party === p.docId); if(used){ toast('This has orders. Cancel or delete them first.'); return; } if(!confirm('Delete ' + p.name + ' for good? This cannot be undone.')) return; try{ for(const d of (p.docs || [])){ try{ await window.__db.deletePhotoBlob(d.ref); }catch(e){} } await window.__db.bzDel(p.docId); bzClose(); toast('Deleted'); }catch(e){ toast('Could not delete. Check your connection.'); } },
+  async del(){ const { t, id } = BZ.m, r = find(t, id); if(!confirm('Delete ' + r.no + ' and its history for good? This cannot be undone. Files kept in it will also be removed.')) return; try{ for(const d of (r.docs || [])) await bzUnstore(d); await window.__db.bzDel(id); bzClose(); toast('Deleted'); }catch(e){ toast('Could not delete. Check your connection.'); } },
+  async delp(){ const p = find('party', BZ.m.p); const used = BZ.D.ord.concat(BZ.D.po, BZ.D.shp).some(o => o.party === p.docId); if(used){ toast('This has orders. Cancel or delete them first.'); return; } if(!confirm('Delete ' + p.name + ' for good? This cannot be undone.')) return; try{ for(const d of (p.docs || [])) await bzUnstore(d); await window.__db.bzDel(p.docId); bzClose(); toast('Deleted'); }catch(e){ toast('Could not delete. Check your connection.'); } },
   hp(el){ BZ.hp = Math.max(0, (BZ.hp || 0) + (+el.dataset.v)); bzSheetRender(); },
   seed(){ seedAsk(); }, seedgo(){ seedCustomers(); },
   async tg(){ const v = Math.max(0, Math.round(num($('bzTg').value))); try{ await window.__db.saveConfigObject('bzCfg', { target: v }); BZ.cfg.target = v; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } }
