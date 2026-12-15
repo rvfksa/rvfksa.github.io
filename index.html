@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="rvf-build" content="20261213-152000">
+<meta name="rvf-build" content="20261215-071500">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Riyadh Velvet Factory</title>
@@ -35267,7 +35267,7 @@ function atMonthView(){
   let h = `<div class="hrTiles atTiles">${atTile('ppl', L.length, 'People', 'info')}${atTile('late', L.reduce((a, p) => a + p.late, 0), 'Late days', 'soon')}${atTile('miss', L.reduce((a, p) => a + p.miss, 0), 'Missing punches', 'late')}${atTile('hrs', Math.round(L.reduce((a, p) => a + p.worked, 0) / 60).toLocaleString(), 'Hours worked', 'ok', 'noop')}</div>`;
   if(!V.length) return h + '<div class="hrEmpty">Nobody in this view.</div>';
   const nh = M.days.filter(d => atHol(d)).length;
-  h += `<div class="hrLabel">${M.days.length} days so far &middot; ${M.days.length - nh} working days &middot; ${nh} holidays from the Calendar</div>`;
+  h += `<div class="hrLabel">${M.days.length} days${AT.custom ? '' : ' so far'} &middot; ${M.days.length - nh} working days &middot; ${nh} holidays from the Calendar</div>`;
   h += `<div class="hrScroll"><table class="hrTbl atTbl atMonTbl"><thead><tr><th>Employee</th><th>Shift</th><th class="r" title="Working days for him (from joining, until exit)">Work days</th><th class="r">Present</th><th class="r" title="Worked on a holiday">Holiday</th><th class="r" title="Vacation or approved leave">Leave</th><th class="r">Absent</th><th class="r">Late</th><th class="r">Missing</th><th class="r">Worked</th><th class="r">Avg / day</th></tr></thead><tbody>`
     + V.map(p => `<tr class="clk" data-at="person" data-v="${atEsc(p.w.id)}"><td>${atPersonCell(p.w)}</td><td>${atShiftChip(p.s)}</td><td class="r t" data-l="Days">${p.work}</td><td class="r t" data-l="Present"><b>${p.present}</b></td><td class="r t" data-l="Holiday">${p.holW || '0'}</td><td class="r t" data-l="Leave">${p.vac || '0'}</td><td class="r t" data-l="Absent">${p.absent ? `<span class="atWarnN">${p.absent}</span>` : '0'}</td><td class="r t" data-l="Late">${p.late ? `<span class="atBadN">${p.late}</span><div class="atDim">${atHM(p.lateMin)}</div>` : '0'}</td><td class="r t" data-l="Missing">${p.miss ? `<span class="atBadN">${p.miss}</span>` : '0'}</td><td class="r t" data-l="Worked"><b>${atHM(p.worked)}</b></td><td class="r t" data-l="Avg / day">${p.full ? atHM(p.worked / p.full) : ''}</td></tr>`).join('')
     + '</tbody></table></div>';
@@ -35462,7 +35462,8 @@ function atDateNav(){
   const t = atToday();
   if(AT.tab === 'today') return `<span class="atDate">${atWd(t)}, ${fmtDate(t)} <i class="atLive">Live</i></span>`;
   if(AT.tab === 'day') return `<span class="atNav"><button type="button" class="iconBtn" data-at="dprev" title="Previous day">${atSvg('l', 15)}</button><input type="date" id="atDateIn" value="${AT.day}" max="${t}"><button type="button" class="iconBtn" data-at="dnext" title="Next day"${AT.day >= t ? ' disabled' : ''}>${atSvg('r', 15)}</button></span>`;
-  return `<span class="atNav"><button type="button" class="iconBtn" data-at="mprev" title="Previous salary month"${AT.cyc.from <= atFrom() ? ' disabled' : ''}>${atSvg('l', 15)}</button><span class="atDate">${fmtDate(AT.cyc.from)} &ndash; ${fmtDate(AT.cyc.to)}</span><button type="button" class="iconBtn" data-at="mnext" title="Next salary month"${AT.cyc.to >= t ? ' disabled' : ''}>${atSvg('r', 15)}</button></span>`;
+  if(AT.tab === 'month' && AT.custom) return `<span class="atNav atCust"><label class="atCl">From <input type="date" id="atCFrom" value="${AT.cyc.from}" min="${atFrom()}" max="${t}"></label><label class="atCl">To <input type="date" id="atCTo" value="${AT.cyc.to}" max="${t}"></label><button type="button" class="btn btn-ghost btn-sm" data-at="custoff" title="Back to the salary month">Salary month</button></span>`;
+  return `<span class="atNav"><button type="button" class="iconBtn" data-at="mprev" title="Previous salary month"${AT.cyc.from <= atFrom() ? ' disabled' : ''}>${atSvg('l', 15)}</button><span class="atDate">${fmtDate(AT.cyc.from)} &ndash; ${fmtDate(AT.cyc.to)}</span><button type="button" class="iconBtn" data-at="mnext" title="Next salary month"${AT.cyc.to >= t ? ' disabled' : ''}>${atSvg('r', 15)}</button></span>${AT.tab === 'month' ? '<button type="button" class="btn btn-ghost btn-sm" data-at="custom" title="Choose your own From and To dates">Custom dates</button>' : ''}`;
 }
 function atRender(){
   const body = $('atBody'), tabs = $('atTabs'); if(!body || !AT.cyc) return;
@@ -35517,6 +35518,8 @@ document.addEventListener('click', async (e) => {
   else if(a === 'dprev' || a === 'dnext'){ const n = atAdd(AT.day, a === 'dprev' ? -1 : 1); if(n > atToday()) return; AT.day = n; await atLoadTab(false); }
   else if((a === 'mprev' && AT.cyc.from <= atFrom())) return;
   else if(a === 'mprev' || a === 'mnext'){ const ref = a === 'mprev' ? atAdd(AT.cyc.from, -1) : atAdd(AT.cyc.to, 1); const c = computeSalaryCycle(new Date(ref + 'T12:00:00'), state.salaryCycleStartDay || 26); AT.cyc = { from: c.start, to: c.end }; await atLoadTab(false); }
+  else if(a === 'custom'){ AT.custom = true; atRender(); }
+  else if(a === 'custoff'){ AT.custom = false; const c = computeSalaryCycle(new Date(), state.salaryCycleStartDay || 26); AT.cyc = { from: c.start, to: c.end }; await atLoadTab(false); }
   else if(a === 'xls') atXls();
   else if(a === 'shiftok'){ if(!(state.user && state.user.role === 'admin')) return; const id = t.dataset.v, u = (AT._by || atPeople())[id]; const H = AT.hist || (AT.hist = { h: {}, ok: {} }); H.ok = H.ok || {}; H.ok[id] = atProfShift(u); try{ await window.__db.saveConfigObject('attShifts', H); toast('Kept as ' + (H.ok[id] || 'Day')); }catch(e){ console.error(e); toast('Could not save. Please try again.'); } atRender(); }
   else if(a === 'settiming'){ const sel = document.querySelector(`.atTimSel[data-v="${CSS.escape(t.dataset.v)}"]`); if(sel) await atSetTiming(t.dataset.v, sel.value); }
@@ -35543,6 +35546,12 @@ document.addEventListener('change', async (e) => {
   if(t.id === 'atDept'){ AT.dept = t.value; atRender(); }
   else if(t.id === 'atShift'){ AT.shift = t.value; atRender(); }
   else if(t.id === 'atType'){ AT.type = t.value; atRender(); }
+  else if((t.id === 'atCFrom' || t.id === 'atCTo') && $('atCFrom') && $('atCTo')){
+    let f = $('atCFrom').value, to = $('atCTo').value; if(!f || !to) return; if(f > to){ const x = f; f = to; to = x; }
+    if(f < atFrom()) f = atFrom(); if(to > atToday()) to = atToday();
+    if(atAdd(f, 150) < to){ toast('Please choose up to 5 months at a time'); return; }
+    AT.cyc = { from: f, to }; await atLoadTab(false);
+  }
   else if(t.id === 'atDateIn' && t.value){ AT.day = t.value > atToday() ? atToday() : t.value; await atLoadTab(false); }
 });
 document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && AT.person) atClose(); });
@@ -35929,6 +35938,9 @@ document.addEventListener('click', async (e) => {
 #screen-attendance .atGrow{ flex:1 1 auto; }
 #screen-attendance .atSel, #screen-attendance #atDateIn{ height:34px; border-radius:12px; border:1px solid var(--line); background:#fff; padding:0 10px; font:inherit; font-size:12.5px; width:auto; min-width:0; color:var(--text); }
 #screen-attendance .atNav{ display:inline-flex; align-items:center; gap:6px; }
+#screen-attendance .atCust{ flex-wrap:wrap; gap:8px; }
+#screen-attendance .atCl{ display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+#screen-attendance .atCl input{ height:34px; border-radius:12px; border:1px solid var(--line); background:#fff; padding:0 10px; font:inherit; font-size:12.5px; width:auto; min-width:0; color:var(--text); }
 #screen-attendance .atDate{ font-size:13px; font-weight:600; color:var(--text-strong); white-space:nowrap; padding:0 2px; }
 #screen-attendance .atLive{ font-style:normal; margin-left:6px; font-size:9.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ok); background:var(--lcd-dim); border-radius:999px; padding:2px 8px; vertical-align:1px; }
 #screen-attendance .atRef{ height:34px; padding:0 14px; }
