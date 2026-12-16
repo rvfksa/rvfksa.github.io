@@ -35548,8 +35548,11 @@ function atMonthData(){
     // working days = days of the salary month (until today) that are not holidays in the Calendar,
     // from his joining date until his exit date; vacation days are not absent
     let work = 0, pres = 0, hol = 0, vac = 0, abs = 0; const absD = [];
+    // a new joiner whose punches were added some days after joining: nothing is counted before his first punch
+    const jd = o.w && o.w.u && o.w.u.profile && o.w.u.profile.joiningDate, first = Object.keys(rec).sort()[0], isNew = !!(jd && jd >= atAdd(AT.cyc.from, -60));
     days.forEach(d => {
       if(!atEmployed(o.w, d)) return;
+      if(isNew && first && d < first) return;
       if(d === t && !rec[d]){ const ls = atLastShift(S, d); if(!ls || atNowMin() < ls.start) return; }   // today: not counted before his shift starts
       if(atHol(d)){ if(rec[d]) hol++; return; }
       work++;
