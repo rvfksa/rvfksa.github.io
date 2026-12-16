@@ -24564,7 +24564,7 @@ function a2DrawSheet0(){
   const depts = Array.from(new Set(rows.map(r => r.dept).filter(Boolean))).sort(), poss = Array.from(new Set(rows.map(r => sec !== 'operator' ? a2PosNs(r) : r.pos).filter(Boolean))).sort(), nats = Array.from(new Set(rows.map(a2NatOf).filter(Boolean))).sort();
   const opts = (list, cur, all) => `<option value="">${all}</option>` + list.map(v => `<option value="${acEsc(v[0])}" ${v[0] === cur ? 'selected' : ''}>${acEsc(v[1])}</option>`).join('');
   const full = !!(d && rows.length), fN = [A2.q, A2.dept.length, A2.pos.length, A2.shift, A2.nat, A2.hideNj].filter(Boolean).length;
-  $('a2Top').innerHTML = (op || sec === 'sponsor' || sec === 'nonsponsor' || sec === 'saudi') ? `<button type="button" class="pillBtn a2SetB" data-a2="set" title="Settings: rates, rules, reasons">${a2Svg('gear', 14)}<span class="a2SetT">Settings</span></button>` : '';
+  $('a2Top').innerHTML = (op || sec === 'sponsor' || sec === 'nonsponsor' || sec === 'saudi') ? `<button type="button" class="pillBtn a2SetB" data-a2="set" title="Settings: rates, rules, reasons">${a2Svg('gear', 14)}<span class="a2SetT">Settings</span></button>` + (d && ed && d.ym >= '2026-12' && a2AttHas() ? `<button type="button" class="pillBtn a2SetB" data-a2="attfill" title="Fill Present and Absent from the Attendance"><span class="a2SetT">From Attendance</span></button>` : '') : '';
   { const rg0 = d && d.from && d.to ? { from: d.from, to: d.to } : acDefaultRange(A2.ym), sh = (x) => (typeof pdDayTxt === 'function' ? pdDayTxt(x) : x);
     const panel = A2.fOpen && full ? `<div class="a2FPanel">
       ${depts.length > 1 ? a2Multi('dept', 'department', 'All departments', depts) : ''}
@@ -24809,17 +24809,40 @@ document.addEventListener('click', async (e) => {
   else if(a === 'tools'){ A2.tOpen = !A2.tOpen; A2.fOpen = false; a2DrawSheet(); }
   else if(a === 'dates'){ A2.dOpen = !A2.dOpen; A2.fOpen = false; a2DrawSheet(); }
   else if(a === 'datesreset'){ const d = a2Doc(); if(d){ const g = acDefaultRange(A2.ym); d.from = g.from; d.to = g.to; a2Touch(); } A2.dOpen = false; a2DrawSheet(); }
+  else if(a === 'attfill'){ a2AttFill(true); }
   else if(a === 'fclear'){ A2.q = A2.shift = A2.nat = ''; A2.dept = []; A2.pos = []; A2.mOpen = ''; A2.hideNj = false; a2DrawSheet(); }
   else if(a === 'mtog'){ A2.mOpen = A2.mOpen === t.dataset.v ? '' : t.dataset.v; a2DrawSheet(); }
   else if(a === 'del'){ const d = a2Doc(), r = d && d.rows.find(x => x.id === t.dataset.id); if(r && acNum(r.due) > 0){ toast(r.name + ' has a due amount, so he stays in this sheet'); return; } if(!r || !confirm('Take ' + r.name + ' out of this month\'s sheet? Their profile is not changed.')) return; d.rows = d.rows.filter(x => x.id !== r.id); a2Touch(); a2DrawSheet(); }
 });
+/* Present / Absent of the salary sheet come from the Attendance (from the December 2026 salary month).
+   Only empty cells, or cells filled by this same action, are written; a number typed by hand is never changed. */
+function a2AttHas(){ try{ return a2Screen(A2.sec).some(c => c.k === 'present' || c.k === 'absent'); }catch(e){ return false; } }
+async function a2AttFill(manual){
+  const d = a2Doc(); if(!d || !acCanEdit() || String(d.ym) < '2026-12' || !d.from || !d.to || A2.atBusy || typeof atSalaryNums !== 'function' || !a2AttHas()) return;
+  A2.atBusy = 1; const key = a2Key(d.sec, d.ym);
+  try{
+    const nums = await atSalaryNums(d.from, d.to); let ch = 0;
+    d.rows.forEach(r => {
+      const n = nums[String(r.id)]; if(!n) return; r.atf = r.atf || {};
+      [['pr', n.pr], ['ab', n.ab]].forEach(([k, v]) => {
+        const cur = r[k], empty = cur === undefined || cur === null || String(cur).trim() === '';
+        if(empty || r.atf[k]){ if(String(cur) !== String(v)){ r[k] = String(v); ch++; } r.atf[k] = 1; }
+      });
+    });
+    A2.atDone = A2.atDone || {}; A2.atDone[key] = 1;
+    if(a2Doc() === d && A2.view === 'sheet' && ch){ d.rows.forEach(r => a2Calc(d.sec, r)); a2Touch(); a2DrawTable(); const t2 = $('a2Tiles'); if(t2) t2.outerHTML = a2TilesHtml(); a2DirtyUi(); }
+    if(manual) toast(ch ? 'Present and Absent filled from the Attendance' : 'Already up to date');
+  }catch(e){ console.error(e); if(manual) toast('Could not read the Attendance. Please try again.'); }
+  A2.atBusy = 0;
+}
+(function(){ const f = a2DrawSheet; a2DrawSheet = function(){ const r = f.apply(this, arguments); try{ const d = a2Doc(); if(d && acCanEdit() && String(d.ym) >= '2026-12' && !(A2.atDone && A2.atDone[a2Key(d.sec, d.ym)])) a2AttFill(false); }catch(e){} return r; }; })();
 document.addEventListener('mousedown', (e) => { if((A2.fOpen || A2.tOpen || A2.dOpen) && !e.target.closest('.a2Fl') && document.getElementById('a2Top')){ A2.fOpen = false; A2.tOpen = false; A2.dOpen = false; if(A2.view === 'sheet') a2DrawSheet(); } });
 document.addEventListener('input', (e) => {
   const t = e.target; if(!$('accountsBody') || !$('accountsBody').contains(t)) return;
   if(t.id === 'a2Q'){ A2.q = t.value; a2DrawTable(); const t2 = $('a2Tiles'); if(t2) t2.outerHTML = a2TilesHtml(); const q = $('a2Q'); if(q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } return; }
   if(t.dataset.a2 === 'in'){
     const d = a2Doc(), r = d && d.rows.find(x => x.id === t.dataset.id); if(!r) return; const k = t.dataset.k, v = t.value.trim();
-    if(k.indexOf('c.') === 0){ r.c = r.c || {}; r.c[k.slice(2)] = v; } else r[k] = v;
+    if(k.indexOf('c.') === 0){ r.c = r.c || {}; r.c[k.slice(2)] = v; } else { r[k] = v; if(r.atf) delete r.atf[k]; }
     a2Touch(); a2RefreshRow(r); a2DirtyUi();
   }
 });
@@ -35361,6 +35384,21 @@ function atMonthData(){
       worked: L.reduce((a, x) => a + (x.worked || 0), 0), full: L.filter(x => x.worked != null).length });
   });
   return { days, people };
+}
+// Salary sheet: Present / Absent days of each person for a salary month, from the Attendance (vacation and approved leave are not absent)
+async function atSalaryNums(from, to){
+  const keep = { cyc: AT.cyc, tab: AT.tab };
+  try{
+    if(!state.users || !state.users.length) state.users = await window.__db.listUsersOnce();
+    AT._by = null;
+    if(!AT.map) AT.map = await window.__db.getConfigObject('attIdMap', {});
+    if(AT.set === undefined) AT.set = await window.__db.getConfigObject('attSettings', null);
+    AT.hist = await window.__db.getConfigObject('attShifts', null); if(AT.hist && !AT.hist.h) AT.hist = null;
+    AT.tab = 'month'; AT.cyc = { from, to };
+    const r = atRange(); await atLoadDays(r[0], r[1], false); await atLoadVac();
+    const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late }; });
+    return out;
+  }finally{ AT.cyc = keep.cyc; AT.tab = keep.tab; }
 }
 function atMonthView(){
   if(AT.cyc.to < atFrom()) return `<div class="hrEmpty">Attendance is counted from ${fmtDate(atFrom())} (the first salary month that uses it). Earlier months are not counted here.</div>`;
