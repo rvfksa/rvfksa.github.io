@@ -14340,7 +14340,7 @@ function renderLeaveApprovalsForMe(){
     <div class="approve-item">
       <div class="top"><div class="mc">${r.employeeName}</div><span class="badge badge-pending">${r.type}</span></div>
       <div class="meta-small">ID: ${r.employeeId} &middot; ${dept} &middot; ${position}</div>
-      <div class="meta">Dates: <b>${leaveRange(r)}</b><br>Reason: <b>${r.reason || '—'}</b></div>
+      <div class="meta">Dates: <b>${leaveRange(r)}</b><br>Reason: <b>${r.reason || '—'}</b>${(r.docs || []).length ? `<br><button type="button" class="btn btn-ghost btn-sm" data-ar="ldoc" data-p="${r.docs[0].parts.join(',')}" data-n="${String(r.docs[0].name || 'document').replace(/"/g, '')}" style="width:auto;margin-top:6px;">View document</button>` : ''}</div>
       <div class="approve-actions">
         <button class="btn btn-approve btn-sm leaveApproveBtn" data-id="${r._id}">Approve</button>
         <button class="btn btn-danger btn-sm leaveRejectBtn" data-id="${r._id}">Reject</button>
@@ -24542,11 +24542,13 @@ function a2Draw(){
   if(A2.view === 'sheet'){ const dd = a2Doc(); if(dd && a2DueSync(dd)) dd.dirty = true; }
   const tabs = ['operator', 'sponsor', 'nonsponsor', 'saudi'].map(s => `<button type="button" class="${A2.view === 'sheet' || A2.view === 'set' ? (A2.sec === s ? 'active' : '') : ''}" data-a2="sec" data-v="${s}">${a2Svg(s)}<span class="hrLbl">${A2_SEC[s].n}</span></button>`).join('')
     + `<button type="button" class="${A2.view === 'saved' ? 'active' : ''}" data-a2="saved">${a2Svg('saved')}<span class="hrLbl">Saved</span></button>`
+    + `<button type="button" class="${A2.view === 'attrev' ? 'active' : ''}" data-a2="attrev">${a2Svg('saved')}<span class="hrLbl">Attendance review</span></button>`
     + `<button type="button" class="${A2.view === 'pay' ? 'active' : ''}" data-a2="pay">${a2Svg('wallet')}<span class="hrLbl">Pay desk</span></button>`
     + `<button type="button" class="${A2.view === 'sum' ? 'active' : ''}" data-a2="sum">${a2Svg('saved')}<span class="hrLbl">Summary</span></button>`
     + `<button type="button" class="${A2.view === 'users' ? 'active' : ''}" data-a2="users">${a2Svg('users')}<span class="hrLbl">Users</span></button>`
     + `<button type="button" class="${A2.view === 'guide' ? 'active' : ''}" data-a2="guide">${a2Svg('saved')}<span class="hrLbl">Rules</span></button>`;
   body.innerHTML = `<div class="card hrBox a2Box"><div class="a2TabRow"><div class="hrTabs">${tabs}</div><div class="a2Top" id="a2Top"></div></div><div id="a2Head"></div><div id="acMain"></div></div>`;
+  if(A2.view === 'attrev') return a2DrawAttRev();
   if(A2.view === 'sum') return a2DrawSummary();
   if(A2.view === 'pay') return pdDraw();
   if(A2.view === 'users') return a2DrawUsers();
@@ -24564,7 +24566,7 @@ function a2DrawSheet0(){
   const depts = Array.from(new Set(rows.map(r => r.dept).filter(Boolean))).sort(), poss = Array.from(new Set(rows.map(r => sec !== 'operator' ? a2PosNs(r) : r.pos).filter(Boolean))).sort(), nats = Array.from(new Set(rows.map(a2NatOf).filter(Boolean))).sort();
   const opts = (list, cur, all) => `<option value="">${all}</option>` + list.map(v => `<option value="${acEsc(v[0])}" ${v[0] === cur ? 'selected' : ''}>${acEsc(v[1])}</option>`).join('');
   const full = !!(d && rows.length), fN = [A2.q, A2.dept.length, A2.pos.length, A2.shift, A2.nat, A2.hideNj].filter(Boolean).length;
-  $('a2Top').innerHTML = (op || sec === 'sponsor' || sec === 'nonsponsor' || sec === 'saudi') ? `<button type="button" class="pillBtn a2SetB" data-a2="set" title="Settings: rates, rules, reasons">${a2Svg('gear', 14)}<span class="a2SetT">Settings</span></button>` + (d && ed && d.ym >= '2026-12' && a2AttHas() ? `<button type="button" class="pillBtn a2SetB" data-a2="attfill" title="Fill Present and Absent from the Attendance"><span class="a2SetT">From Attendance</span></button>` : '') : '';
+  $('a2Top').innerHTML = (op || sec === 'sponsor' || sec === 'nonsponsor' || sec === 'saudi') ? `<button type="button" class="pillBtn a2SetB" data-a2="set" title="Settings: rates, rules, reasons">${a2Svg('gear', 14)}<span class="a2SetT">Settings</span></button>` + (d && ed && d.ym >= '2026-12' ? `<button type="button" class="pillBtn a2SetB" data-a2="attfill" title="Fill Present and Absent from the Attendance"><span class="a2SetT">From Attendance</span></button>` : '') : '';
   { const rg0 = d && d.from && d.to ? { from: d.from, to: d.to } : acDefaultRange(A2.ym), sh = (x) => (typeof pdDayTxt === 'function' ? pdDayTxt(x) : x);
     const panel = A2.fOpen && full ? `<div class="a2FPanel">
       ${depts.length > 1 ? a2Multi('dept', 'department', 'All departments', depts) : ''}
@@ -24810,6 +24812,7 @@ document.addEventListener('click', async (e) => {
   else if(a === 'dates'){ A2.dOpen = !A2.dOpen; A2.fOpen = false; a2DrawSheet(); }
   else if(a === 'datesreset'){ const d = a2Doc(); if(d){ const g = acDefaultRange(A2.ym); d.from = g.from; d.to = g.to; a2Touch(); } A2.dOpen = false; a2DrawSheet(); }
   else if(a === 'attfill'){ a2AttFill(true); }
+  else if(a === 'attrev'){ A2.view = 'attrev'; a2Draw(); }
   else if(a === 'fclear'){ A2.q = A2.shift = A2.nat = ''; A2.dept = []; A2.pos = []; A2.mOpen = ''; A2.hideNj = false; a2DrawSheet(); }
   else if(a === 'mtog'){ A2.mOpen = A2.mOpen === t.dataset.v ? '' : t.dataset.v; a2DrawSheet(); }
   else if(a === 'del'){ const d = a2Doc(), r = d && d.rows.find(x => x.id === t.dataset.id); if(r && acNum(r.due) > 0){ toast(r.name + ' has a due amount, so he stays in this sheet'); return; } if(!r || !confirm('Take ' + r.name + ' out of this month\'s sheet? Their profile is not changed.')) return; d.rows = d.rows.filter(x => x.id !== r.id); a2Touch(); a2DrawSheet(); }
@@ -24818,11 +24821,11 @@ document.addEventListener('click', async (e) => {
    Only empty cells, or cells filled by this same action, are written; a number typed by hand is never changed. */
 function a2AttHas(){ try{ return a2Screen(A2.sec).some(c => c.k === 'present' || c.k === 'absent'); }catch(e){ return false; } }
 async function a2AttFill(manual){
-  const d = a2Doc(); if(!d || !acCanEdit() || String(d.ym) < '2026-12' || !d.from || !d.to || A2.atBusy || typeof atSalaryNums !== 'function' || !a2AttHas()) return;
+  const d = a2Doc(); if(!d || !acCanEdit() || String(d.ym) < '2026-12' || !d.from || !d.to || A2.atBusy || typeof atSalaryNums !== 'function') return;
   A2.atBusy = 1; const key = a2Key(d.sec, d.ym);
   try{
     const nums = await atSalaryNums(d.from, d.to); let ch = 0;
-    d.rows.forEach(r => {
+    if(a2AttHas()) d.rows.forEach(r => {
       const n = nums[String(r.id)]; if(!n) return; r.atf = r.atf || {};
       [['pr', n.pr], ['ab', n.ab]].forEach(([k, v]) => {
         const cur = r[k], empty = cur === undefined || cur === null || String(cur).trim() === '';
@@ -24830,12 +24833,182 @@ async function a2AttFill(manual){
       });
     });
     A2.atDone = A2.atDone || {}; A2.atDone[key] = 1;
+    if(manual || !d.savedAt) ch += await a2AttDeduct(d);
     if(a2Doc() === d && A2.view === 'sheet' && ch){ d.rows.forEach(r => a2Calc(d.sec, r)); a2Touch(); a2DrawTable(); const t2 = $('a2Tiles'); if(t2) t2.outerHTML = a2TilesHtml(); a2DirtyUi(); }
     if(manual) toast(ch ? 'Present and Absent filled from the Attendance' : 'Already up to date');
   }catch(e){ console.error(e); if(manual) toast('Could not read the Attendance. Please try again.'); }
   A2.atBusy = 0;
 }
 (function(){ const f = a2DrawSheet; a2DrawSheet = function(){ const r = f.apply(this, arguments); try{ const d = a2Doc(); if(d && acCanEdit() && String(d.ym) >= '2026-12' && !(A2.atDone && A2.atDone[a2Key(d.sec, d.ym)])) a2AttFill(false); }catch(e){} return r; }; })();
+/* ---------- Accounts > Attendance review ----------
+   The accountant looks at the absent days, late days and missing punches of the salary month and decides each one.
+   Deduct = one of the deduction reasons (Admin rules) · Ignore · Needs approval = a Leave & Request is made for the employee
+   and his approver decides. Only the decided items reach the salary sheet. Late days and missing punches never cut salary. */
+const AR = { ym: '', doc: null, nums: null, reqs: [], show: 'open', kind: 'a', q: '', lim: 60, busy: false, pend: null };
+const arKey = (id, d, k) => id + '|' + d + '|' + k;
+const arEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const arReasons = () => a2DedReasons().filter(x => x.kind === 'days');
+const arName = (id) => { const x = a2DedReasons().find(y => Number(y.id) === Number(id)); return x ? x.name : ('Reason ' + id); };
+const arFrom = () => (typeof atFrom === 'function' ? atFrom() : '2026-11-26');
+function arResolve(it){   // the reason that cuts salary for this item (0 = nothing yet / no cut)
+  if(!it || it.k !== 'a') return 0;
+  if(it.st === 'deduct') return Number(it.r) || 0;
+  if(it.st === 'need'){ const q = AR.reqs.find(x => x._id === it.lr); if(!q) return 0; if(q.status === 'approved') return (it.docs && it.docs.length) ? 3 : 2; if(q.status === 'rejected') return 1; }
+  return 0;
+}
+async function arLoad(ym, force){
+  if(!force && AR.ym === ym && AR.doc) return;
+  const [doc, reqs] = await Promise.all([window.__db.getConfigObject('attReview_' + ym, { items: {} }), window.__db.listLeaveRequests().catch(() => [])]);
+  AR.ym = ym; AR.doc = doc && doc.items ? doc : { items: {} }; AR.reqs = reqs || [];
+}
+async function arPut(key, it){   // read-modify-write: saving one item never wipes the others
+  const cur = await window.__db.getConfigObject('attReview_' + AR.ym, { items: {} }); cur.items = cur.items || {};
+  if(it) cur.items[key] = it; else delete cur.items[key];
+  await window.__db.saveConfigObject('attReview_' + AR.ym, cur); AR.doc = cur; A2.atDone = {};
+}
+function arRange(){ const d = a2Doc(); return d && d.from && d.to ? { from: d.from, to: d.to } : acDefaultRange(A2.ym); }
+async function a2DrawAttRev(force){
+  A2.view = 'attrev'; $('a2Top').innerHTML = ''; $('a2Head').innerHTML = '';
+  const mn = $('acMain'); if(!mn) return; mn.innerHTML = '<div class="hrEmpty">Loading...</div>';
+  try{
+    if(String(A2.ym) < '2026-12'){ mn.innerHTML = `<div class="hrEmpty">Attendance is counted from the December 2026 salary month (from ${fmtDate(arFrom())}).</div>`; return; }
+    const rg = arRange(); await arLoad(A2.ym, force);
+    if(!AR.nums || AR.nums.ym !== A2.ym || force) AR.nums = { ym: A2.ym, v: await atSalaryNums(rg.from, rg.to) };
+    arDraw();
+  }catch(e){ console.error(e); mn.innerHTML = '<div class="hrEmpty">Could not load the Attendance. Please try again.</div>'; }
+}
+function arItems(){   // every issue of the month: from the Attendance + anything already decided
+  const out = [], seen = new Set(), N = AR.nums.v, by = {}; (state.users || []).forEach(u => { by[String(u.loginId)] = u; });
+  Object.keys(N).forEach(id => {
+    const n = N[id], u = by[id]; if(!u) return;
+    (n.absD || []).forEach(d => out.push({ id, d, k: 'a', u }));
+    (n.lateD || []).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, u }));
+    (n.missD || []).forEach(d => out.push({ id, d, k: 'm', u }));
+  });
+  out.forEach(x => seen.add(arKey(x.id, x.d, x.k)));
+  Object.keys(AR.doc.items).forEach(key => { if(seen.has(key)) return; const it = AR.doc.items[key], u = by[String(it.u)]; if(u) out.push({ id: String(it.u), d: it.d, k: it.k, u }); });
+  out.forEach(x => { x.key = arKey(x.id, x.d, x.k); x.it = AR.doc.items[x.key] || null; });
+  return out.sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0) || a.d.localeCompare(b.d));
+}
+function arStat(x){
+  const it = x.it; if(!it) return '<span class="hrDays soon">To review</span>';
+  if(it.st === 'ignore') return 'Ignored';
+  if(it.st === 'seen') return 'Reviewed';
+  if(it.st === 'deduct') return 'Deduct: ' + arEsc(arName(it.r));
+  if(it.st === 'need'){ const q = AR.reqs.find(r => r._id === it.lr); const s = q ? q.status : ''; return s === 'approved' ? 'Approved: ' + arEsc(arName(arResolve(it))) : s === 'rejected' ? 'Rejected: ' + arEsc(arName(1)) : '<span class="hrDays soon">Waiting for approval</span>'; }
+  return '';
+}
+function arDraw(){
+  const mn = $('acMain'); if(!mn) return;
+  const all = arItems(), q = AR.q.trim().toLowerCase(), cnt = (k) => all.filter(x => x.k === k && !x.it).length;
+  let L = all.filter(x => x.k === AR.kind && (!q || ((x.u.name || '') + ' ' + x.id + ' ' + (x.u.department || '')).toLowerCase().includes(q)));
+  L = AR.show === 'open' ? L.filter(x => !x.it || (x.it.st === 'need' && arResolve(x.it) === 0)) : (AR.show === 'done' ? L.filter(x => x.it) : L);
+  const rg = arRange(), ed = acCanEdit();
+  const tab = (a, v, lbl, n) => `<button type="button" class="${(a === 'kind' ? AR.kind : AR.show) === v ? 'active' : ''}" data-ar="${a}" data-v="${v}"><span class="hrLbl">${lbl}${n != null ? ' ' + n : ''}</span></button>`;
+  let h = `<div class="hrLabel" style="margin-top:0;">${arEsc(acYmLabel(A2.ym))} salary month &middot; ${fmtDate(rg.from)} &ndash; ${fmtDate(rg.to)}</div>`
+    + `<div class="a2TabRow"><div class="hrTabs">${tab('kind', 'a', 'Absent', cnt('a'))}${tab('kind', 'l', 'Late', cnt('l'))}${tab('kind', 'm', 'Missing punch', cnt('m'))}</div>`
+    + `<div class="hrTabs">${tab('show', 'open', 'To review')}${tab('show', 'done', 'Decided')}${tab('show', 'all', 'All')}</div>`
+    + `<div class="hrSearch" style="max-width:220px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="arQ" type="text" placeholder="Search" value="${arEsc(AR.q)}"></div>`
+    + `<button type="button" class="pillBtn" data-ar="refresh"><span class="a2SetT">Refresh</span></button></div>`;
+  if(AR.kind !== 'a') h += `<div class="hrNote" style="margin:8px 0;">Late days and missing punches are only reviewed here. They do not cut salary.</div>`;
+  if(!L.length) return void (mn.innerHTML = h + '<div class="hrEmpty">Nothing here.</div>');
+  const part = L.slice(0, AR.lim), sel = (x) => {
+    const rs = arReasons().map(r => `<option value="r${r.id}">Deduct: ${arEsc(r.name)}</option>`).join('');
+    return `<select class="a2In arSel" data-ar="pick" data-key="${arEsc(x.key)}"><option value="">Decide...</option>${rs}<option value="ignore">Ignore (not a real absence)</option><option value="need">Needs approval (document)</option></select>`;
+  };
+  h += `<div class="hrScroll"><table class="hrTbl"><thead><tr><th>#</th><th>Employee</th><th>Date</th><th>${AR.kind === 'l' ? 'Late' : 'Issue'}</th><th>Status</th><th>${ed ? 'Decision' : ''}</th></tr></thead><tbody>`
+    + part.map((x, i) => {
+      const it = x.it, issue = x.k === 'a' ? 'Absent' : x.k === 'l' ? (Math.round(x.min || 0) + ' min late') : 'Missing punch';
+      const pend = AR.reqs.find(r => r.employeeId === x.id && r.from && x.d >= r.from && x.d <= (r.to || r.from) && (r.status === 'pending_1st' || r.status === 'pending_2nd'));
+      let act = '';
+      if(ed){
+        if(!it && x.k === 'a') act = sel(x);
+        else if(!it) act = `<button type="button" class="pillBtn" data-ar="seen" data-key="${arEsc(x.key)}"><span class="a2SetT">Mark reviewed</span></button>`;
+        else if(it.st === 'need') act = (it.docs && it.docs.length ? `<button type="button" class="pillBtn" data-ar="doc" data-key="${arEsc(x.key)}"><span class="a2SetT">Document</span></button> ` : '') + (arResolve(it) ? `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>` : '');
+        else act = `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>`;
+      }
+      return `<tr><td class="nw">${i + 1}</td><td>${arEsc(x.u.name || x.id)} <span class="id">${arEsc(x.id)}</span><div class="hrNote">${arEsc(x.u.department || '')}</div></td><td class="nw">${fmtDate(x.d)}</td><td class="nw">${issue}</td><td>${arStat(x)}${pend && !it ? `<div class="hrNote">Request waiting: ${arEsc(pend.type)}</div>` : ''}${it && it.note ? `<div class="hrNote">${arEsc(it.note)}</div>` : ''}</td><td class="nw">${act}</td></tr>`;
+    }).join('') + '</tbody></table></div>';
+  if(L.length > part.length) h += `<div style="text-align:center;margin-top:10px;"><button type="button" class="pillBtn" data-ar="more"><span class="a2SetT">Show more (${L.length - part.length})</span></button></div>`;
+  mn.innerHTML = h;
+}
+async function arDecide(key, st, r, extra){
+  const x = arItems().find(y => y.key === key); if(!x || !acCanEdit()) return;
+  const it = Object.assign({ u: x.id, d: x.d, k: x.k, st, by: (state.user && (state.user.name || state.user.loginId)) || '', at: Date.now() }, r ? { r: Number(r) } : {}, extra || {});
+  try{ await arPut(key, it); toast('Saved'); }catch(e){ console.error(e); toast('Could not save. Please try again.'); }
+  arDraw();
+}
+function arPickFile(file){
+  return new Promise((ok, no) => { if(!file) return ok(null); if(file.size > 10 * 1024 * 1024) return no(new Error('The file is bigger than 10 MB')); const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => no(new Error('Could not read the file')); f.readAsDataURL(file); });
+}
+async function arStoreData(data){ const parts = []; for(let i = 0; i < data.length; i += 700000) parts.push(await window.__db.savePhotoBlob(data.slice(i, i + 700000))); return parts; }
+async function arViewParts(parts, name){
+  try{ let data = ''; for(const id of parts){ const c = await window.__db.getPhotoBlob(id); if(!c){ toast('File not found'); return; } data += c; }
+    const b = await (await fetch(data)).blob(), u = URL.createObjectURL(b), w = window.open(u, '_blank');
+    if(!w){ const a = document.createElement('a'); a.href = u; a.download = name || 'document'; a.click(); } setTimeout(() => URL.revokeObjectURL(u), 60000);
+  }catch(e){ console.error(e); toast('Could not open the file'); }
+}
+function arNeedOpen(key){
+  const x = arItems().find(y => y.key === key); if(!x) return; AR.pend = key;
+  const types = (state.leaveTypes || []).filter(t => !/exit/i.test(t)), pref = types.find(t => /sick/i.test(t)) || types[0] || '';
+  let m = $('arModal'); if(!m){ m = document.createElement('div'); m.id = 'arModal'; m.className = 'hrModal'; document.body.appendChild(m); }
+  m.innerHTML = `<div class="hrSheet"><div class="hrSheetHead"><div class="hrTitle">Needs approval</div></div>
+    <div class="hrNote" style="margin-bottom:10px;">${arEsc(x.u.name)} &middot; ${fmtDate(x.d)}. A request is made for him and goes to his approver. A medical document can be added.</div>
+    <div class="hrForm"><div class="field"><label>Request type</label><select id="arType">${types.map(t => `<option${t === pref ? ' selected' : ''}>${arEsc(t)}</option>`).join('')}</select></div>
+    <div class="field"><label>Document (photo or PDF, optional)</label><input id="arFile" type="file" accept="image/*,.pdf"></div>
+    <div class="field wide"><label>Note (optional)</label><input id="arNote" type="text" placeholder="e.g. sick, brought a medical report"></div></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="pillBtn" data-ar="needno"><span class="a2SetT">Cancel</span></button><button type="button" class="btn btn-primary btn-sm" data-ar="needok" style="width:auto;">Send to approver</button></div></div>`;
+  m.style.display = 'flex';
+}
+async function arNeedSend(){
+  const key = AR.pend, x = key && arItems().find(y => y.key === key); if(!x) return;
+  const type = $('arType').value, note = $('arNote').value.trim(), f = ($('arFile').files || [])[0], btn = document.querySelector('[data-ar="needok"]');
+  if(!type){ toast('No request type is set in Admin'); return; }
+  try{
+    if(btn) btn.disabled = true; let docs = [];
+    if(f){ toast('Uploading...'); const data = await arPickFile(f), parts = await arStoreData(data); docs = [{ name: f.name, type: f.type || '', size: f.size, parts, at: Date.now() }]; }
+    const ap = (x.u.profile && x.u.profile.approvers) || [];
+    const rec = { employeeId: x.id, employeeName: x.u.name, type, from: x.d, to: x.d, reason: note || 'Absent day reviewed by Accounts', approver1: ap[0] || null, approver2: ap[1] || null, status: 'pending_1st', approver1Decision: null, approver2Decision: null, timestamp: Date.now(), src: 'attendance', docs };
+    const id = await window.__db.saveLeaveRequest(rec); AR.reqs = AR.reqs.concat([Object.assign({ _id: id }, rec)]);
+    await arDecide(key, 'need', 0, { lr: id, docs, note }); AR.pend = null; $('arModal').style.display = 'none';
+    toast(ap.length ? 'Sent to his approver' : 'Sent. No approver is set on his profile yet');
+  }catch(e){ console.error(e); toast(e && e.message ? e.message : 'Could not send'); if(btn) btn.disabled = false; }
+}
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest && e.target.closest('[data-ar]'); if(!t) return; if(t.dataset.ar !== 'ldoc' && !t.closest('#accountsBody') && !t.closest('#arModal')) return;
+  const a = t.dataset.ar, key = t.dataset.key;
+  if(a === 'pick') return;
+  if(a === 'kind'){ AR.kind = t.dataset.v; AR.lim = 60; arDraw(); }
+  else if(a === 'show'){ AR.show = t.dataset.v; AR.lim = 60; arDraw(); }
+  else if(a === 'more'){ AR.lim += 60; arDraw(); }
+  else if(a === 'refresh'){ a2DrawAttRev(true); }
+  else if(a === 'seen'){ arDecide(key, 'seen'); }
+  else if(a === 'undo'){ try{ await arPut(key, null); toast('Back in the list'); }catch(err){ toast('Could not save. Please try again.'); } arDraw(); }
+  else if(a === 'doc'){ const it = AR.doc.items[key]; if(it && it.docs && it.docs[0]) arViewParts(it.docs[0].parts, it.docs[0].name); }
+  else if(a === 'needno'){ $('arModal').style.display = 'none'; AR.pend = null; }
+  else if(a === 'needok'){ arNeedSend(); }
+  else if(a === 'ldoc'){ arViewParts(String(t.dataset.p).split(','), t.dataset.n); }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target; if(!t || !t.dataset || t.dataset.ar !== 'pick' || !acCanEdit()) return;
+  const v = t.value, key = t.dataset.key; if(!v) return;
+  if(v === 'need'){ t.value = ''; arNeedOpen(key); } else if(v === 'ignore') arDecide(key, 'ignore'); else if(v[0] === 'r') arDecide(key, 'deduct', v.slice(1));
+});
+document.addEventListener('input', (e) => { const t = e.target; if(t && t.id === 'arQ'){ AR.q = t.value; AR.lim = 60; arDraw(); const q = $('arQ'); if(q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } } });
+// the decided absent days become deduction lines (one line per reason, in days) in the salary sheet; typed lines are never touched
+async function a2AttDeduct(d){
+  await arLoad(d.ym, true); let ch = 0;
+  const by = {}; Object.keys(AR.doc.items).forEach(k => { const it = AR.doc.items[k], rid = arResolve(it); if(rid && it.d >= d.from && it.d <= d.to) ((by[it.u] = by[it.u] || {})[rid] = (by[it.u][rid] || [])).push(it.d); });
+  d.rows.forEach(r => {
+    const mine = by[String(r.id)] || {}, old = (r.dl || []).filter(l => l.att);
+    if(!old.length && !Object.keys(mine).length) return;
+    if(!(r.dl && r.dl.length) && acNum(r.ded) > 0) r.dl = [{ a: acR2(acNum(r.ded)), r: 0, n: '' }];
+    const keep = (r.dl || []).filter(l => !l.att), add = Object.keys(mine).map(rid => ({ a: 0, r: Number(rid), lv: mine[rid].length, n: mine[rid].sort().map(x => fmtDate(x)).join(', '), att: 1 }));
+    if(JSON.stringify(old.map(l => [l.r, l.lv])) === JSON.stringify(add.map(l => [l.r, l.lv]))) return;
+    r.dl = keep.concat(add); a2DaysRecalc(r); r.ded = acR2(r.dl.reduce((s, l) => s + acNum(l.a), 0)) || ''; ch++;
+  });
+  return ch;
+}
 document.addEventListener('mousedown', (e) => { if((A2.fOpen || A2.tOpen || A2.dOpen) && !e.target.closest('.a2Fl') && document.getElementById('a2Top')){ A2.fOpen = false; A2.tOpen = false; A2.dOpen = false; if(A2.view === 'sheet') a2DrawSheet(); } });
 document.addEventListener('input', (e) => {
   const t = e.target; if(!$('accountsBody') || !$('accountsBody').contains(t)) return;
@@ -35371,15 +35544,16 @@ function atMonthData(){
     const L = Object.values(rec); if(!L.length) return;
     // working days = days of the salary month (until today) that are not holidays in the Calendar,
     // from his joining date until his exit date; vacation days are not absent
-    let work = 0, pres = 0, hol = 0, vac = 0, abs = 0;
+    let work = 0, pres = 0, hol = 0, vac = 0, abs = 0; const absD = [];
     days.forEach(d => {
       if(!atEmployed(o.w, d)) return;
       if(d === t && !rec[d]){ const ls = atLastShift(S, d); if(!ls || atNowMin() < ls.start) return; }   // today: not counted before his shift starts
       if(atHol(d)){ if(rec[d]) hol++; return; }
       work++;
-      if(rec[d]) pres++; else if(atVacOn(o.w, d)) vac++; else abs++;
+      if(rec[d]) pres++; else if(atVacOn(o.w, d)) vac++; else { abs++; absD.push(d); }
     });
-    people.push({ w: o.w, s: S.sh.s, rec, work, holW: hol, vac, present: pres, absent: abs,
+    people.push({ w: o.w, s: S.sh.s, rec, work, holW: hol, vac, present: pres, absent: abs, absD,
+      lateD: Object.keys(rec).sort().filter(d => rec[d].late > 0).map(d => ({ d, m: rec[d].late })), missD: Object.keys(rec).sort().filter(d => rec[d].missing),
       late: L.filter(x => x.late).length, lateMin: L.reduce((a, x) => a + x.late, 0), miss: L.filter(x => x.missing).length,
       worked: L.reduce((a, x) => a + (x.worked || 0), 0), full: L.filter(x => x.worked != null).length });
   });
@@ -35396,7 +35570,7 @@ async function atSalaryNums(from, to){
     AT.hist = await window.__db.getConfigObject('attShifts', null); if(AT.hist && !AT.hist.h) AT.hist = null;
     AT.tab = 'month'; AT.cyc = { from, to };
     const r = atRange(); await atLoadDays(r[0], r[1], false); await atLoadVac();
-    const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late }; });
+    const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD }; });
     return out;
   }finally{ AT.cyc = keep.cyc; AT.tab = keep.tab; }
 }
