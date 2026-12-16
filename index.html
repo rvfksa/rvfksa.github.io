@@ -24880,15 +24880,16 @@ async function a2DrawAttRev(force){
   }catch(e){ console.error(e); mn.innerHTML = '<div class="hrEmpty">Could not load the Attendance. Please try again.</div>'; }
 }
 function arItems(){   // every issue of the month: from the Attendance + anything already decided
-  const out = [], seen = new Set(), N = AR.nums.v, by = {}; (state.users || []).forEach(u => { by[String(u.loginId)] = u; });
+  let out = []; const seen = new Set(), N = AR.nums.v, by = {}; (state.users || []).forEach(u => { by[String(u.loginId)] = u; });
   Object.keys(N).forEach(id => {
     const n = N[id], u = by[id]; if(!u) return;
     (n.absD || []).forEach(d => out.push({ id, d, k: 'a', u }));
     (n.lateD || []).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, u }));
     (n.missD || []).forEach(d => out.push({ id, d, k: 'm', u }));
   });
+  out = out.filter(x => !isExitedEmployee(x.u));   // people who have exited are not reviewed here
   out.forEach(x => seen.add(arKey(x.id, x.d, x.k)));
-  Object.keys(AR.doc.items).forEach(key => { if(seen.has(key)) return; const it = AR.doc.items[key], u = by[String(it.u)]; if(u) out.push({ id: String(it.u), d: it.d, k: it.k, u }); });
+  Object.keys(AR.doc.items).forEach(key => { if(seen.has(key)) return; const it = AR.doc.items[key], u = by[String(it.u)]; if(u && !isExitedEmployee(u)) out.push({ id: String(it.u), d: it.d, k: it.k, u }); });
   out.forEach(x => { x.key = arKey(x.id, x.d, x.k); x.it = AR.doc.items[x.key] || null; });
   return out.sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0) || a.d.localeCompare(b.d));
 }
@@ -35162,7 +35163,7 @@ function atVacOn(w, d){
   if(!w || !w.u) return '';
   const id = String(w.u.loginId);
   const V = (AT.vac && AT.vac[id]) || [];
-  if(V.some(v => v.from && d >= v.from && d <= (v.to || (v.workStart ? atAdd(v.workStart, -1) : v.from)))) return 'Vacation';
+  if(V.some(v => v.from && d >= v.from && d <= (v.to || (v.workStart ? atAdd(v.workStart, -1) : (v.from >= atAdd(atFrom(), -60) ? '9999-12-31' : v.from))))) return 'Vacation';   // a recent vacation with no end date yet = still away
   const L = (AT.leave && AT.leave[id]) || [];
   const l = L.find(v => v.from && d >= v.from && d <= (v.to || v.from));
   return l ? (l.type || 'Leave') : '';
