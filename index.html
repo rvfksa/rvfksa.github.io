@@ -35783,6 +35783,10 @@ function atDateNav(){
 }
 function atRender(){
   const body = $('atBody'), tabs = $('atTabs'); if(!body || !AT.cyc) return;
+  if(!(state.users && state.users.length)){   // the people list is not loaded: load it first, never show everybody as "not linked"
+    if(!AT.usrBusy){ AT.usrBusy = 1; window.__db.listUsersOnce().then(u => { if(u && u.length){ state.users = u; AT._by = null; } }).catch(e => console.error(e)).finally(() => { AT.usrBusy = 0; if(state.users && state.users.length) atRender(); }); }
+    body.innerHTML = '<div class="hrEmpty">Loading...</div>'; return;
+  }
   AT._by = AT._by || atPeople();
   const nu = atUnlinked().length;
   const off = atDevList().filter(d => !d.on).length;
