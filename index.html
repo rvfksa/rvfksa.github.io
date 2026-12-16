@@ -13880,6 +13880,7 @@ function renderVacationTab(){
       ${fieldRow('Total Days', v.totalDays)}
       ${fieldRow('For Year(s)', v.forYear)}
       ${fieldRow('Vacation Money', v.moneyStatus)}
+      ${v.early ? fieldRow('Vacation Type', 'Early Vacation') : ''}
       ${v.note ? fieldRow('Note', v.note) : ''}
       ${fieldRow('Home Country Contact', v.homeCountryContact)}
       <div class="vacTk" data-vid="${v._id}"></div>
@@ -13908,7 +13909,10 @@ function renderVacationTab(){
         <div class="field"><label>Total Days</label><input type="text" id="vac-totalDays"></div>
         <div class="field"><label>For Year(s)</label><input type="text" id="vac-forYear" placeholder="e.g. 2025, 2026" autocomplete="off"><div class="hrNote" style="margin-top:3px">One year, or several separated by commas</div></div>
       </div>
-      <div class="field"><label>Vacation Money</label><select id="vac-moneyStatus"><option>Paid</option><option>Unpaid</option></select></div>
+      <div class="grid-2">
+        <div class="field"><label>Vacation Money</label><select id="vac-moneyStatus"><option>Paid</option><option>Unpaid</option></select></div>
+        <div class="field"><label>Vacation Type</label><select id="vac-early"><option value="">Normal</option><option value="1">Early Vacation</option></select></div>
+      </div>
       <div class="field"><label>Home Country Contact Number</label><input type="text" id="vac-contact"></div>
       <div class="sub" style="font-weight:600; color:var(--text); text-transform:none; margin:10px 0;">Ticket (optional, goes to CEO for approval before the employee can see it)</div>
       <div class="grid-2">
@@ -13958,7 +13962,10 @@ function vacationEditForm(v){
       <div class="field"><label>Total Days</label><input type="text" id="vacEdit-totalDays" value="${v.totalDays||vacCalcDays(v.from, v.to)}"></div>
       <div class="field"><label>For Year(s)</label><input type="text" id="vacEdit-forYear" value="${v.forYear||''}" placeholder="e.g. 2024, 2025" autocomplete="off"><div class="hrNote" style="margin-top:3px">One year, or several separated by commas</div></div>
     </div>
+    <div class="grid-2">
     <div class="field"><label>Vacation Money</label><select id="vacEdit-moneyStatus"><option ${v.moneyStatus==='Paid'?'selected':''}>Paid</option><option ${v.moneyStatus==='Unpaid'?'selected':''}>Unpaid</option></select></div>
+    <div class="field"><label>Vacation Type</label><select id="vacEdit-early"><option value="">Normal</option><option value="1" ${v.early?'selected':''}>Early Vacation</option></select></div>
+    </div>
     <div class="field"><label>Home Country Contact Number</label><input type="text" id="vacEdit-contact" value="${v.homeCountryContact||''}"></div>
     <details class="poDet" style="margin:10px 0"><summary>Ticket notes (old way, use the Tickets tab)<span class="poDetHint">optional</span></summary>
     <div class="grid-2">
@@ -13984,7 +13991,7 @@ async function saveVacationEdit(id){
   const updates = {
     from: $('vacEdit-from').value, to: $('vacEdit-to').value, lastWork: ($('vacEdit-lastWork').value || $('vacEdit-from').value), workStart: ($('vacEdit-workStart') ? $('vacEdit-workStart').value : ''),
     totalDays: $('vacEdit-totalDays').value.trim(), forYear: $('vacEdit-forYear').value.trim(),
-    moneyStatus: $('vacEdit-moneyStatus').value, homeCountryContact: $('vacEdit-contact').value.trim(),
+    moneyStatus: $('vacEdit-moneyStatus').value, early: $('vacEdit-early').value === '1', homeCountryContact: $('vacEdit-contact').value.trim(),
     ticket: {
       airlines: $('vacEdit-airlines').value.trim(), date: $('vacEdit-ticketDate').value,
       status: $('vacEdit-ticketStatus').value, departureTime: $('vacEdit-departure').value.trim(),
@@ -14040,7 +14047,7 @@ async function addVacation(){
     employeeId: profileCache.user.loginId,
     from: $('vac-from').value, to: $('vac-to').value, lastWork: ($('vac-lastWork').value || $('vac-from').value),
     totalDays: $('vac-totalDays').value.trim(), forYear: $('vac-forYear').value.trim(),
-    moneyStatus: $('vac-moneyStatus').value, homeCountryContact: $('vac-contact').value.trim(),
+    moneyStatus: $('vac-moneyStatus').value, early: $('vac-early').value === '1', homeCountryContact: $('vac-contact').value.trim(),
     ticket: hasTicket ? {
       airlines: $('vac-airlines').value.trim(), date: $('vac-ticketDate').value,
       status: $('vac-ticketStatus').value, departureTime: $('vac-departure').value.trim(),
