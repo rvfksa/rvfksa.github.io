@@ -24884,7 +24884,7 @@ function arItems(){   // every issue of the month: from the Attendance + anythin
   Object.keys(N).forEach(id => {
     const n = N[id], u = by[id]; if(!u) return;
     (n.absD || []).forEach(d => out.push({ id, d, k: 'a', u }));
-    (n.lateD || []).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, u }));
+    if(!atRvsHas(AT.rvs && AT.rvs.noLate, { dept: u.department })) (n.lateD || []).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, u }));
     (n.missD || []).forEach(d => out.push({ id, d, k: 'm', u }));
   });
   out = out.filter(x => !isExitedEmployee(x.u));   // people who have exited are not reviewed here
@@ -24913,6 +24913,7 @@ function arDraw(){
     + `<div class="hrTabs">${tab('show', 'open', 'To review')}${tab('show', 'done', 'Decided')}${tab('show', 'all', 'All')}</div>`
     + `<div class="hrSearch" style="max-width:220px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="arQ" type="text" placeholder="Search" value="${arEsc(AR.q)}"></div>`
     + `<button type="button" class="pillBtn" data-ar="refresh"><span class="a2SetT">Refresh</span></button></div>`;
+  h = arSetHtml(ed) + h; if(AR.kind === 'a') h += arCompHtml();
   if(AR.kind !== 'a') h += `<div class="hrNote" style="margin:8px 0;">Late days and missing punches are only reviewed here. They do not cut salary.</div>`;
   if(!L.length) return void (mn.innerHTML = h + '<div class="hrEmpty">Nothing here.</div>');
   const part = L.slice(0, AR.lim), sel = (x) => {
@@ -24935,6 +24936,36 @@ function arDraw(){
   if(L.length > part.length) h += `<div style="text-align:center;margin-top:10px;"><button type="button" class="pillBtn" data-ar="more"><span class="a2SetT">Show more (${L.length - part.length})</span></button></div>`;
   mn.innerHTML = h;
 }
+function arSetHtml(ed){
+  const depts = Array.from(new Set((state.users || []).filter(u => u.role !== 'pending' && !u.spare && !isExitedEmployee(u)).map(u => String(u.department || '').trim()).filter(Boolean))).sort();
+  const S = AT.rvs || AT_RVS_DEF, has = (l, d) => (l || []).some(x => String(x).trim().toUpperCase() === d.toUpperCase());
+  const box = (key, title, note) => `<div class="field wide"><label>${title}</label><div class="hrNote">${note}</div><div style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;">${depts.map(d => `<label style="font-size:12px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-ar="set" data-k="${key}" value="${arEsc(d)}"${has(S[key], d) ? ' checked' : ''}${ed ? '' : ' disabled'}>${arEsc(d)}</label>`).join('')}</div></div>`;
+  return `<details class="hrSetBlock" style="margin-bottom:6px;"><summary>Settings</summary><div class="hrSetIn hrForm">`
+    + box('noLate', "Do not show Late for these departments", "Their timing is different, so Late is hidden in this review.")
+    + box('comp', "Weekend on other days (compensatory leave)", "No Friday weekend. Each Friday or holiday worked earns a day off; each day not worked uses one. Absent shows only when more days are missed than earned.")
+    + `</div></details>`;
+}
+function arCompHtml(){
+  const by = {}; (state.users || []).forEach(u => { by[String(u.loginId)] = u; });
+  const q = AR.q.trim().toLowerCase(), N = AR.nums.v;
+  const L = Object.keys(N).filter(id => N[id].comp && by[id] && !isExitedEmployee(by[id]) && (!q || ((by[id].name || '') + ' ' + id).toLowerCase().includes(q))).sort((a, b) => (Number(a) || 0) - (Number(b) || 0));
+  if(!L.length) return '';
+  const dep = (AT.rvs || AT_RVS_DEF).comp.join(', ');
+  return `<div class="hrLabel">Compensatory leave &middot; ${arEsc(dep)} <span class="atCount">${L.length}</span></div>`
+    + `<div class="hrNote" style="margin:0 0 6px;">Earned = Fridays and holidays he worked. Taken = days he did not come. Balance = Earned - Taken: plus means days still left to take, minus means absent. Counted inside this salary month, up to the last finished day.</div>`
+    + `<div class="hrScroll"><table class="hrTbl"><thead><tr><th>#</th><th>Employee</th><th>Earned</th><th>Taken</th><th>Balance</th><th>Result</th></tr></thead><tbody>`
+    + L.map((id, i) => { const c = N[id].comp, u = by[id], miss = Math.max(0, -c.bal), days = (N[id].compD || []).map(d => fmtDate(d)).join(', ');
+      return `<tr><td class="nw">${i + 1}</td><td>${arEsc(u.name || id)} <span class="id">${arEsc(id)}</span></td><td class="nw">${c.earned}</td><td class="nw">${c.used}</td><td class="nw"><b>${c.bal > 0 ? '+' : ''}${c.bal}</b></td><td>${miss ? `<span class="hrDays late">${miss} absent</span>` : (c.used ? 'No absent: ' + c.covered + (c.covered === 1 ? ' day' : ' days') + ' taken from the balance' : (c.bal ? c.bal + ' days to take' : ''))}${days ? `<div class="hrNote">Days off: ${arEsc(days)}</div>` : ''}</td></tr>`; }).join('') + '</tbody></table></div>';
+}
+document.addEventListener('change', async (e) => {
+  const t = e.target; if(!t || !t.dataset || t.dataset.ar !== 'set' || !acCanEdit()) return;
+  const key = t.dataset.k, box = Array.from(document.querySelectorAll('input[data-ar="set"][data-k="' + key + '"]')).filter(x => x.checked).map(x => x.value);
+  try{
+    const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice() };
+    S[key] = box; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [] }; AR.nums = null; A2.atDone = {}; toast('Saved');
+  }catch(err){ console.error(err); toast('Could not save. Please try again.'); }
+  a2DrawAttRev(false);
+});
 async function arDecide(key, st, r, extra){
   const x = arItems().find(y => y.key === key); if(!x || !acCanEdit()) return;
   const it = Object.assign({ u: x.id, d: x.d, k: x.k, st, by: (state.user && (state.user.name || state.user.loginId)) || '', at: Date.now() }, r ? { r: Number(r) } : {}, extra || {});
@@ -28076,6 +28107,9 @@ const ACG_LOG = [
 ];
 ACG_LOG.push(['2026-11', 'Every change to the salary settings, the salary sheets and the Pay desk is written to a small Change history (Accounts Settings and under the sheet). Only Admin and Accounts can see it.']);
 ACG_LOG.push(['2026-11', 'Joined or on vacation: the day value is fixed (days set in Settings) and the money is counted by days absent or days worked, as Accounts choose.']);
+ACG_LOG.push(['2026-12', 'Attendance counts from the December 2026 salary month. Accounts > Attendance review: absent days are decided one by one (Deduct with a reason, Ignore, or Needs approval with a medical document). The salary sheet deducts only the decided items. Late days and missing punches never cut salary.']);
+ACG_LOG.push(['2026-12', 'Attendance review always hides: today until the shift has ended, Fridays and Calendar holidays, exited people, people on vacation or approved leave, and a new joiner before his first punch. Late is hidden for the departments ticked in Settings (Office).']);
+ACG_LOG.push(['2026-12', 'Compensatory leave (Polyspin): Balance = Fridays and holidays worked - days not worked. No absent while the balance is zero or more.']);
 const ACG = { open: null };
 const acgE = (x) => acEsc(x == null ? '' : x);
 function acgDays(ym){ const r = acDefaultRange(ym), d = (x) => Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10)) / 864e5; return { r, n: Math.round(d(r.to) - d(r.from)) + 1 }; }
@@ -28424,7 +28458,27 @@ function acgHtml(){
     <li>Every profile change is written in <b>Admin > People > Profile changes</b>: who, when, old and new value.</li>
     <li>Saved sheets are kept in <b>Saved</b>. Opening an old month does not recalculate it.</li></ul>`));
   // 12
-  b.push(acgSection(13, 'Rule history', `<p>When a rule inside the app is added or changed, one line is written here.</p>${acgTbl([['Month'], ['Rule']], ACG_LOG.slice().reverse().map(x => [acgE(x[0]), acgE(x[1])]))}`));
+  b.push(acgSection(13, 'Attendance and the salary sheet', `
+    <p>From the <b>December 2026</b> salary month (from 26 Nov 2026) the salary sheet uses the Attendance. November and older months are not changed.</p>
+    <ul><li><b>Present and Absent days</b> in the sheet fill by themselves from the Attendance (button <i>From Attendance</i>). A number typed by hand is never changed. They are for information; money is cut only by the decisions below.</li>
+    <li><b>Attendance review</b> (Accounts tab) lists the absent days, late days and missing punches of the salary month. For each absent day Accounts chooses one answer: <b>Deduct</b> with a reason (${daysReasons.length ? daysReasons.map(x => acgE(x.name)).join(', ') : 'the day reasons in Settings'}), <b>Ignore</b> (not a real absence) or <b>Needs approval</b>.</li>
+    <li><b>Needs approval</b> makes a request for the employee on the Leave &amp; Request page, with a medical document if there is one. His own approver decides. Approved: Sick- Medical Report if a document is attached, otherwise Sick - Approved. Rejected: Absent - WP. Nothing is cut while it waits.</li>
+    <li>The salary sheet takes <b>only the decided Deduct items</b>, one line per reason in days, using the day rules in Settings. The Remarks column shows each reason and its days. Lines typed by hand are never touched.</li>
+    <li><b>Late days and missing punches never cut salary.</b> They are only reviewed.</li></ul>
+    <p><b>What is not shown (always, every month):</b></p>
+    <ul><li>A day is decided only <b>after the shift has ended</b>: a day shift in the evening, a night shift the next morning. Today is never decided before that.</li>
+    <li>Fridays and the holidays in the Calendar are never absent.</li>
+    <li>People who have <b>exited</b> are not listed.</li>
+    <li>A person on <b>vacation</b> or on an approved leave is not absent. A recent vacation with no end date is still away.</li>
+    <li>A person who <b>joined in the salary month</b> is not counted absent before his first punch. From the first punch absent and late count as normal.</li>
+    <li><b>Late is hidden</b> for the departments ticked in Attendance review > Settings (now Office, because their timing is different).</li></ul>
+    <p><b>Compensatory leave (Polyspin).</b> Polyspin has no Friday weekend; they take their weekend on other days. In Attendance review > Settings the departments are ticked (now Polyspin).</p>
+    <div class="acgF">Earned = Fridays and holidays he worked &nbsp;|&nbsp; Taken = days he did not come &nbsp;|&nbsp; Balance = Earned - Taken</div>
+    <ul><li>Balance plus or zero: <b>no absent</b>. The days he did not come are taken from his balance.</li>
+    <li>Balance minus: only the missing days are shown absent.</li>
+    <li>The summary table above the Absent list shows Earned, Taken, Balance and the reason for each person. The balance is counted inside the salary month (not carried to the next month yet).</li></ul>`));
+  // 13
+  b.push(acgSection(14, 'Rule history', `<p>When a rule inside the app is added or changed, one line is written here.</p>${acgTbl([['Month'], ['Rule']], ACG_LOG.slice().reverse().map(x => [acgE(x[0]), acgE(x[1])]))}`));
   const now = new Date(), stamp = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return `<div class="acg"><div class="acgBar"><span style="flex:1"></span><button type="button" class="pillBtn" data-acg="all">Open all</button><button type="button" class="pillBtn" data-acg="none">Close all</button><button type="button" class="pillBtn ok" data-acg="print" title="Print or save as PDF (all sections open, with the signature page)">Print</button></div>
     <div class="acgCover"><h2>Salary Rules</h2><div style="color:var(--muted);font-size:13px;">Riyadh Velvet Factory &middot; how the salary sheets work</div>
@@ -35174,7 +35228,11 @@ function atEmployed(w, d){
   if(p.endDate && d > p.endDate) return false;
   return true;
 }
+// Attendance review settings: departments where Late is not shown, departments that take their weekend on other days (compensatory leave)
+const AT_RVS_DEF = { noLate: ['OFFICE'], comp: ['POLYSPIN'] };
+const atRvsHas = (list, w) => (list || []).some(x => String(x).trim().toUpperCase() === String((w && w.dept) || '').trim().toUpperCase());
 async function atLoadVac(){
+  if(AT.rvs === undefined){ try{ const o = await window.__db.getConfigObject('attReviewSet', null); AT.rvs = o && (o.noLate || o.comp) ? { noLate: o.noLate || [], comp: o.comp || [] } : AT_RVS_DEF; }catch(e){ AT.rvs = AT_RVS_DEF; } }
   if(AT.vac && AT.leave) return;
   const [vs, ls] = await Promise.all([
     window.__db.listVacations().catch(e => { console.error(e); return []; }),          // shared, read once per visit
@@ -35566,7 +35624,14 @@ function atMonthData(){
       work++;
       if(rec[d]) pres++; else if(atVacOn(o.w, d)) vac++; else { abs++; absD.push(d); }
     });
-    people.push({ w: o.w, s: S.sh.s, rec, work, holW: hol, vac, present: pres, absent: abs, absD,
+    // compensatory leave (e.g. Polyspin, no Friday weekend): every holiday/Friday worked earns a day off, every day not worked uses one.
+    // Absent is shown only for the days that are more than the days earned.
+    let comp = null, compD = [], abs2 = abs, absD2 = absD;
+    if(atRvsHas((AT.rvs || AT_RVS_DEF).comp, o.w)){
+      const need = Math.max(0, abs - hol); comp = { earned: hol, used: abs, bal: hol - abs, covered: abs - need };
+      compD = absD.slice(0, abs - need); absD2 = absD.slice(abs - need); abs2 = need;
+    }
+    people.push({ w: o.w, s: S.sh.s, rec, work, holW: hol, vac, present: pres, absent: abs2, absD: absD2, comp, compD,
       lateD: Object.keys(rec).sort().filter(d => rec[d].late > 0).map(d => ({ d, m: rec[d].late })), missD: Object.keys(rec).sort().filter(d => rec[d].missing),
       late: L.filter(x => x.late).length, lateMin: L.reduce((a, x) => a + x.late, 0), miss: L.filter(x => x.missing).length,
       worked: L.reduce((a, x) => a + (x.worked || 0), 0), full: L.filter(x => x.worked != null).length });
@@ -35584,7 +35649,7 @@ async function atSalaryNums(from, to){
     AT.hist = await window.__db.getConfigObject('attShifts', null); if(AT.hist && !AT.hist.h) AT.hist = null;
     AT.tab = 'month'; AT.cyc = { from, to };
     const r = atRange(); await atLoadDays(r[0], r[1], false); await atLoadVac();
-    const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD }; });
+    const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD, comp: p.comp, compD: p.compD }; });
     return out;
   }finally{ AT.cyc = keep.cyc; AT.tab = keep.tab; }
 }
