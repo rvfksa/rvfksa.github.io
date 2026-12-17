@@ -6623,8 +6623,8 @@ async function init(){
     toast('You were signed out after 7 days — please log in again');
     return;
   }
-  await waitForDb(4000);
-  if(window.__db.waitForAuthState) await window.__db.waitForAuthState();
+  if(!(await waitForDb(4000)) && (window.__initTry = (window.__initTry || 0) + 1) < 8){ setTimeout(init, 1000); return; }   // slow connection: keep waiting for the database script instead of stopping
+  if(window.__db && window.__db.waitForAuthState) await window.__db.waitForAuthState();
   if(!requireDb()){
     // Keep the session — don't wipe it just because the DB isn't reachable yet.
     $('loginIdInput').value = savedId;
