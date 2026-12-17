@@ -35743,7 +35743,8 @@ function atClose(){ const m = $('atModal'); if(m) m.style.display = 'none'; AT.p
 function atUnlinked(){
   const by = AT._by || (AT._by = atPeople()), map = AT.map || {}, seen = {};
   const add = (p) => Object.keys(p || {}).forEach(pin => { if(map[pin] == null && !by[pin]) seen[pin] = (seen[pin] || 0) + 1; });
-  Object.keys(AT.cache).forEach(d => add(AT.cache[d])); add(AT.today);
+  const f0 = AT.cyc && AT.cyc.from, t0 = AT.cyc && AT.cyc.to;   // only the days of the shown salary month (older loaded days are for the Polyspin balance)
+  Object.keys(AT.cache).forEach(d => { if(f0 && (d < f0 || d > t0)) return; add(AT.cache[d]); }); add(AT.today);
   return Object.keys(seen).map(pin => ({ pin, days: seen[pin] }));
 }
 const atNm = (s) => String(s || '').toLowerCase().replace(/\b(md|mohd|mhd|mr|mohammed|muhammad|mohammad)\b/g, '').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
