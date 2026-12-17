@@ -37928,7 +37928,7 @@ function vHist(){
 function vFin(){
   const c = cfgOf(), P = S.prods.slice().sort((a, b) => pLabel(a).localeCompare(pLabel(b))), L = S.logs.filter(e => /^fin/.test(e.t));
   const tot = P.reduce((a, p) => a + finOf(p.docId), 0), made = L.filter(e => e.t === 'fin_in').reduce((a, e) => a + num(e.qty), 0), sent = L.filter(e => e.t === 'fin_out').reduce((a, e) => a + num(e.qty), 0);
-  let h = `<div class="sxGrid" style="margin-bottom:12px">${sxTile('Finished yarn', f1(tot) + '<small> kg</small>', 'In the warehouse', '', 'pack', 'green')}${sxTile('Products', String(P.length), 'Saved, no need to write again', '', 'fin', 'blue')}${sxTile('Made this month', f1(made) + '<small> kg</small>', '', '', 'up', 'purple')}${sxTile('Sent out this month', f1(sent) + '<small> kg</small>', '', '', 'down', 'amber')}</div>`;
+  let h = `<div class="sxGrid" style="margin-bottom:12px">${sxTile('Finished yarn', f1(tot) + '<small> kg</small>', P.length + ' products in the warehouse', '', 'pack', 'green')}${sxTile('Made this month', f1(made) + '<small> kg</small>', '', '', 'up', 'purple')}${sxTile('Sent out this month', f1(sent) + '<small> kg</small>', '', '', 'down', 'amber')}</div>`;
   const cols = c.pf.map(f => [E(f), '']).concat([['In stock kg', '', 'r']]);
   h += sxHead('Finished yarn in store') + card(sxTbl(cols, P.map(p => c.pf.map(f => E((p.a || {})[f] || '')).concat([`<b>${f1(finOf(p.docId))}</b>`])), null, 'No product yet. Press Update, choose Made (in) and write the first product.'));
   return h + monthIn() + sxHead('History', 'Finished yarn') + logRows(L);
