@@ -24944,7 +24944,7 @@ function arDraw(){
         let act = '';
         if(ed){
           if(!it && x.k === 'a') act = sel(x);
-          else if(!it && (x.k === 'l' || x.k === 'e')) act = `<select class="arSel" data-ar="pick2" data-key="${arEsc(x.key)}"><option value="">Decide...</option><option value="ded">Deduct (set amount)...</option><option value="ignore">Ignore (not a real ${x.k === 'l' ? 'late' : 'early leave'})</option><option value="seen">Mark reviewed (no deduction)</option></select>`;
+          else if(!it && (x.k === 'l' || x.k === 'e' || x.k === 'm')) act = `<select class="arSel" data-ar="pick2" data-key="${arEsc(x.key)}"><option value="">Decide...</option><option value="ded">Deduct (set amount)...</option><option value="ignore">Ignore (not a real ${x.k === 'l' ? 'late' : x.k === 'e' ? 'early leave' : 'missing punch'})</option><option value="seen">Mark reviewed (no deduction)</option></select>`;
           else if(!it) act = `<button type="button" class="pillBtn" data-ar="seen" data-key="${arEsc(x.key)}"><span class="a2SetT">Mark reviewed</span></button>`;
           else if(it.st === 'need') act = (it.docs && it.docs.length ? `<button type="button" class="pillBtn" data-ar="doc" data-key="${arEsc(x.key)}"><span class="a2SetT">Document</span></button> ` : '') + (arResolve(it) ? `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>` : '');
           else act = `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>`;
@@ -25004,13 +25004,14 @@ async function arDecide(key, st, r, extra){
 function arDedOpen(key){
   const x = arItems().find(y => y.key === key); if(!x) return; AR.pend = key;
   const rs = a2DedReasons().filter(r => r.kind !== 'days'); if(!rs.length){ toast('No deduction reason is set in Accounts settings'); return; }
+  const lbl = x.k === 'l' ? 'Late' : x.k === 'e' ? 'Left early' : 'Missing punch';
   const pref = rs.find(r => /late/i.test(r.name)) || rs.find(r => /other/i.test(r.name)) || rs[0];
   let m = $('arModal'); if(!m){ m = document.createElement('div'); m.id = 'arModal'; m.className = 'hrModal'; document.body.appendChild(m); }
   m.innerHTML = `<div class="hrSheet"><div class="hrSheetHead"><div class="hrTitle">Deduction</div></div>
-    <div class="hrNote" style="margin-bottom:10px;">${arEsc(x.u.name)} &middot; ${fmtDate(x.d)} &middot; ${x.k === 'l' ? 'Late' : 'Left early'} ${Math.round(x.min || 0)} min. This goes to the salary sheet as a deduction line.</div>
+    <div class="hrNote" style="margin-bottom:10px;">${arEsc(x.u.name)} &middot; ${fmtDate(x.d)} &middot; ${lbl}${x.min ? ' ' + Math.round(x.min) + ' min' : ''}. This goes to the salary sheet as a deduction line.</div>
     <div class="hrForm"><div class="field"><label>Amount (SAR)</label><input id="arAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
     <div class="field"><label>Reason</label><select id="arRs">${rs.map(r => `<option value="${r.id}"${r.id === pref.id ? ' selected' : ''}>${arEsc(r.name)}</option>`).join('')}</select></div>
-    <div class="field wide"><label>Remarks (short)</label><input id="arRm" type="text" maxlength="40" value="${arEsc((x.k === 'l' ? 'Late ' : 'Left early ') + fmtDate(x.d))}"></div></div>
+    <div class="field wide"><label>Remarks (short)</label><input id="arRm" type="text" maxlength="40" value="${arEsc(lbl + ' ' + fmtDate(x.d))}"></div></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="pillBtn" data-ar="dedno"><span class="a2SetT">Cancel</span></button><button type="button" class="btn btn-primary btn-sm" data-ar="dedok" style="width:auto;">Save deduction</button></div></div>`;
   m.style.display = 'flex'; const a = $('arAmt'); if(a) a.focus();
 }
@@ -28534,7 +28535,7 @@ function acgHtml(){
     <li><b>Late starts after</b> and <b>Left early starts before the end</b> by the minutes set in Attendance review > Settings (now 10 and 10). Left early is only reviewed, like late.</li>
     <li>These two numbers are separate from the grace minutes in Admin Attendance settings, which the Attendance pages use. A person is shown late only when he came more than the first number of minutes after the shift start, and left early only when he went out more than the second number before the shift end.</li>
     <li><b>Not late if more than (hours):</b> in Settings, a late of more than this many hours (now 11.5) is not shown, because it is another shift or a wrong punch.</li>
-    <li><b>Late and Left early decisions:</b> Deduct (set amount, reason and a short remark with the date, it becomes a deduction line in the salary sheet), Ignore, or Mark reviewed (no deduction).</li>
+    <li><b>Late, Left early and Missing punch decisions:</b> Deduct (set amount, reason and a short remark with the date, it becomes a deduction line in the salary sheet), Ignore, or Mark reviewed (no deduction).</li>
     <li><b>Late and Left early are hidden</b> for the departments ticked in Attendance review > Settings (now Office, because their timing is different).</li></ul>
     <p><b>Compensatory leave (Polyspin).</b> Polyspin has no Friday weekend; they take their weekend on other days. In Attendance review > Settings the departments are ticked (now Polyspin).</p>
     <div class="acgF">Earned = Fridays and holidays he worked &nbsp;|&nbsp; Taken = days he did not come &nbsp;|&nbsp; Balance = Brought forward + Earned - Taken</div>
