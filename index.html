@@ -35346,7 +35346,9 @@ async function atHistSync(){
   const by = atPeople(), today = atToday(); let ch = 0;
   Object.keys(by).forEach(id => {
     const cur = atProfShift(by[id]), L = H.h[id] || (H.h[id] = []), lastE = L.length ? L[L.length - 1] : null, last = lastE ? lastE.slice(lastE.indexOf('|') + 1) : null;
-    if(last === cur) return;
+    const seen = H.p && H.p[id] !== undefined ? H.p[id] : last;   // H.p: the profile shift when the past shifts were worked out from the punches; only a change of the profile adds a new entry
+    if(seen === cur) return;
+    (H.p = H.p || {})[id] = cur;
     if(!L.length){ if(cur) { L.push(AT_EVER + '|' + cur); ch++; } else delete H.h[id]; return; }
     if(lastE.slice(0, 10) === today) L[L.length - 1] = today + '|' + cur; else L.push(today + '|' + cur); ch++;
   });
