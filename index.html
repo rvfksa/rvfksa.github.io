@@ -24862,6 +24862,7 @@ function arResolve(it){   // the reason that cuts salary for this item (0 = noth
   if(it.st === 'need'){ const q = AR.reqs.find(x => x._id === it.lr); if(!q) return 0; if(q.status === 'approved') return (it.docs && it.docs.length) ? 3 : 2; if(q.status === 'rejected') return 1; }
   return 0;
 }
+const arAmt = (it) => (it && it.st === 'deduct' && it.k !== 'a' && Number(it.amt) > 0) ? Number(it.amt) : 0;   // late / left early: a manual amount
 async function arLoad(ym, force){
   if(!force && AR.ym === ym && AR.doc) return;
   const [doc, reqs] = await Promise.all([window.__db.getConfigObject('attReview_' + ym, { items: {} }), window.__db.listLeaveRequests().catch(() => [])]);
@@ -24889,12 +24890,12 @@ async function a2DrawAttRev(force){
 }
 function arItems(){   // every issue of the month: from the Attendance + anything already decided
   let out = []; const seen = new Set(), N = AR.nums.v, by = {}; (state.users || []).forEach(u => { by[String(u.loginId)] = u; });
-  const R0 = AT.rvs || AT_RVS_DEF, lm = R0.lateMin != null ? Number(R0.lateMin) || 0 : 10, em = R0.earlyMin != null ? Number(R0.earlyMin) || 0 : 10;
+  const R0 = AT.rvs || AT_RVS_DEF, lm = R0.lateMin != null ? Number(R0.lateMin) || 0 : 10, em = R0.earlyMin != null ? Number(R0.earlyMin) || 0 : 10, mh = R0.lateMaxH != null ? Number(R0.lateMaxH) || 0 : 11.5;
   Object.keys(N).forEach(id => {
     const n = N[id], u = by[id]; if(!u) return;
     (n.absD || []).forEach(d => out.push({ id, d, k: 'a', u }));
     if(!atRvsHas(AT.rvs && AT.rvs.noLate, { dept: u.department })){
-      (n.lateD || []).filter(x => x.m >= lm).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, inn: x.i, u }));
+      (n.lateD || []).filter(x => x.m >= lm && !(mh > 0 && x.m > mh * 60)).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, inn: x.i, u }));
       (n.earlyD || []).filter(x => x.m >= em).forEach(x => out.push({ id, d: x.d, k: 'e', min: x.m, outT: x.o, u }));
     }
     (n.missD || []).forEach(d => out.push({ id, d, k: 'm', u }));
@@ -24909,7 +24910,7 @@ function arStat(x){
   const it = x.it; if(!it) return '<span class="hrDays soon">To review</span>';
   if(it.st === 'ignore') return 'Ignored';
   if(it.st === 'seen') return 'Reviewed';
-  if(it.st === 'deduct') return 'Deduct: ' + arEsc(arName(it.r));
+  if(it.st === 'deduct') return it.k !== 'a' ? 'Deduct: ' + acMoney(it.amt) + ' SAR' : 'Deduct: ' + arEsc(arName(it.r));
   if(it.st === 'need'){ const q = AR.reqs.find(r => r._id === it.lr); const s = q ? q.status : ''; return s === 'approved' ? 'Approved: ' + arEsc(arName(arResolve(it))) : s === 'rejected' ? 'Rejected: ' + arEsc(arName(1)) : '<span class="hrDays soon">Waiting for approval</span>'; }
   return '';
 }
@@ -24943,6 +24944,7 @@ function arDraw(){
         let act = '';
         if(ed){
           if(!it && x.k === 'a') act = sel(x);
+          else if(!it && (x.k === 'l' || x.k === 'e')) act = `<select class="arSel" data-ar="pick2" data-key="${arEsc(x.key)}"><option value="">Decide...</option><option value="ded">Deduct (set amount)...</option><option value="ignore">Ignore (not a real ${x.k === 'l' ? 'late' : 'early leave'})</option><option value="seen">Mark reviewed (no deduction)</option></select>`;
           else if(!it) act = `<button type="button" class="pillBtn" data-ar="seen" data-key="${arEsc(x.key)}"><span class="a2SetT">Mark reviewed</span></button>`;
           else if(it.st === 'need') act = (it.docs && it.docs.length ? `<button type="button" class="pillBtn" data-ar="doc" data-key="${arEsc(x.key)}"><span class="a2SetT">Document</span></button> ` : '') + (arResolve(it) ? `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>` : '');
           else act = `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>`;
@@ -24958,7 +24960,7 @@ function arSetHtml(ed){
   const box = (key) => `<div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 4px;">${depts.map(d => `<label style="font-size:12.5px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-ar="set" data-k="${key}" value="${arEsc(d)}"${has(S[key], d) ? ' checked' : ''}${ed ? '' : ' disabled'}>${arEsc(d)}</label>`).join('')}</div>`;
   return `<div class="hrNote" style="margin:0 0 12px;">These settings are only for the salary Attendance review. The Attendance pages and the employee profile keep following the Attendance settings in Admin. Every change saves by itself.</div>`
     + `<div class="hrLabel" style="margin-top:0;">Late for salary</div>`
-    + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;margin-bottom:10px;"><div class="field" style="margin:0;"><label>Late after (minutes)</label><input id="arLm" data-ar="lm" data-k="lateMin" type="number" min="0" max="240" step="1" inputmode="numeric" style="max-width:130px;" value="${S.lateMin != null ? S.lateMin : 10}"${ed ? '' : ' disabled'}></div><div class="field" style="margin:0;"><label>Left early if more than (minutes) before the end</label><input id="arEm" data-ar="lm" data-k="earlyMin" type="number" min="0" max="240" step="1" inputmode="numeric" style="max-width:130px;" value="${S.earlyMin != null ? S.earlyMin : 10}"${ed ? '' : ' disabled'}></div></div><div class="hrNote">A person is shown late only when he came more than the first number of minutes after the shift start, and left early only when he went out more than the second number of minutes before the shift end. The grace minutes in Admin can stay at 0 (or any number), so the Attendance pages are not affected.</div></div></div>`
+    + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;margin-bottom:10px;"><div class="field" style="margin:0;"><label>Late after (minutes)</label><input id="arLm" data-ar="lm" data-k="lateMin" type="number" min="0" max="240" step="1" inputmode="numeric" style="max-width:130px;" value="${S.lateMin != null ? S.lateMin : 10}"${ed ? '' : ' disabled'}></div><div class="field" style="margin:0;"><label>Left early if more than (minutes) before the end</label><input id="arEm" data-ar="lm" data-k="earlyMin" type="number" min="0" max="240" step="1" inputmode="numeric" style="max-width:130px;" value="${S.earlyMin != null ? S.earlyMin : 10}"${ed ? '' : ' disabled'}></div><div class="field" style="margin:0;"><label>Not late if more than (hours)</label><input id="arMh" data-ar="lm" data-k="lateMaxH" type="number" min="0" max="24" step="0.5" inputmode="decimal" style="max-width:130px;" value="${S.lateMaxH != null ? S.lateMaxH : 11.5}"${ed ? '' : ' disabled'}></div></div><div class="hrNote">Not late if more than: someone who is later than this many hours (for example 11.5) is not shown, because he is on another shift or the punch is wrong. Use 0 to switch it off.</div><div class="hrNote" style="margin-top:6px;">A person is shown late only when he came more than the first number of minutes after the shift start, and left early only when he went out more than the second number of minutes before the shift end. The grace minutes in Admin can stay at 0 (or any number), so the Attendance pages are not affected.</div></div></div>`
     + `<div class="hrLabel">Do not show Late or Left early for these departments</div>`
     + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div class="hrNote">Their timing is different, so Late and Left early are hidden in the review.</div>${box('noLate')}</div>`
     + `<div class="hrLabel">Weekend on other days (compensatory leave)</div>`
@@ -24981,16 +24983,16 @@ document.addEventListener('change', async (e) => {
   const key = t.dataset.k, box = Array.from(document.querySelectorAll('input[data-ar="set"][data-k="' + key + '"]')).filter(x => x.checked).map(x => x.value);
   try{
     const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp || cur.lateMin != null) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice(), lateMin: AT_RVS_DEF.lateMin, earlyMin: AT_RVS_DEF.earlyMin };
-    S[key] = box; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: S.lateMin != null ? Number(S.lateMin) || 0 : 10, earlyMin: S.earlyMin != null ? Number(S.earlyMin) || 0 : 10 }; AR.nums = null; A2.atDone = {}; toast('Saved');
+    S[key] = box; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: S.lateMin != null ? Number(S.lateMin) || 0 : 10, earlyMin: S.earlyMin != null ? Number(S.earlyMin) || 0 : 10, lateMaxH: S.lateMaxH != null ? Number(S.lateMaxH) || 0 : 11.5 }; AR.nums = null; A2.atDone = {}; toast('Saved');
   }catch(err){ console.error(err); toast('Could not save. Please try again.'); }
   a2DrawAttRev(false);
 });
 document.addEventListener('change', async (e) => {
   const t = e.target; if(!t || !t.dataset || t.dataset.ar !== 'lm' || !acCanEdit()) return;
-  const v = Math.max(0, Math.min(240, Math.round(Number(t.value) || 0)));
+  const isH = t.dataset.k === 'lateMaxH', v = isH ? Math.max(0, Math.min(24, Math.round((Number(t.value) || 0) * 10) / 10)) : Math.max(0, Math.min(240, Math.round(Number(t.value) || 0)));
   try{
     const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp || cur.lateMin != null) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice() };
-    const kk = t.dataset.k === 'earlyMin' ? 'earlyMin' : 'lateMin'; S[kk] = v; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: S.lateMin != null ? Number(S.lateMin) || 0 : 10, earlyMin: S.earlyMin != null ? Number(S.earlyMin) || 0 : 10 }; toast('Saved');
+    const kk = t.dataset.k === 'earlyMin' ? 'earlyMin' : isH ? 'lateMaxH' : 'lateMin'; S[kk] = v; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: S.lateMin != null ? Number(S.lateMin) || 0 : 10, earlyMin: S.earlyMin != null ? Number(S.earlyMin) || 0 : 10, lateMaxH: S.lateMaxH != null ? Number(S.lateMaxH) || 0 : 11.5 }; toast('Saved');
   }catch(err){ console.error(err); toast('Could not save. Please try again.'); }
 });
 async function arDecide(key, st, r, extra){
@@ -24998,6 +25000,24 @@ async function arDecide(key, st, r, extra){
   const it = Object.assign({ u: x.id, d: x.d, k: x.k, st, by: (state.user && (state.user.name || state.user.loginId)) || '', at: Date.now() }, r ? { r: Number(r) } : {}, extra || {});
   try{ await arPut(key, it); toast('Saved'); }catch(e){ console.error(e); toast('Could not save. Please try again.'); }
   arDraw();
+}
+function arDedOpen(key){
+  const x = arItems().find(y => y.key === key); if(!x) return; AR.pend = key;
+  const rs = a2DedReasons().filter(r => r.kind !== 'days'); if(!rs.length){ toast('No deduction reason is set in Accounts settings'); return; }
+  const pref = rs.find(r => /late/i.test(r.name)) || rs.find(r => /other/i.test(r.name)) || rs[0];
+  let m = $('arModal'); if(!m){ m = document.createElement('div'); m.id = 'arModal'; m.className = 'hrModal'; document.body.appendChild(m); }
+  m.innerHTML = `<div class="hrSheet"><div class="hrSheetHead"><div class="hrTitle">Deduction</div></div>
+    <div class="hrNote" style="margin-bottom:10px;">${arEsc(x.u.name)} &middot; ${fmtDate(x.d)} &middot; ${x.k === 'l' ? 'Late' : 'Left early'} ${Math.round(x.min || 0)} min. This goes to the salary sheet as a deduction line.</div>
+    <div class="hrForm"><div class="field"><label>Amount (SAR)</label><input id="arAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+    <div class="field"><label>Reason</label><select id="arRs">${rs.map(r => `<option value="${r.id}"${r.id === pref.id ? ' selected' : ''}>${arEsc(r.name)}</option>`).join('')}</select></div>
+    <div class="field wide"><label>Remarks (short)</label><input id="arRm" type="text" maxlength="40" value="${arEsc((x.k === 'l' ? 'Late ' : 'Left early ') + fmtDate(x.d))}"></div></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="pillBtn" data-ar="dedno"><span class="a2SetT">Cancel</span></button><button type="button" class="btn btn-primary btn-sm" data-ar="dedok" style="width:auto;">Save deduction</button></div></div>`;
+  m.style.display = 'flex'; const a = $('arAmt'); if(a) a.focus();
+}
+async function arDedSave(){
+  const key = AR.pend, amt = Math.round((Number($('arAmt').value) || 0) * 100) / 100, rid = Number($('arRs').value) || 0, note = $('arRm').value.trim().slice(0, 40);
+  if(!key) return; if(!(amt > 0)){ toast('Type the amount'); return; }
+  await arDecide(key, 'deduct', rid, { amt, note }); AR.pend = null; $('arModal').style.display = 'none';
 }
 function arPickFile(file){
   return new Promise((ok, no) => { if(!file) return ok(null); if(file.size > 10 * 1024 * 1024) return no(new Error('The file is bigger than 10 MB')); const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => no(new Error('Could not read the file')); f.readAsDataURL(file); });
@@ -25051,6 +25071,8 @@ document.addEventListener('click', async (e) => {
   else if(a === 'person'){ try{ const rg = arRange(), k = { tab: AT.tab, cyc: AT.cyc }; atMount(); AT.tab = 'month'; AT.cyc = { from: rg.from, to: rg.to }; atOpenPerson(t.dataset.id); AT.tab = k.tab; AT.cyc = k.cyc; }catch(err){ console.error(err); toast('Could not open'); } }
   else if(a === 'needno'){ $('arModal').style.display = 'none'; AR.pend = null; }
   else if(a === 'needok'){ arNeedSend(); }
+  else if(a === 'dedno'){ $('arModal').style.display = 'none'; AR.pend = null; }
+  else if(a === 'dedok'){ arDedSave(); }
   else if(a === 'ldoc'){ arViewParts(String(t.dataset.p).split(','), t.dataset.n); }
 });
 document.addEventListener('change', (e) => {
@@ -25058,17 +25080,23 @@ document.addEventListener('change', (e) => {
   const v = t.value, key = t.dataset.key; if(!v) return;
   if(v === 'need'){ t.value = ''; arNeedOpen(key); } else if(v === 'ignore') arDecide(key, 'ignore'); else if(v[0] === 'r') arDecide(key, 'deduct', v.slice(1));
 });
+document.addEventListener('change', (e) => {
+  const t = e.target; if(!t || !t.dataset || t.dataset.ar !== 'pick2' || !acCanEdit()) return;
+  const v = t.value, key = t.dataset.key; if(!v) return;
+  if(v === 'ded'){ t.value = ''; arDedOpen(key); } else if(v === 'ignore') arDecide(key, 'ignore'); else if(v === 'seen') arDecide(key, 'seen');
+});
 document.addEventListener('input', (e) => { const t = e.target; if(t && t.id === 'arQ'){ AR.q = t.value; AR.lim = 60; arDraw(); const q = $('arQ'); if(q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } } });
 // the decided absent days become deduction lines (one line per reason, in days) in the salary sheet; typed lines are never touched
 async function a2AttDeduct(d){
   await arLoad(d.ym, true); let ch = 0;
-  const by = {}; Object.keys(AR.doc.items).forEach(k => { const it = AR.doc.items[k], rid = arResolve(it); if(rid && it.d >= d.from && it.d <= d.to) ((by[it.u] = by[it.u] || {})[rid] = (by[it.u][rid] || [])).push(it.d); });
+  const by = {}, amts = {}; Object.keys(AR.doc.items).forEach(k => { const it = AR.doc.items[k], rid = arResolve(it); if(rid && it.d >= d.from && it.d <= d.to) ((by[it.u] = by[it.u] || {})[rid] = (by[it.u][rid] || [])).push(it.d); if(arAmt(it) && it.d >= d.from && it.d <= d.to) (amts[it.u] = amts[it.u] || []).push(it); });
   d.rows.forEach(r => {
-    const mine = by[String(r.id)] || {}, old = (r.dl || []).filter(l => l.att);
-    if(!old.length && !Object.keys(mine).length) return;
+    const mine = by[String(r.id)] || {}, ma = (amts[String(r.id)] || []).slice().sort((a, b) => a.d.localeCompare(b.d)), old = (r.dl || []).filter(l => l.att);
+    if(!old.length && !Object.keys(mine).length && !ma.length) return;
     if(!(r.dl && r.dl.length) && acNum(r.ded) > 0) r.dl = [{ a: acR2(acNum(r.ded)), r: 0, n: '' }];
-    const keep = (r.dl || []).filter(l => !l.att), add = Object.keys(mine).map(rid => ({ a: 0, r: Number(rid), lv: mine[rid].length, n: mine[rid].sort().map(x => fmtDate(x)).join(', '), att: 1 }));
-    if(JSON.stringify(old.map(l => [l.r, l.lv])) === JSON.stringify(add.map(l => [l.r, l.lv]))) return;
+    const keep = (r.dl || []).filter(l => !l.att), add = Object.keys(mine).map(rid => ({ a: 0, r: Number(rid), lv: mine[rid].length, n: mine[rid].sort().map(x => fmtDate(x)).join(', '), att: 1 })).concat(ma.map(it => ({ a: acR2(it.amt), r: Number(it.r) || 0, n: it.note || '', att: 1 })));
+    const sig = (l) => l.lv ? [l.r, l.lv] : [l.r, 'A', acNum(l.a), l.n || ''];
+    if(JSON.stringify(old.map(sig)) === JSON.stringify(add.map(sig))) return;
     r.dl = keep.concat(add); a2DaysRecalc(r); r.ded = acR2(r.dl.reduce((s, l) => s + acNum(l.a), 0)) || ''; ch++;
   });
   return ch;
@@ -28139,6 +28167,7 @@ ACG_LOG.push(['2026-11', 'Every change to the salary settings, the salary sheets
 ACG_LOG.push(['2026-11', 'Joined or on vacation: the day value is fixed (days set in Settings) and the money is counted by days absent or days worked, as Accounts choose.']);
 ACG_LOG.push(['2026-12', 'Attendance counts from the December 2026 salary month. Accounts > Attendance review: absent days are decided one by one (Deduct with a reason, Ignore, or Needs approval with a medical document). The salary sheet deducts only the decided items. Late days and missing punches never cut salary.']);
 ACG_LOG.push(['2026-12', 'Attendance review always hides: today until the shift has ended, Fridays and Calendar holidays, exited people, people on vacation or approved leave, and a new joiner before his first punch. Late is hidden for the departments ticked in Settings (Office).']);
+ACG_LOG.push(['2026-12', 'Attendance review: Late and Left early can be decided with a manual deduction (amount, reason, short remark). New setting: Not late if more than N hours.']);
 ACG_LOG.push(['2026-12', 'Polyspin balance now counts from 1 Jan 2026 using the attendance data of the year.']);
 ACG_LOG.push(['2026-12', 'Compensatory leave (Polyspin): Balance = Brought forward + Fridays and holidays worked - days not worked. The balance is carried forward every month. No absent while the balance is zero or more.']);
 const ACG = { open: null };
@@ -28504,6 +28533,8 @@ function acgHtml(){
     <li>A person who <b>joined in the salary month</b> is not counted absent before his first punch. From the first punch absent and late count as normal.</li>
     <li><b>Late starts after</b> and <b>Left early starts before the end</b> by the minutes set in Attendance review > Settings (now 10 and 10). Left early is only reviewed, like late.</li>
     <li>These two numbers are separate from the grace minutes in Admin Attendance settings, which the Attendance pages use. A person is shown late only when he came more than the first number of minutes after the shift start, and left early only when he went out more than the second number before the shift end.</li>
+    <li><b>Not late if more than (hours):</b> in Settings, a late of more than this many hours (now 11.5) is not shown, because it is another shift or a wrong punch.</li>
+    <li><b>Late and Left early decisions:</b> Deduct (set amount, reason and a short remark with the date, it becomes a deduction line in the salary sheet), Ignore, or Mark reviewed (no deduction).</li>
     <li><b>Late and Left early are hidden</b> for the departments ticked in Attendance review > Settings (now Office, because their timing is different).</li></ul>
     <p><b>Compensatory leave (Polyspin).</b> Polyspin has no Friday weekend; they take their weekend on other days. In Attendance review > Settings the departments are ticked (now Polyspin).</p>
     <div class="acgF">Earned = Fridays and holidays he worked &nbsp;|&nbsp; Taken = days he did not come &nbsp;|&nbsp; Balance = Brought forward + Earned - Taken</div>
@@ -35262,10 +35293,10 @@ function atEmployed(w, d){
   return true;
 }
 // Attendance review settings: departments where Late is not shown, departments that take their weekend on other days (compensatory leave)
-const AT_RVS_DEF = { noLate: ['OFFICE'], comp: ['POLYSPIN'], lateMin: 10, earlyMin: 10 };
+const AT_RVS_DEF = { noLate: ['OFFICE'], comp: ['POLYSPIN'], lateMin: 10, earlyMin: 10, lateMaxH: 11.5 };
 const atRvsHas = (list, w) => (list || []).some(x => String(x).trim().toUpperCase() === String((w && w.dept) || '').trim().toUpperCase());
 async function atLoadVac(){
-  if(AT.rvs === undefined){ try{ const o = await window.__db.getConfigObject('attReviewSet', null); AT.rvs = o && (o.noLate || o.comp || o.lateMin != null) ? { noLate: o.noLate || [], comp: o.comp || [], lateMin: o.lateMin != null ? Number(o.lateMin) || 0 : 10, earlyMin: o.earlyMin != null ? Number(o.earlyMin) || 0 : 10 } : AT_RVS_DEF; }catch(e){ AT.rvs = AT_RVS_DEF; } }
+  if(AT.rvs === undefined){ try{ const o = await window.__db.getConfigObject('attReviewSet', null); AT.rvs = o && (o.noLate || o.comp || o.lateMin != null) ? { noLate: o.noLate || [], comp: o.comp || [], lateMin: o.lateMin != null ? Number(o.lateMin) || 0 : 10, earlyMin: o.earlyMin != null ? Number(o.earlyMin) || 0 : 10, lateMaxH: o.lateMaxH != null ? Number(o.lateMaxH) || 0 : 11.5 } : AT_RVS_DEF; }catch(e){ AT.rvs = AT_RVS_DEF; } }
   if(AT.vac && AT.leave) return;
   const [vs, ls] = await Promise.all([
     window.__db.listVacations().catch(e => { console.error(e); return []; }),          // shared, read once per visit
