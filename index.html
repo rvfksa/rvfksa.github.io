@@ -37716,6 +37716,7 @@ function bzInput(el){
    POLYSPIN STOCK: raw materials (PP Chip, Masterbatch, Oil), machines, waste, orders, suppliers, finished yarn.
    Stock is kept in ONE small document (psk_bal). Every change first adds up what the running machines used since the
    last change, then applies the change, so the number is always up to date. Every entry is kept for ever (no edit, no delete).
+   Uses the same helpers and look as the Stock pages (sxTile, sxTbl, sxHead, sxF forms).
    ============================================================ */
 (function(){
 const E = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -37729,35 +37730,23 @@ const isAdmin = () => !!(state.user && state.user.role === 'admin');
 const dayMs = 86400000, NM = 5;
 const MATS = [['pp', 'PP Chip'], ['mb', 'Masterbatch'], ['oil', 'Oil']];
 const MN = { pp: 'PP Chip', mb: 'Masterbatch', oil: 'Oil' };
+const TONE = { pp: 'blue', mb: 'purple', oil: 'cyan' }, TIC = { pp: 'raw', mb: 'rew', oil: 'wp' };
 const WTYPES = ['Yarn waste', 'PP Chip', 'Masterbatch', 'Oil', 'Other'];
+const WAYS = ['Email', 'WhatsApp', 'Phone', 'WeChat', 'Website / portal', 'Visit'];
+const PAYS = ['Advance payment', 'LC at sight', 'Usance LC', 'Payment after delivery', 'Open account'];
+const TERMS = ['Delivered to factory', 'Ex-works (EXW)', 'FOB', 'CFR', 'CIF', 'Other'];
 const tOf = (ms) => { const x = new Date(ms); return String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); };
 const ym = (d) => String(d).slice(0, 7);
-const addD = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return dateToStr(x); };
-const IC = {
-  over: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
-  stock: '<path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
-  waste: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>',
-  ord: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/>',
-  sup: '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>',
-  fin: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/>',
-  hist: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
-  set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
-  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
-  x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
-  warn: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
-  ok: '<path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
-  phone: '<path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.13.96.36 1.9.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0122 16.92z"/>'
-};
-const svg = (k, s) => `<svg width="${s || 16}" height="${s || 16}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k] || ''}</svg>`;
-const TABS = [['over', 'over', 'Overview'], ['stock', 'stock', 'Stock'], ['waste', 'waste', 'Waste'], ['ord', 'ord', 'Orders'], ['sup', 'sup', 'Suppliers'], ['fin', 'fin', 'Finished yarn'], ['hist', 'hist', 'History'], ['set', 'set', 'Settings']];
-const DEFCFG = () => ({ mach: Array.from({ length: NM }, (_, i) => 'Machine ' + (i + 1)), rate: { pp: [0, 0, 0, 0, 0], mb: [0, 0, 0, 0, 0], oil: [0, 0, 0, 0, 0] }, trig: { pp: 30, mb: 30, oil: 90 }, warn: 15, prods: ['Polyspin Yarn'] });
-const S = { tab: 'over', mat: 'pp', cfg: DEFCFG(), bal: {}, ords: [], sups: [], logs: [], month: '', got: {}, unsub: [], lunsub: null, pg: 0, form: null, fin: '', sup: null, draft: null, open: false, tf: '' };
+const ic = (n, s) => (typeof sxIc === 'function' ? sxIc(n, s) : '');
+const TABS = [['over', 'Overview'], ['waste', 'Waste'], ['ord', 'Orders'], ['sup', 'Suppliers'], ['fin', 'Finished yarn'], ['hist', 'History']];
+const DEFCFG = () => ({ mach: Array.from({ length: NM }, (_, i) => 'Machine ' + (i + 1)), rate: { pp: [0, 0, 0, 0, 0], mb: [0, 0, 0, 0, 0], oil: [0, 0, 0, 0, 0] }, trig: { pp: 30, mb: 30, oil: 90 }, warn: 15, pf: ['Colour', 'Colour code', 'Denier', 'Knots', 'Details'] });
+const S = { tab: 'over', cfg: DEFCFG(), bal: {}, ords: [], sups: [], prods: [], logs: [], month: '', got: {}, unsub: [], lunsub: null, pg: 0, form: null, sheet: null, draft: null, open: false, tf: '' };
 
 /* ---------- numbers ---------- */
-const cfgOf = () => { const c = Object.assign(DEFCFG(), S.cfg || {}); c.rate = Object.assign(DEFCFG().rate, c.rate || {}); c.trig = Object.assign(DEFCFG().trig, c.trig || {}); return c; };
+const cfgOf = () => { const c = Object.assign(DEFCFG(), S.cfg || {}); c.rate = Object.assign(DEFCFG().rate, c.rate || {}); c.trig = Object.assign(DEFCFG().trig, c.trig || {}); if(!Array.isArray(c.pf) || !c.pf.length) c.pf = DEFCFG().pf; return c; };
 const rateOf = (c, k, i) => num(((c.rate || {})[k] || [])[i]);
 function runNow(b){ const r = (b.run || []); const a = []; for(let i = 0; i < NM; i++) a.push(!!r[i]); return a; }
-function perDay(k, b, c, allMachines){ let s = 0; runNow(b).forEach((on, i) => { if(on || allMachines) s += rateOf(c, k, i); }); return s; }
+function perDay(k, b, c, all){ let s = 0; runNow(b).forEach((on, i) => { if(on || all) s += rateOf(c, k, i); }); return s; }
 function accrue(b, c, now){
   b.bal = b.bal || {}; const dt = Math.max(0, (now - (b.at || now)) / dayMs);
   MATS.forEach(([k]) => { if(b.bal[k] != null) b.bal[k] = r2(Math.max(0, b.bal[k] - perDay(k, b, c) * dt)); });
@@ -37765,23 +37754,26 @@ function accrue(b, c, now){
 }
 function live(k){ const b = S.bal || {}; if(!b.bal || b.bal[k] == null) return null; const dt = Math.max(0, (Date.now() - (b.at || Date.now())) / dayMs); return Math.max(0, b.bal[k] - perDay(k, b, cfgOf()) * dt); }
 function info(k){
-  const c = cfgOf(), st = live(k), b = S.bal || {}; if(st == null) return { st: null, days: null, pd: 0, trig: num(c.trig[k]), open: S.ords.filter(o => o.mat === k && o.status === 'ordered'), cls: 'wait', txt: 'No count yet' };
+  const c = cfgOf(), st = live(k), b = S.bal || {};
+  const open = S.ords.filter(o => o.mat === k && o.status === 'ordered').sort((a, x) => String(a.eta || 'z').localeCompare(String(x.eta || 'z')));
+  if(st == null) return { st: null, days: null, pd: 0, trig: num(c.trig[k]), open, cls: 'wait', txt: 'No count yet' };
   let pd = perDay(k, b, c), est = false; if(pd <= 0){ pd = perDay(k, b, c, true); est = true; }
   const days = pd > 0 ? st / pd : null, trig = num(c.trig[k]), warn = num(c.warn);
-  const open = S.ords.filter(o => o.mat === k && o.status === 'ordered').sort((a, b2) => String(a.eta || 'z').localeCompare(String(b2.eta || 'z')));
   let cls = 'ok', txt = 'Stock is fine';
-  if(days == null){ cls = 'wait'; txt = 'Set the use per day in Settings'; }
+  if(days == null){ cls = 'wait'; txt = 'Set the use per day'; }
   else if(days <= trig){ cls = 'bad'; txt = 'Order now'; }
   else if(days <= trig + warn){ cls = 'warn'; txt = 'Order soon'; }
   const late = open.length && open[0].eta && open[0].eta < today();
   if(open.length && (cls === 'bad' || cls === 'warn')){ cls = late ? 'bad' : 'wait'; txt = late ? 'Ordered, late' : 'On order'; }
   return { st, days, pd, est, cls, txt, trig, open, orderIn: days == null ? null : Math.max(0, Math.floor(days - trig)) };
 }
+const pLabel = (p) => { const c = cfgOf(), a = (p && p.a) || {}, v = c.pf.slice(0, 4).map(f => String(a[f] || '').trim()).filter(Boolean); return v.length ? v.join(' · ') : 'Product'; };
+const finOf = (id) => num(((S.bal || {}).fin || {})[id]);
 
 /* ---------- database ---------- */
-function db(){ return window.__db; }
+const db = () => window.__db;
 const applyBal = (fn) => db().bzUpdate('psk_bal', 'psk_bal', (cur) => { const b = JSON.parse(JSON.stringify(cur || {})); b.bal = b.bal || {}; b.fin = b.fin || {}; if(!b.run) b.run = [0, 0, 0, 0, 0]; if(!b.runAt) b.runAt = []; accrue(b, cfgOf(), Date.now()); fn(b); return b; });
-const addLog = (e) => { const o = Object.assign({ at: Date.now(), by: me(), d: today() }, e); return db().bzSet('psk_l_' + uid(), 'psk_l_' + ym(o.d), o); };
+const addLog = (e) => { const o = Object.assign({ at: Date.now(), by: me(), d: today() }, e); Object.keys(o).forEach(k => { if(o[k] === undefined) delete o[k]; }); return db().bzSet('psk_l_' + uid(), 'psk_l_' + ym(o.d), o); };
 function watchAll(){
   if(S.unsub.length || !db() || !db().bzWatch) return;
   const w = (kind, key, fn) => S.unsub.push(db().bzWatch(kind, (rows) => { fn(rows); S.got[key] = true; refresh(); }));
@@ -37789,6 +37781,7 @@ function watchAll(){
   w('psk_bal', 'bal', (r) => { S.bal = r[0] || {}; });
   w('psk_ord', 'ord', (r) => { S.ords = r; });
   w('psk_sup', 'sup', (r) => { S.sups = r; });
+  w('psk_prod', 'prod', (r) => { S.prods = r; });
   watchMonth(S.month || ym(today()));
 }
 function watchMonth(m){
@@ -37798,41 +37791,33 @@ function watchMonth(m){
 }
 function leave(){ S.unsub.forEach(u => { try{ u(); }catch(e){} }); S.unsub = []; if(S.lunsub){ try{ S.lunsub(); }catch(e){} S.lunsub = null; } S.got = {}; S.open = false; closeSheet(); }
 let rT = 0;
-function refresh(){ clearTimeout(rT); rT = setTimeout(() => { if(!S.open) return; const a = document.activeElement; if(S.tab === 'set' && a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.closest('#pskBody')) return; render(); if(S.sheet && !S.form) sheetRender(); }, 60); }
+function refresh(){ clearTimeout(rT); rT = setTimeout(() => { if(!S.open) return; const a = document.activeElement; if(S.tab === 'set' && a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.closest('#pskBody')) return; render(); if(S.sheet && !S.form) supSheet(S.sheet); }, 60); }
 
 /* ---------- page ---------- */
 const sheet = () => $('pskSheet');
 function mount(){
   if($('screen-psk')) return;
   const s = document.createElement('section'); s.className = 'screen'; s.id = 'screen-psk';
-  s.innerHTML = `<div class="eyebrow">Polyspin</div><h1>Polyspin Stock</h1><p class="sub">Raw materials, machines, waste, orders, suppliers and finished yarn in one place.</p><div class="card hrBox bzCard"><div class="hrTabs" id="pskTabs"></div><div id="pskBody"><div class="hrEmpty">Loading&hellip;</div></div></div>`;
+  s.innerHTML = `<div class="eyebrow">Polyspin</div><h1>Polyspin Stock</h1><p class="sub">Raw materials, machines, waste, orders, suppliers and finished yarn in one place.</p><div class="sxTop" id="pskTop"></div><div class="hrTabs" id="pskTabs"></div><div id="pskBody"><div class="hrEmpty">Loading&hellip;</div></div>`;
   const ref = $('screen-mystatus'); (ref && ref.parentNode ? ref.parentNode : document.body).appendChild(s);
   const st = document.createElement('style'); st.textContent = `
-  .pskCards{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:14px; }
-  .pskCard{ border:1px solid var(--line); border-radius:16px; background:#fff; padding:14px; display:flex; flex-direction:column; gap:8px; min-width:0; }
-  .pskCard.sel{ border-color:var(--amber); }
-  .pskTop{ display:flex; align-items:center; gap:8px; justify-content:space-between; }
-  .pskName{ font-size:12px; font-weight:700; color:var(--text-strong); text-transform:uppercase; letter-spacing:.04em; }
-  .pskBig{ font-size:26px; font-weight:700; color:var(--text-strong); line-height:1.1; } .pskBig small{ font-size:12px; font-weight:600; color:var(--muted); }
-  .pskSub{ font-size:11.5px; color:var(--muted); line-height:1.5; }
-  .pskBtns{ display:flex; gap:6px; flex-wrap:wrap; margin-top:2px; }
-  .pskAl{ display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+  #pskTop{ justify-content:flex-end; } #pskTabs{ margin-bottom:6px; }
+  #screen-psk [data-psk=tab] .sxTile, #screen-psk .pskGo{ cursor:pointer; }
+  .pskAl{ display:flex; flex-direction:column; gap:6px; margin:12px 0 4px; }
   .pskAlr{ display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:12px; font-size:12.5px; background:var(--panel-2); color:var(--text-strong); }
-  .pskAlr.bad{ background:var(--danger-soft); color:var(--danger); } .pskAlr.warn{ background:var(--warn-soft); color:var(--warn); }
-  .pskAlr svg{ flex:none; }
-  .pskM{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:14px; }
+  .pskAlr.bad{ background:var(--danger-soft); color:var(--danger); } .pskAlr.warn{ background:var(--warn-soft); color:var(--warn); } .pskAlr svg{ flex:none; }
+  .pskM{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
   .pskMc{ border:1px solid var(--line); border-radius:14px; padding:12px; background:#fff; display:flex; flex-direction:column; gap:6px; align-items:flex-start; min-width:0; }
-  .pskMc.on{ border-color:#86d3a3; background:#f3fbf6; }
-  .pskMn{ font-size:12.5px; font-weight:700; color:var(--text-strong); }
-  .pskRow{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
-  .pskRow .grow{ flex:1; }
-  .pskSet{ display:flex; flex-direction:column; gap:14px; }
+  .pskMc.on{ border-color:#86d3a3; background:#f3fbf6; } .pskMn{ font-size:12.5px; font-weight:700; color:var(--text-strong); }
+  .pskSub{ font-size:11px; color:var(--muted); }
+  .pskRow{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .pskOff{ background:var(--panel-2); color:var(--muted); }
+  .pskLink{ color:var(--text-strong); font-weight:600; cursor:pointer; } .pskLink:hover{ text-decoration:underline; }
   .pskSet table input{ width:92px; padding:7px 9px; font-size:12px; } .pskSet .nm{ width:150px !important; }
+  .pskCt{ display:grid; grid-template-columns:1fr 1fr 1fr 1.4fr; gap:6px; margin-bottom:6px; } .pskCt input{ padding:7px 8px; font-size:12px; min-width:0; width:100%; }
   .pskQ{ font-size:12px; color:var(--muted); }
-  .pskNote{ font-size:11.5px; color:var(--muted); line-height:1.5; margin:6px 0 12px; }
-  .pskPos{ color:#15803d; font-weight:600; } .pskNeg{ color:var(--danger); font-weight:600; }
-  .pskTW{ overflow-x:auto; }
-  @media (max-width:640px){ .pskCards{ grid-template-columns:1fr; } .pskM{ grid-template-columns:repeat(2,1fr); } .pskSet .nm{ width:110px !important; } .pskSet table input{ width:70px; } }`;
+  .pskNeg{ color:var(--danger); } .pskPos{ color:#15803d; }
+  @media (max-width:640px){ .pskM{ grid-template-columns:repeat(2,1fr); } .pskCt{ grid-template-columns:1fr 1fr; } .pskSet .nm{ width:110px !important; } .pskSet table input{ width:70px; } }`;
   document.head.appendChild(st);
   const m = document.createElement('div'); m.id = 'pskModal'; m.className = 'hrModal'; m.innerHTML = '<div class="hrSheet bzSheet" id="pskSheet"></div>';
   m.addEventListener('mousedown', (e) => { m._dn = e.target === m; }); m.addEventListener('click', (e) => { if(e.target === m && m._dn) closeSheet(); });
@@ -37840,180 +37825,200 @@ function mount(){
 }
 function closeSheet(){ S.form = null; S.sheet = null; const m = $('pskModal'); if(m) m.style.display = 'none'; }
 function openPage(){ const cur = ym(today()), had = S.unsub.length, was = S.month; S.open = true; S.tab = S.tab || 'over'; S.month = cur; watchAll(); if(had && was !== cur) watchMonth(cur); render(); }
-const chip = (cls, t) => `<span class="bzChip ${cls}">${E(t)}</span>`;
-const btn = (act, label, ex, cls) => `<button type="button" class="btn ${cls || 'btn-ghost'} btn-sm" data-psk="${act}" ${ex || ''}>${label}</button>`;
-function pager(n){ const pgs = Math.max(1, Math.ceil(n / 10)); if(S.pg >= pgs) S.pg = pgs - 1; return n > 10 ? `<div class="bzPg"><button type="button" class="iconBtn" data-psk="pg" data-v="-1" ${S.pg <= 0 ? 'disabled' : ''}>&lsaquo;</button><span>${S.pg + 1} / ${pgs}</span><button type="button" class="iconBtn" data-psk="pg" data-v="1" ${S.pg >= pgs - 1 ? 'disabled' : ''}>&rsaquo;</button></div>` : ''; }
-const monthBar = () => `<div class="pskRow"><span class="pskQ">Month</span><input type="month" data-psk="month" value="${E(S.month)}" style="width:auto;padding:7px 9px;font-size:12px"></div>`;
-
+const tag = (cls, t) => `<span class="sxTag ${cls}">${E(t)}</span>`;
+const btn = (act, label, ex, main) => `<button type="button" class="${main ? 'pcBtnMain' : 'pcBtnSoft'} sm" data-psk="${act}" ${ex || ''}>${label}</button>`;
+function pager(n){
+  const per = 10, pages = Math.max(1, Math.ceil(n / per)); if(S.pg >= pages) S.pg = pages - 1; const a = S.pg * per, b = a + per;
+  return { a, b, html: n > per ? `<div class="mpPg"><span>${a + 1} to ${Math.min(b, n)} of ${n}</span><span class="mpPb"><button type="button" class="pcBtnSoft sm" data-psk="pg" data-v="-1" ${S.pg <= 0 ? 'disabled' : ''}>Previous</button><b>${S.pg + 1} / ${pages}</b><button type="button" class="pcBtnSoft sm" data-psk="pg" data-v="1" ${S.pg >= pages - 1 ? 'disabled' : ''}>Next</button></span></div>` : '' };
+}
+const monthIn = () => `<div class="sxTop"><span class="pskQ">Month</span><input type="month" class="sxPs" data-psk="month" value="${E(S.month)}" style="width:auto"></div>`;
+const UPD = { over: 'Update', hist: 'Update', waste: 'Add waste', ord: 'New order', sup: 'New supplier', fin: 'Update' };
 function render(){
-  const tabs = $('pskTabs'), body = $('pskBody'); if(!tabs || !body) return;
-  tabs.innerHTML = TABS.map(t => `<button type="button" data-psk="tab" data-v="${t[0]}" class="${S.tab === t[0] ? 'active' : ''}">${svg(t[1], 15)}<span class="hrLbl">${E(t[2])}</span></button>`).join('');
-  if(!['cfg', 'bal', 'ord', 'sup', 'log'].every(k => S.got[k])){ body.innerHTML = '<div class="hrEmpty">Loading&hellip;</div>'; return; }
+  const top = $('pskTop'), tabs = $('pskTabs'), body = $('pskBody'); if(!tabs || !body) return;
+  const adm = isAdmin();
+  top.innerHTML = `${adm ? `<button type="button" class="iconBtn" data-psk="tab" data-v="set" title="Settings for this page" aria-label="Settings for this page">${ic('cog', 15)}</button>` : ''}${UPD[S.tab] ? `<button type="button" class="pcBtnMain sm" data-psk="update">${ic('plus', 14)}<span class="sxAddL">${UPD[S.tab]}</span></button>` : ''}`;
+  tabs.style.display = S.tab === 'set' ? 'none' : '';
+  tabs.innerHTML = TABS.map(t => `<button type="button" data-psk="tab" data-v="${t[0]}" class="${S.tab === t[0] ? 'active' : ''}"><span class="hrLbl">${E(t[1])}</span></button>`).join('');
+  if(!['cfg', 'bal', 'ord', 'sup', 'prod', 'log'].every(k => S.got[k])){ body.innerHTML = '<div class="hrEmpty">Loading&hellip;</div>'; return; }
   let h = '';
-  try{ h = ({ over: vOver, stock: vStock, waste: vWaste, ord: vOrd, sup: vSup, fin: vFin, hist: vHist, set: vSet }[S.tab] || vOver)(); }catch(e){ console.error(e); h = '<div class="hrEmpty">Something went wrong. Please reload.</div>'; }
+  try{ h = ({ over: vOver, waste: vWaste, ord: vOrd, sup: vSup, fin: vFin, hist: vHist, set: vSet }[S.tab] || vOver)(); }catch(e){ console.error(e); h = '<div class="hrEmpty">Something went wrong. Please reload.</div>'; }
   body.innerHTML = h;
 }
+const card = (inner) => `<div class="card sxCard">${inner}</div>`;
+const T = (tab, tile) => `<div data-psk="tab" data-v="${tab}" style="display:contents">${tile}</div>`;
 
 /* ---------- overview ---------- */
-function matCard(k, big){
-  const i = info(k), c = cfgOf();
-  const bar = i.days != null ? Math.max(4, Math.min(100, Math.round(i.days / Math.max(1, i.trig * 3) * 100))) : 0;
-  let sub = '';
-  if(i.st == null) sub = 'Count the stock once to start.';
-  else if(i.days == null) sub = 'Write the use per machine per day in Settings.';
-  else sub = `Lasts about <b>${Math.floor(i.days)}</b> days${i.est ? ' if all machines run' : ' at ' + f1(i.pd) + ' kg a day'}.<br>Order when it lasts less than ${i.trig} days.`;
-  if(i.open.length) sub += `<br>On order: ${f1(i.open.reduce((a, o) => a + num(o.qty), 0))} kg${i.open[0].eta ? ', arrives ' + fmtDate(i.open[0].eta) : ''}`;
-  return `<div class="pskCard ${S.mat === k && S.tab === 'stock' ? 'sel' : ''}"><div class="pskTop"><span class="pskName">${MN[k]}</span>${chip(i.cls, i.txt)}</div><div class="pskBig">${i.st == null ? '&mdash;' : f1(i.st)} <small>kg</small></div><div class="bzBar"><i style="width:${bar}%"></i></div><div class="pskSub">${sub}</div><div class="pskBtns">${btn('new', 'Stock in', `data-k="in" data-mat="${k}"`)}${btn('new', 'Stock out', `data-k="out" data-mat="${k}"`)}${btn('new', 'Count', `data-k="count" data-mat="${k}"`)}${btn('new', 'Order', `data-k="ord" data-mat="${k}"`)}</div></div>`;
-}
-function machGrid(){
-  const c = cfgOf(), run = runNow(S.bal || {}), at = (S.bal || {}).runAt || [];
-  return `<div class="pskM">${c.mach.slice(0, NM).map((n, i) => `<div class="pskMc ${run[i] ? 'on' : ''}"><span class="pskMn">${E(n)}</span>${run[i] ? chip('ok', 'Running') : chip('', 'Stopped')}<span class="pskSub">${at[i] ? 'Since ' + fmtDate(dateToStr(new Date(at[i]))) + ' ' + tOf(at[i]) : 'Not set yet'}</span>${btn('mach', run[i] ? 'Stop' : 'Start', `data-i="${i}"`, run[i] ? 'btn-ghost' : 'btn-primary')}</div>`).join('')}</div>`;
-}
 function vOver(){
-  const c = cfgOf(), run = runNow(S.bal || {}).filter(Boolean).length;
-  const al = MATS.map(([k]) => ({ k, i: info(k) })).filter(x => x.i.cls === 'bad' || x.i.cls === 'warn');
+  const c = cfgOf(), run = runNow(S.bal || {}), at = (S.bal || {}).runAt || [], n = run.filter(Boolean).length;
+  const I = {}; MATS.forEach(([k]) => { I[k] = info(k); });
+  const al = MATS.filter(([k]) => I[k].cls === 'bad' || I[k].cls === 'warn');
   let h = '';
-  if(al.length) h += `<div class="pskAl">${al.map(x => `<div class="pskAlr ${x.i.cls}">${svg('warn', 16)}<span><b>${MN[x.k]}</b>: ${x.i.cls === 'bad' ? 'order now' : 'order in about ' + x.i.orderIn + ' days'}. Stock lasts about ${Math.floor(x.i.days)} days (it should be ordered when it lasts ${x.i.trig} days).</span></div>`).join('')}</div>`;
-  h += `<div class="hrLabel">Raw materials</div><div class="pskCards">${MATS.map(([k]) => matCard(k)).join('')}</div>`;
-  h += `<div class="hrLabel">Machines &middot; ${run} of ${NM} running</div>${machGrid()}<div class="pskRow">${btn('machall', 'All running', 'data-v="1"')}${btn('machall', 'All stopped', 'data-v="0"')}<span class="pskQ">Tap Start or Stop when a machine changes, so the stock stays correct.</span></div>`;
-  const w = S.logs.filter(e => e.t === 'waste' && S.month === ym(today())).reduce((a, e) => a + num(e.qty), 0);
+  if(al.length) h += `<div class="pskAl">${al.map(([k]) => `<div class="pskAlr ${I[k].cls}">${ic('warn', 16)}<span><b>${MN[k]}</b>: ${I[k].cls === 'bad' ? 'order now' : 'order in about ' + I[k].orderIn + ' days'}. Stock lasts about ${Math.floor(I[k].days)} days. It should be ordered when it lasts ${I[k].trig} days.</span></div>`).join('')}</div>`;
+  h += sxHead('Raw material') + card(`<div class="sxGrid">${MATS.map(([k]) => { const i = I[k]; return T('over', sxTile(MN[k], i.st == null ? '&mdash;' : f1(i.st) + '<small> kg</small>', i.st == null ? 'Press Update, then Count' : (i.days == null ? i.txt : i.txt + ' · ' + Math.floor(i.days) + ' days left'), '', TIC[k], i.cls === 'bad' ? 'red' : i.cls === 'warn' ? 'amber' : TONE[k])); }).join('')}</div>`);
+  const rows = MATS.map(([k, nm]) => { const i = I[k]; return [`<b>${nm}</b>`, i.pd > 0 && !i.est ? f1(i.pd) : '<span class="sxSm2">' + (i.pd > 0 ? f1(i.pd) + ' (all run)' : '-') + '</span>', i.st == null ? '<span class="sxSm2">-</span>' : `<b>${f1(i.st)}</b>`, i.days == null ? '<span class="sxSm2">-</span>' : Math.floor(i.days), tag(i.cls === 'bad' ? 'out' : i.cls === 'warn' ? 'open' : 'in', i.txt) + (i.open.length ? ` <span class="sxSm2">arrives ${i.open[0].eta ? fmtDate(i.open[0].eta) : 'not set'}</span>` : '')]; });
+  h += sxHead('In store', 'Counted by the app') + card(sxTbl([['Material', '', 'k'], ['Use per day kg', '', 'r'], ['In stock kg', '', 'r'], ['Days left', '', 'r'], ['Status', '']], rows, null, ''));
+  h += sxHead('Machines', n + ' of ' + NM + ' running') + card(`<div class="pskM">${c.mach.slice(0, NM).map((nm, i) => `<div class="pskMc ${run[i] ? 'on' : ''}"><span class="pskMn">${E(nm)}</span>${run[i] ? tag('in', 'Running') : tag('pskOff', 'Stopped')}<span class="pskSub">${at[i] ? 'Since ' + fmtDate(dateToStr(new Date(at[i]))) + ' ' + tOf(at[i]) : 'Not set yet'}</span>${btn('mach', run[i] ? 'Stop' : 'Start', `data-i="${i}"`, !run[i])}</div>`).join('')}</div><div class="pskRow">${btn('machall', 'All running', 'data-v="1"')}${btn('machall', 'All stopped', 'data-v="0"')}<span class="pskQ">Press Start or Stop when a machine changes, so the stock stays correct.</span></div>`);
+  const w = S.month === ym(today()) ? S.logs.filter(e => e.t === 'waste').reduce((a, e) => a + num(e.qty), 0) : 0;
   const fin = Object.keys((S.bal || {}).fin || {}).reduce((a, p) => a + num(S.bal.fin[p]), 0), onO = S.ords.filter(o => o.status === 'ordered').length;
-  h += `<div class="hrTiles"><button type="button" class="hrTile lv-ok" data-psk="tab" data-v="waste"><span class="ic">${svg('waste', 17)}</span><span class="tx"><span class="n">${f1(w)} kg</span><span class="l">Waste this month</span></span></button><button type="button" class="hrTile lv-ok" data-psk="tab" data-v="fin"><span class="ic">${svg('fin', 17)}</span><span class="tx"><span class="n">${f1(fin)} kg</span><span class="l">Finished yarn</span></span></button><button type="button" class="hrTile lv-ok" data-psk="tab" data-v="ord"><span class="ic">${svg('ord', 17)}</span><span class="tx"><span class="n">${onO}</span><span class="l">Orders on the way</span></span></button></div>`;
+  h += sxHead('Other') + card(`<div class="sxGrid">${T('fin', sxTile('Finished yarn', f1(fin) + '<small> kg</small>', S.prods.length + ' products', '', 'pack', 'green'))}${T('waste', sxTile('Waste this month', f1(w) + '<small> kg</small>', 'Yarn and material', '', 'warn', 'amber'))}${T('ord', sxTile('Orders on the way', String(onO), 'To suppliers', '', 'req', 'blue'))}</div>`);
   return h;
 }
 
-/* ---------- stock, waste, history tables ---------- */
-const TL = { in: 'Stock in', out: 'Stock out', count: 'Count', waste: 'Waste', mach: 'Machine', fin_in: 'Made', fin_out: 'Sent out', fin_count: 'Count' };
-function logRows(list){
-  const n = list.length, rows = list.slice(S.pg * 10, S.pg * 10 + 10);
-  if(!n) return '<div class="hrEmpty">Nothing recorded for this month.</div>';
-  return `<div class="pskTW"><table class="hrTbl"><thead><tr><th>#</th><th>Date</th><th>Time</th><th>Type</th><th>Item</th><th>Qty (kg)</th><th>By</th><th>Note</th></tr></thead><tbody>${rows.map((e, i) => {
-    const item = e.t === 'mach' ? E((cfgOf().mach[e.i] || 'Machine ' + (e.i + 1))) : (e.t === 'waste' ? E(e.wt || '') + (e.mach !== '' && e.mach != null ? ' &middot; ' + E(cfgOf().mach[e.mach] || '') : '') : (/^fin/.test(e.t) ? E(e.prod || '') : E(MN[e.mat] || '')));
-    let q = e.t === 'mach' ? '' : f1(e.qty), cl = '';
-    if(e.t === 'in' || e.t === 'fin_in'){ q = '+' + q; cl = 'pskPos'; } else if(e.t === 'out' || e.t === 'fin_out'){ q = '&minus;' + q; cl = 'pskNeg'; }
-    const note = e.t === 'mach' ? (e.on ? 'Started' : 'Stopped') : [e.sup ? 'From ' + E(e.sup) : '', e.to ? 'To ' + E(e.to) : '', (e.t === 'count' || e.t === 'fin_count') && e.was != null ? 'App had ' + f1(e.was) : '', E(e.note || '')].filter(Boolean).join(' &middot; ');
-    return `<tr><td>${S.pg * 10 + i + 1}</td><td class="nw">${fmtDate(e.d)}</td><td class="nw">${tOf(e.at)}</td><td>${E(TL[e.t] || e.t)}</td><td>${item}</td><td class="nw ${cl}">${q}</td><td>${E(e.by || '')}</td><td>${note}</td></tr>`;
-  }).join('')}</tbody></table></div>${pager(n)}`;
-}
-function vStock(){
-  let h = `<div class="pskCards">${MATS.map(([k]) => `<div onclick="" data-psk="mat" data-v="${k}" style="cursor:pointer;min-width:0">${matCard(k)}</div>`).join('')}</div>`;
-  h += `<div class="pskNote">Stock is counted by the app: the last count, plus stock in, minus stock out, minus what the running machines use. Use <b>Count</b> after you weigh the real stock, to correct it.</div>`;
-  h += `<div class="hrLabel">${MN[S.mat]} &middot; entries</div>${monthBar()}${logRows(S.logs.filter(e => e.mat === S.mat && /^(in|out|count)$/.test(e.t)))}`;
-  return h;
+/* ---------- history tables ---------- */
+function logRows(list, empty){
+  const n = list.length, P = pager(n);
+  const cols = [['When', ''], ['Type', '', 'a'], ['Item', '', 'k'], ['Kg', '', 'r'], ['Details', ''], ['By', '']];
+  const rows = list.slice(P.a, P.b).map(e => {
+    const item = e.t === 'mach' ? E(cfgOf().mach[e.i] || 'Machine ' + (e.i + 1)) : e.t === 'waste' ? E(e.wt || '') : /^fin/.test(e.t) ? E(e.pl || '') : E(MN[e.mat] || '');
+    const ty = { in: ['in', 'IN'], out: ['out', 'OUT'], count: ['open', 'COUNT'], waste: ['out', 'WASTE'], fin_in: ['in', 'IN'], fin_out: ['out', 'OUT'], fin_count: ['open', 'COUNT'] }[e.t] || (e.on ? ['in', 'START'] : ['out', 'STOP']);
+    const det = [e.sup ? 'From ' + E(e.sup) : '', e.to ? 'To ' + E(e.to) : '', (e.t === 'count' || e.t === 'fin_count') && e.was != null ? 'App had ' + f1(e.was) : '', E(e.note || '')].filter(Boolean).join(' · ');
+    return [`${fmtDate(e.d)} <span class="sxSm2">${tOf(e.at)}</span>`, tag(ty[0], ty[1]), item, e.t === 'mach' ? '' : `<b>${f1(e.qty)}</b>`, `<span class="sxSm2">${det}</span>`, `<span class="sxSm2">${E(e.by || '')}</span>`];
+  });
+  return card(sxTbl(cols, rows, null, empty || 'Nothing recorded for this month.') + P.html);
 }
 function vWaste(){
   const L = S.logs.filter(e => e.t === 'waste'), tot = {}; L.forEach(e => { tot[e.wt] = (tot[e.wt] || 0) + num(e.qty); });
   const all = Object.keys(tot).reduce((a, k) => a + tot[k], 0);
-  let h = `<div class="pskRow"><div class="grow pskQ">Write the waste of the day. It is only a record, it does not change the stock.</div>${btn('new', svg('plus', 14) + ' Add waste', 'data-k="waste"', 'btn-primary')}</div>${monthBar()}`;
-  h += `<div class="pskRow"><span class="bzChip">Total ${f1(all)} kg</span>${Object.keys(tot).map(k => `<span class="bzChip">${E(k)} ${f1(tot[k])} kg</span>`).join('')}</div>`;
-  return h + logRows(L);
+  return monthIn() + `<div class="sxGrid" style="margin-bottom:12px">${sxTile('Waste this month', f1(all) + '<small> kg</small>', 'All types', '', 'warn', 'amber')}${Object.keys(tot).slice(0, 2).map(k => sxTile(E(k), f1(tot[k]) + '<small> kg</small>', '', '', 'warn', 'blue')).join('')}</div>` + sxHead('Waste', 'Only a record, it does not change the stock') + wasteTbl(L);
+}
+function wasteTbl(L){
+  const P = pager(L.length);
+  return card(sxTbl([['Date', ''], ['Type', '', 'k'], ['Kg', '', 'r'], ['By', '']], L.slice(P.a, P.b).map(e => [`${fmtDate(e.d)} <span class="sxSm2">${tOf(e.at)}</span>`, E(e.wt || ''), `<b>${f1(e.qty)}</b>`, `<span class="sxSm2">${E(e.by || '')}</span>`]), null, 'No waste written for this month.') + P.html);
 }
 function vHist(){
   const L = S.logs.filter(e => !S.tf || (S.tf === 'raw' ? /^(in|out|count)$/.test(e.t) : S.tf === 'fin' ? /^fin/.test(e.t) : e.t === S.tf));
-  return `<div class="pskRow"><span class="pskQ">Month</span><input type="month" data-psk="month" value="${E(S.month)}" style="width:auto;padding:7px 9px;font-size:12px"><select data-psk="tf" style="width:auto;padding:7px 9px;font-size:12px">${[['', 'Everything'], ['raw', 'Raw material stock'], ['waste', 'Waste'], ['mach', 'Machine start and stop'], ['fin', 'Finished yarn']].map(o => `<option value="${o[0]}" ${S.tf === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>` + logRows(L);
+  return `<div class="sxTop"><span class="pskQ">Month</span><input type="month" class="sxPs" data-psk="month" value="${E(S.month)}" style="width:auto"><select class="sxPs" data-psk="tf" style="width:auto">${[['', 'Everything'], ['raw', 'Raw material'], ['waste', 'Waste'], ['mach', 'Machine start and stop'], ['fin', 'Finished yarn']].map(o => `<option value="${o[0]}" ${S.tf === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>` + sxHead('History', 'Every entry is kept') + logRows(L);
 }
 function vFin(){
-  const c = cfgOf(), fb = (S.bal || {}).fin || {}, P = c.prods;
-  const L = S.logs.filter(e => /^fin/.test(e.t));
-  let h = `<div class="pskCards">${P.map(p => `<div class="pskCard"><div class="pskTop"><span class="pskName">${E(p)}</span></div><div class="pskBig">${fb[p] == null ? '&mdash;' : f1(fb[p])} <small>kg</small></div><div class="pskBtns">${btn('new', 'Made (in)', `data-k="fin_in" data-prod="${E(p)}"`)}${btn('new', 'Sent out', `data-k="fin_out" data-prod="${E(p)}"`)}${btn('new', 'Count', `data-k="fin_count" data-prod="${E(p)}"`)}</div></div>`).join('')}</div>`;
-  h += `<div class="pskNote">Finished yarn in the warehouse. Write what is made, and what is sent out (for example to a customer order). The product names are in Settings.</div>${monthBar()}`;
-  return h + logRows(L);
+  const c = cfgOf(), P = S.prods.slice().sort((a, b) => pLabel(a).localeCompare(pLabel(b))), L = S.logs.filter(e => /^fin/.test(e.t));
+  const tot = P.reduce((a, p) => a + finOf(p.docId), 0), made = L.filter(e => e.t === 'fin_in').reduce((a, e) => a + num(e.qty), 0), sent = L.filter(e => e.t === 'fin_out').reduce((a, e) => a + num(e.qty), 0);
+  let h = `<div class="sxGrid" style="margin-bottom:12px">${sxTile('Finished yarn', f1(tot) + '<small> kg</small>', 'In the warehouse', '', 'pack', 'green')}${sxTile('Products', String(P.length), 'Saved, no need to write again', '', 'fin', 'blue')}${sxTile('Made this month', f1(made) + '<small> kg</small>', '', '', 'up', 'purple')}${sxTile('Sent out this month', f1(sent) + '<small> kg</small>', '', '', 'down', 'amber')}</div>`;
+  const cols = c.pf.map(f => [E(f), '']).concat([['In stock kg', '', 'r']]);
+  h += sxHead('Finished yarn in store') + card(sxTbl(cols, P.map(p => c.pf.map(f => E((p.a || {})[f] || '')).concat([`<b>${f1(finOf(p.docId))}</b>`])), null, 'No product yet. Press Update, choose Made (in) and write the first product.'));
+  return h + monthIn() + sxHead('History', 'Finished yarn') + logRows(L);
 }
 
 /* ---------- orders and suppliers ---------- */
 function vOrd(){
-  const O = S.ords.slice().sort((a, b) => String(b.d).localeCompare(String(a.d))), n = O.length, rows = O.slice(S.pg * 10, S.pg * 10 + 10);
-  let h = `<div class="pskRow"><div class="grow pskQ">Every order to a supplier. Press Received when the goods arrive, the stock is added by itself.</div>${btn('new', svg('plus', 14) + ' New order', 'data-k="ord"', 'btn-primary')}</div>`;
-  if(!n) return h + '<div class="hrEmpty">No orders yet.</div>';
-  h += `<div class="pskTW"><table class="hrTbl"><thead><tr><th>#</th><th>Date</th><th>Supplier</th><th>Material</th><th>Qty (kg)</th><th>Price / kg</th><th>Arrives</th><th>Status</th></tr></thead><tbody>${rows.map((o, i) => `<tr class="clk" data-psk="ordopen" data-id="${E(o.docId)}"><td>${S.pg * 10 + i + 1}</td><td class="nw">${fmtDate(o.d)}</td><td>${E(o.supName || '')}</td><td>${E(MN[o.mat] || '')}</td><td class="nw">${f1(o.qty)}</td><td class="nw">${o.price ? E(o.cur || '') + ' ' + E(o.price) : ''}</td><td class="nw">${o.status === 'received' ? fmtDate(o.recv) : (o.eta ? fmtDate(o.eta) : '')}</td><td>${o.status === 'received' ? chip('ok', 'Received') : o.status === 'cancelled' ? chip('', 'Cancelled') : chip(o.eta && o.eta < today() ? 'bad' : 'wait', o.eta && o.eta < today() ? 'Late' : 'On the way')}</td></tr>`).join('')}</tbody></table></div>${pager(n)}`;
-  return h;
+  const O = S.ords.slice().sort((a, b) => String(b.d).localeCompare(String(a.d))), P = pager(O.length);
+  const rows = O.slice(P.a, P.b).map(o => [fmtDate(o.d), `<span class="pskLink" data-psk="ordopen" data-id="${E(o.docId)}">${E(o.supName || '')}</span>`, E(MN[o.mat] || ''), `<b>${f1(o.qty)}</b>`, o.price ? E(o.cur || '') + ' ' + E(o.price) : '', o.status === 'received' ? fmtDate(o.recv) : (o.eta ? fmtDate(o.eta) : ''), o.status === 'received' ? tag('in', 'Received') : o.status === 'cancelled' ? tag('pskOff', 'Cancelled') : tag(o.eta && o.eta < today() ? 'out' : 'open', o.eta && o.eta < today() ? 'Late' : 'On the way')]);
+  return sxHead('Orders to suppliers', 'Press Received when the goods arrive, the stock is added by itself') + card(sxTbl([['Date', ''], ['Supplier', '', 'k'], ['Material', ''], ['Kg', '', 'r'], ['Price per kg', ''], ['Arrives', ''], ['Status', '']], rows, null, 'No orders yet. Press New order.') + P.html);
 }
 const SEED = [
- { name: 'Advanced Petrochemical Co.', mats: ['pp'], country: 'Saudi Arabia', contacts: [{ name: 'Rahaf Al-Sulami', phone: '+966 13 3566212', email: 'r.sulami@advancedpetrochem.com' }, { name: 'Abdullah Al-Mulhim', phone: '', email: '' }], notes: 'Grade H239G. About 3 trucks (82.5 MT) a month. Sends a monthly price list and forecast.' },
- { name: 'Sipchem', mats: ['pp'], country: 'Saudi Arabia', contacts: [{ name: 'Hamad Aldhayan', phone: '+966 13 356 7397', email: '' }, { name: 'Abdulaziz Al-Daboos', phone: '', email: '' }], notes: 'Proforma invoice 10013528 (Aug 2026).' },
- { name: 'TASNEE', mats: ['pp'], country: 'Saudi Arabia', contacts: [{ name: 'Marwan Alduhayyan', phone: '+966 11 836 7849', email: '' }, { name: 'Bassam Almashari', phone: '', email: '' }], notes: 'Grade H2245. Supplier since 2016.' },
- { name: 'OQ', mats: ['pp'], country: 'Oman', contacts: [{ name: 'Amira Albadi', phone: '', email: '' }], notes: 'PP polymer, monthly allocations.' },
- { name: 'INMAA International', mats: ['pp'], country: 'Saudi Arabia', contacts: [{ name: 'Rahman', phone: '', email: 'sales@inmaa.sa' }], notes: 'Enquiry for 5 trucks (137.5 MT).' },
- { name: 'Astra Polymers', mats: ['mb'], country: 'Saudi Arabia', contacts: [{ name: 'M. Suleiman', phone: '+966 55 421 3332', email: '' }], notes: 'Black masterbatch AS 1906, 4 MT.' },
- { name: 'Avient Middle East', mats: ['mb'], country: 'Saudi Arabia', contacts: [{ name: 'Reem AlSharif', phone: '+966 12 510 7180 ext 1113', email: '' }], notes: 'Proforma invoice 8652002864 (Dec 2026).' },
- { name: 'Polyalwan Plastic Factory', mats: ['mb'], country: 'Saudi Arabia', contacts: [{ name: 'Bonamali', phone: '', email: '' }, { name: 'Siddiqui', phone: '', email: '' }], notes: 'Quotation request 500 kg Blue FB-3318-R (Dec 2026).' },
- { name: 'Pure Polymers', mats: ['mb'], country: '', contacts: [{ name: 'Amjad Abu Shammalah', phone: '', email: 'amjad.a@purepolymers.net' }], notes: 'Statement of account and swift (Nov 2024).' },
- { name: 'Pulcra Chemicals', mats: ['oil'], country: 'Germany', contacts: [{ name: 'Wolfgang Hundt', phone: '', email: '' }], notes: 'Spin finish Stantex S 6818. Proforma invoice 9200061040.' },
- { name: 'Zschimmer & Schwarz', mats: ['oil'], country: 'Germany', contacts: [{ name: 'Jutta Hinse', phone: '', email: '' }, { name: 'Oliver Wanciura', phone: '', email: '' }], notes: 'Spin finish Conolan CP 120, 1 x 20ft container. Order 49295 (Nov 2024).' }
+ { name: 'Advanced Petrochemical Co.', mats: ['pp'], country: 'Saudi Arabia', city: 'Jubail', web: 'advancedpetrochem.com', way: 'Email', contacts: [{ name: 'Rahaf Al-Sulami', pos: 'Sales', phone: '+966 13 3566212', email: 'r.sulami@advancedpetrochem.com' }, { name: 'Abdullah Al-Mulhim', pos: 'Accounts', phone: '', email: 'abdullah.mulhim@advancedpetrochem.com' }, { name: 'Thariq', pos: '', phone: '', email: 't.sathakathulla@advancedpetrochem.com' }, { name: 'Nasser Al-Mishal', pos: '', phone: '', email: 'nasser.mishal@advancedpetrochem.com' }], notes: 'Main current PP supplier. Grade H239G, about 3 trucks (82.5 MT) a month. Sends a monthly Price List and Forecast form; each order has an SO number (latest SO 69431, Dec 2026).' },
+ { name: 'Sipchem', mats: ['pp'], country: 'Saudi Arabia', city: 'Jubail / Al Khobar', web: 'sipchem.com', way: 'Email', contacts: [{ name: 'Hamad Aldhayan', pos: '', phone: '+966 13 356 7397', email: 'haldhayan@sipchem.com' }, { name: 'Abdulaziz Al-Daboos', pos: 'Sales Manager PP', phone: '+966 13 801 9391', email: 'aaldaboos@sipchem.com' }, { name: 'Tarek Makki', pos: 'Logistics', phone: '', email: 'tmakki@sipchem.com' }], notes: 'Proforma invoice 10013528 (Aug 2026). Delivered by trucking companies. Sipchem warned about fake bank-change emails (Nov 2026): always check bank details by phone.' },
+ { name: 'TASNEE', mats: ['pp'], country: 'Saudi Arabia', city: 'Riyadh', web: 'tasnee.com', way: 'Email', contacts: [{ name: 'Marwan Alduhayyan', pos: '', phone: '+966 11 836 7849', email: 'm.alduhayyan@tasnee.com' }, { name: 'Bassam Almashari', pos: '', phone: '', email: 'ba.almashari@tasnee.com' }], notes: 'Grade H2245. Supplier since 2016. Monthly price requests. Often says material not available.' },
+ { name: 'OQ', mats: ['pp'], country: 'Oman', city: '', web: 'oq.com', way: 'Email', contacts: [{ name: 'Amira Albadi', pos: '', phone: '', email: 'amira.albadi@oq.com' }], notes: 'PP polymer, monthly allocations (2024-2025). Needs Omanisation certificate.' },
+ { name: 'INMAA International', mats: ['pp'], country: 'Saudi Arabia', city: '', web: 'inmaa.sa', way: 'Email', contacts: [{ name: 'Rahman', pos: 'Sales', phone: '', email: 'sales@inmaa.sa' }], notes: 'Prime PP polymer. Enquiry for 5 trucks (137.5 MT), Feb-Apr 2026.' },
+ { name: 'Astra Polymers', mats: ['mb'], country: 'Saudi Arabia', city: '', web: 'astra-polymers.com', way: 'Email', contacts: [{ name: 'M. Suleiman', pos: 'Sales Head Central', phone: '+966 55 421 3332', email: 'suleiman.mutasem@astra-polymers.com' }, { name: 'Riyan Mohammed', pos: '', phone: '', email: 'riyan.mohammed@astra-polymers.com' }], notes: 'Black masterbatch AS 1906, 4 MT orders. Signed PO 1906, invoice Aug 2026.' },
+ { name: 'Avient Middle East', mats: ['mb'], country: 'Saudi Arabia', city: 'Riyadh 2nd Industrial City / Jeddah', web: 'avient.com', way: 'Email', contacts: [{ name: 'Reem AlSharif', pos: 'Customer service', phone: '+966 12 510 7180 ext 1113', email: 'Reem.AlSharif@avient.com' }, { name: 'Muhannad Abu Qayyas', pos: '', phone: '+966 53 127 3848', email: 'Muhannad.Abuqayyas@avient.com' }, { name: 'Tariq Rahim', pos: '', phone: '', email: 'ar_sa@avient.com' }], notes: 'Was Clariant Masterbatches. Colour masterbatches (FB-4559, FB-6616, Red FB-360-44, Beige FB-61249) and stock lots. Proforma 8652002864 (Dec 2026).' },
+ { name: 'Polyalwan Plastic Factory', mats: ['mb'], country: 'Saudi Arabia', city: 'Riyadh', web: 'polyalwan.com.sa', way: 'Email', contacts: [{ name: 'Bonamali', pos: '', phone: '', email: 'bonamali@polyalwan.com.sa' }, { name: 'Siddiqui', pos: '', phone: '', email: 'admin@polyalwan.com.sa' }, { name: 'Al Regaiba', pos: '', phone: '', email: 'alregaiba@polyalwan.com.sa' }], notes: 'Masterbatch (Blue FB-3318-R etc.). Quotation request 500 kg Blue FB-3318-R (Dec 2026).' },
+ { name: 'Pure Polymers', mats: ['mb'], country: '', city: '', web: 'purepolymers.net', way: 'Email', contacts: [{ name: 'Amjad Abu Shammalah', pos: '', phone: '', email: 'amjad.a@purepolymers.net' }], notes: 'Statement of account and swift copy (Nov 2024).' },
+ { name: 'Pulcra Chemicals', mats: ['oil'], country: 'Germany', city: 'Geretsried', web: 'pulcrachem.com', way: 'Email', contacts: [{ name: 'Wolfgang Hundt', pos: '', phone: '+49 172 13 888 95', email: 'Wolfgang.Hundt@pulcrachem.com' }], notes: 'Spin finish Stantex S 6818 for PP BCF. Proforma 9200061040 (2026).' },
+ { name: 'Zschimmer & Schwarz', mats: ['oil'], country: 'Germany', city: 'Lahnstein', web: 'zschimmer-schwarz.com', way: 'Email', contacts: [{ name: 'Jutta Hinse', pos: '', phone: '+49 2621 12-350', email: 'j.hinse@zschimmer-schwarz.com' }, { name: 'Oliver Wanciura', pos: '', phone: '+49 175 828 3777', email: 'o.wanciura@zschimmer-schwarz.com' }], notes: 'Spin finish oil Conolan CP 120, 1 x 20ft container, about EUR 1.46 per kg. Order 49295 (Nov 2024).' }
 ];
 function supStats(s){ const O = S.ords.filter(o => o.sup === s.docId && o.status !== 'cancelled'); return { n: O.length, kg: O.reduce((a, o) => a + num(o.qty), 0), last: O.reduce((a, o) => o.d > a ? o.d : a, '') }; }
 function vSup(){
   const L = S.sups.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  let h = `<div class="pskRow"><div class="grow pskQ">Suppliers of PP Chip, Masterbatch and Oil, with contacts and what we ordered.</div>${isAdmin() && SEED.some(x => !S.sups.some(s => s.name === x.name)) ? btn('seed', 'Add suggested suppliers', '') : ''}${btn('new', svg('plus', 14) + ' New supplier', 'data-k="sup"', 'btn-primary')}</div>`;
-  if(!L.length) return h + '<div class="hrEmpty">No suppliers yet. Press Add suggested suppliers to bring the ones from your register.</div>';
-  return h + `<div class="pskTW"><table class="hrTbl"><thead><tr><th>#</th><th>Supplier</th><th>Material</th><th>Country</th><th>Contact</th><th>Orders</th><th>Ordered (kg)</th><th>Last order</th></tr></thead><tbody>${L.map((s, i) => { const t = supStats(s), c0 = (s.contacts || [])[0] || {}; return `<tr class="clk" data-psk="supopen" data-id="${E(s.docId)}"><td>${i + 1}</td><td><b>${E(s.name)}</b></td><td>${(s.mats || []).map(m => E(MN[m])).join(', ')}</td><td>${E(s.country || '')}</td><td>${E(c0.name || '')}${c0.phone ? ' &middot; ' + E(c0.phone) : ''}</td><td>${t.n}</td><td class="nw">${f1(t.kg)}</td><td class="nw">${t.last ? fmtDate(t.last) : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+  let h = '';
+  if(isAdmin() && SEED.some(x => !S.sups.some(s => s.name === x.name))) h += `<div class="sxTop">${btn('seed', 'Add suggested suppliers', '')}<span class="pskQ">11 suppliers from your customers and suppliers register.</span></div>`;
+  const rows = L.map(s => { const t = supStats(s), c0 = (s.contacts || [])[0] || {}; return [`<span class="pskLink" data-psk="supopen" data-id="${E(s.docId)}">${E(s.name)}</span>`, (s.mats || []).map(m => E(MN[m])).join(', '), E(s.country || ''), E(s.way || ''), E(c0.name || '') + (c0.phone ? ` <span class="sxSm2">${E(c0.phone)}</span>` : ''), t.n, f1(t.kg), t.last ? fmtDate(t.last) : '']; });
+  return h + sxHead('Suppliers', 'Tap a name to see all details') + card(sxTbl([['Supplier', '', 'k'], ['Material', ''], ['Country', ''], ['We talk by', ''], ['Contact', ''], ['Orders', '', 'r'], ['Ordered kg', '', 'r'], ['Last order', '']], rows, null, 'No suppliers yet. Press New supplier.'));
 }
 
 /* ---------- settings ---------- */
 function vSet(){
-  const adm = isAdmin(); if(!S.draft) S.draft = JSON.parse(JSON.stringify(cfgOf())); const d = S.draft, dis = adm ? '' : 'disabled';
-  let h = `<div class="pskSet"><div><div class="hrLabel">Use per machine per day (kg)</div><div class="pskNote">Write how many kg each machine uses in one full day of running. The app counts the time each machine runs.</div><div class="pskTW"><table class="hrTbl"><thead><tr><th>#</th><th>Machine name</th>${MATS.map(m => `<th>${m[1]}</th>`).join('')}</tr></thead><tbody>${d.mach.slice(0, NM).map((n, i) => `<tr><td>${i + 1}</td><td><input class="nm" data-sd="mach.${i}" value="${E(n)}" ${dis}></td>${MATS.map(([k]) => `<td><input inputmode="decimal" data-sd="rate.${k}.${i}" value="${E(d.rate[k][i] || '')}" ${dis}></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
-  h += `<div><div class="hrLabel">When to alert</div><div class="pskNote">Order when the stock lasts less than this many days. Shown as Order now. The yellow Order soon starts before it, by the extra days below.</div><table class="hrTbl"><thead><tr><th>Material</th><th>Order when it lasts less than (days)</th></tr></thead><tbody>${MATS.map(([k, n]) => `<tr><td>${n}</td><td><input inputmode="numeric" data-sd="trig.${k}" value="${E(d.trig[k])}" ${dis}></td></tr>`).join('')}<tr><td>Order soon, extra days before</td><td><input inputmode="numeric" data-sd="warn" value="${E(d.warn)}" ${dis}></td></tr></tbody></table><div class="pskNote">From your Polyspin workflow: PP Chip arrives in about 30 days, Masterbatch 1 month, Oil 3 months.</div></div>`;
-  h += `<div><div class="hrLabel">Finished yarn products</div><div class="pskNote">One product name on each line.</div><textarea data-sd="prods" rows="3" style="max-width:320px" ${dis}>${E(d.prods.join('\n'))}</textarea></div>`;
-  h += adm ? `<div>${btn('saveset', 'Save settings', '', 'btn-primary')}</div>` : '<div class="pskNote">Only an admin can change the settings.</div>';
-  return h + '</div>';
+  if(!isAdmin()) return '<div class="hrEmpty">Only an admin can change the settings.</div>';
+  if(!S.draft) S.draft = JSON.parse(JSON.stringify(cfgOf())); const d = S.draft;
+  let h = `<div class="sxTop"><span class="sxMT">Settings</span>${btn('tab', 'Back', 'data-v="over"')}</div><div class="pskSet">`;
+  h += sxHead('Use per machine per day', 'kg in one full day of running. The app counts the time each machine runs.') + card(`<div class="table-scroll"><table class="report-table sxRT"><thead><tr><th class="serial">#</th><th>Machine name</th>${MATS.map(m => `<th>${m[1]} kg</th>`).join('')}</tr></thead><tbody>${d.mach.slice(0, NM).map((n, i) => `<tr><td class="serial">${i + 1}</td><td><input class="nm" data-sd="mach.${i}" value="${E(n)}"></td>${MATS.map(([k]) => `<td><input inputmode="decimal" data-sd="rate.${k}.${i}" value="${E(d.rate[k][i] || '')}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+  h += sxHead('When to alert', 'Order when the stock lasts less than this many days. From your workflow: PP Chip 30 days, Masterbatch 1 month, Oil 3 months.') + card(`<div class="table-scroll"><table class="report-table sxRT"><thead><tr><th class="serial">#</th><th>Material</th><th>Order when it lasts less than (days)</th></tr></thead><tbody>${MATS.map(([k, n], i) => `<tr><td class="serial">${i + 1}</td><td>${n}</td><td><input inputmode="numeric" data-sd="trig.${k}" value="${E(d.trig[k])}"></td></tr>`).join('')}<tr><td class="serial">4</td><td>Order soon: extra days before</td><td><input inputmode="numeric" data-sd="warn" value="${E(d.warn)}"></td></tr></tbody></table></div>`);
+  h += sxHead('Finished yarn details', 'One detail on each line. These are asked when a new product is added. You can add more later.') + card(`<textarea data-sd="pf" rows="6" style="max-width:320px">${E(d.pf.join('\n'))}</textarea>`);
+  return h + `</div><div class="sxFoot">${btn('saveset', 'Save settings', '', 1)}</div>`;
 }
 async function saveSet(){
   if(!isAdmin() || !db() || !db().ready()){ toast('Not connected'); return; } const d = S.draft; if(!d) return;
-  const c = { mach: d.mach.slice(0, NM).map((n, i) => String(n || '').trim() || 'Machine ' + (i + 1)), rate: {}, trig: {}, warn: Math.max(0, num(d.warn)), prods: String(Array.isArray(d.prods) ? d.prods.join('\n') : d.prods).split('\n').map(x => x.trim()).filter(Boolean) };
+  const c = { mach: d.mach.slice(0, NM).map((n, i) => String(n || '').trim() || 'Machine ' + (i + 1)), rate: {}, trig: {}, warn: Math.max(0, num(d.warn)), pf: (Array.isArray(d.pf) ? d.pf : String(d.pf).split('\n')).map(x => String(x).trim()).filter(Boolean) };
   MATS.forEach(([k]) => { c.rate[k] = d.rate[k].slice(0, NM).map(num); c.trig[k] = Math.max(0, num(d.trig[k])); });
-  if(!c.prods.length) c.prods = ['Polyspin Yarn'];
+  if(!c.pf.length) c.pf = DEFCFG().pf;
   try{
     await applyBal(() => {});   // add up the use so far with the OLD numbers first
     await db().bzUpdate('psk_cfg', 'psk_cfg', (cur) => Object.assign({}, cur || {}, c));
-    S.draft = null; toast('Saved'); render();
+    S.draft = null; toast('Saved'); S.tab = 'over'; render();
   }catch(e){ console.error(e); toast('Could not save. Check your connection.'); }
 }
 
-/* ---------- forms ---------- */
+/* ---------- forms (same look as the Update forms on the Stock pages) ---------- */
 const fld = (label, inner, wide) => `<div class="field${wide ? ' wide' : ''}"><label>${E(label)}</label>${inner}</div>`;
 const inp = (f, v, type, ph) => `<input type="${type || 'text'}" data-f="${f}" value="${E(v == null ? '' : v)}" ${ph ? `placeholder="${E(ph)}"` : ''} ${type === 'number' ? 'inputmode="decimal"' : ''}>`;
 const sel = (f, v, opts, blank) => `<select data-f="${f}">${blank ? `<option value="">${E(blank)}</option>` : ''}${opts.map(o => { const a = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o; return `<option value="${E(a)}"${String(v) === String(a) ? ' selected' : ''}>${E(l)}</option>`; }).join('')}</select>`;
-const head = (title, sub) => `<div class="hrSheetHead"><div style="flex:1;min-width:0"><div class="bzHT">${title}</div>${sub ? `<div class="hrNote">${sub}</div>` : ''}</div><button type="button" class="iconBtn" data-psk="close" title="Close">${svg('x', 16)}</button></div>`;
+const head = (title) => `<div class="hrSheetHead"><div style="flex:1;min-width:0"><div class="sxMT">${title}</div></div><button type="button" class="mini-icon-btn" data-psk="close" title="Close" aria-label="Close">${ic('x', 14)}</button></div>`;
 const supOpts = () => S.sups.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(s => [s.docId, s.name]);
+const RAWK = [['in', 'IN'], ['out', 'OUT'], ['count', 'COUNT']], FINK = [['fin_in', 'MADE (IN)'], ['fin_out', 'SENT OUT'], ['fin_count', 'COUNT']];
 function openForm(k, pre){
   const v = Object.assign({ d: today(), cur: 'USD' }, pre || {});
-  if(k === 'sup' && !v.contacts) { v.contacts = [{ name: '', phone: '', email: '' }, { name: '', phone: '', email: '' }]; v.mats = v.mats || []; }
-  if(k === 'waste') { v.wt = v.wt || 'Yarn waste'; v.mach = v.mach == null ? '' : v.mach; }
-  S.form = { k, v, id: (pre && pre.docId) || null }; const m = $('pskModal'); if(m) m.style.display = 'flex'; formRender();
+  if(k === 'sup'){ v.contacts = (v.contacts || []).slice(); while(v.contacts.length < 4) v.contacts.push({ name: '', pos: '', phone: '', email: '' }); v.mats = v.mats || []; }
+  if(k === 'waste') v.wt = v.wt || 'Yarn waste';
+  S.form = { k, v, id: (pre && pre.docId) || null }; S.sheet = null; const m = $('pskModal'); if(m) m.style.display = 'flex'; formRender();
+}
+function stockLine(){
+  const F = S.form, v = F.v, k = F.k; let now = null, nm = '';
+  if(/^(in|out|count)$/.test(k)){ now = v.mat ? live(v.mat) : null; nm = MN[v.mat] || ''; } else if(/^fin_/.test(k) && v.prod && v.prod !== '__new'){ now = finOf(v.prod); nm = 'this product'; }
+  if(now == null) return v.mat || v.prod ? `<span id="pskLine">No count yet for ${E(nm)}.</span>` : '<span id="pskLine"></span>';
+  const q = num(v.qty), after = k === 'out' || k === 'fin_out' ? Math.max(0, now - q) : k === 'in' || k === 'fin_in' ? now + q : q;
+  return `<span id="pskLine">In store now <b>${f1(now)}</b> kg${v.qty !== undefined && v.qty !== '' ? ` &middot; After this <b>${f1(after)}</b> kg${(k === 'out' || k === 'fin_out') && q > now ? ' (cannot go below zero)' : ''}` : ''}</span>`;
 }
 function formRender(){
-  const F = S.form; if(!F) return; const v = F.v, k = F.k, c = cfgOf(); let t = '', b = '', foot = '';
-  const mats = MATS.map(m => [m[0], m[1]]);
-  if(k === 'in') { t = 'Stock in'; b = fld('Material', sel('mat', v.mat, mats)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Supplier', sel('sup', v.sup, S.sups.map(s => s.name), 'Not set')) + fld('Note', inp('note', v.note), 1); }
-  if(k === 'out') { t = 'Stock out'; b = fld('Material', sel('mat', v.mat, mats)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note, 'text', 'Reason, if any')); }
-  if(k === 'count') { t = 'Count stock'; b = fld('Material', sel('mat', v.mat, mats)) + fld('Real stock now (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note)) + `<div class="pskNote wide" style="grid-column:1/-1">The app stock is replaced by this number. The old number is kept in the history.</div>`; }
-  if(k === 'waste') { t = 'Add waste'; b = fld('Date', inp('d', v.d, 'date')) + fld('Type', sel('wt', v.wt, WTYPES)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Machine', sel('mach', v.mach, c.mach.slice(0, NM).map((n, i) => [String(i), n]), 'Not set')) + fld('Note', inp('note', v.note), 1); }
-  if(k === 'fin_in') { t = 'Finished yarn made'; b = fld('Product', sel('prod', v.prod, c.prods)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note)); }
-  if(k === 'fin_out') { t = 'Finished yarn sent out'; b = fld('Product', sel('prod', v.prod, c.prods)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Sent to (customer)', inp('to', v.to)) + fld('Note', inp('note', v.note), 1); }
-  if(k === 'fin_count') { t = 'Count finished yarn'; b = fld('Product', sel('prod', v.prod, c.prods)) + fld('Real stock now (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note)); }
+  const F = S.form; if(!F) return; const v = F.v, k = F.k, c = cfgOf(); let t = '', b = '', tabs = '', foot = '';
+  const mats = MATS.map(m => [m[0], m[1]]), prods = S.prods.map(p => [p.docId, pLabel(p)]).sort((a, x) => a[1].localeCompare(x[1]));
+  const grp = RAWK.some(x => x[0] === k) ? RAWK : FINK.some(x => x[0] === k) ? FINK : null;
+  if(grp) tabs = `<div class="hrTabs sxIO">${grp.map(x => `<button type="button" class="${k === x[0] ? 'active' : ''}" data-psk="fk" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+  if(k === 'in') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Supplier', sel('sup', v.sup, S.sups.map(s => s.name), 'Not set')) + fld('Note', inp('note', v.note), 1); }
+  if(k === 'out') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note, 'text', 'Why it went out')); }
+  if(k === 'count') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + fld('Real stock now (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note)); }
+  if(k === 'waste') { t = 'Add waste'; b = fld('Date', inp('d', v.d, 'date')) + fld('Type', sel('wt', v.wt, WTYPES)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')); }
+  if(/^fin_/.test(k)){
+    t = 'Update finished yarn'; const isNew = v.prod === '__new';
+    b = fld('Product', sel('prod', v.prod, prods.concat(k === 'fin_in' ? [['__new', '+ New product']] : []), 'Choose product'), 1);
+    if(isNew) b += c.pf.map(f => fld(f, `<input type="text" data-fa="${E(f)}" value="${E((v.a || {})[f] || '')}">`, /detail/i.test(f))).join('');
+    b += fld(k === 'fin_count' ? 'Real stock now (kg)' : 'Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date'));
+    if(k === 'fin_out') b += fld('Sent to (customer)', inp('to', v.to));
+    b += fld('Note', inp('note', v.note), k !== 'fin_out');
+  }
+  if(grp && !/^fin_in$/.test(k) || (k === 'fin_in' && v.prod && v.prod !== '__new')) b += `<div class="sxNote" style="grid-column:1/-1">${stockLine()}</div>`;
   if(k === 'ord') {
     t = F.id ? 'Order' : 'New order';
     b = fld('Supplier', sel('sup', v.sup, supOpts(), 'Choose supplier'), 1) + fld('Material', sel('mat', v.mat, mats, 'Choose')) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Price per kg', inp('price', v.price, 'number')) + fld('Currency', sel('cur', v.cur, ['USD', 'SAR', 'EUR'])) + fld('Order date', inp('d', v.d, 'date')) + fld('Expected arrival', inp('eta', v.eta, 'date')) + fld('Note', inp('note', v.note), 1);
-    if(F.id && v.status === 'received') b += `<div class="pskNote" style="grid-column:1/-1">Received ${fmtDate(v.recv)}: ${f1(v.rq)} kg were added to the stock.</div>`;
+    if(F.id && v.status === 'received') b += `<div class="sxNote" style="grid-column:1/-1">Received ${fmtDate(v.recv)}: ${f1(v.rq)} kg were added to the stock.</div>`;
   }
-  if(k === 'recv') { t = 'Order received'; b = fld('Quantity received (kg)', inp('qty', v.qty, 'number')) + fld('Date received', inp('d', v.d, 'date')) + `<div class="pskNote" style="grid-column:1/-1">This adds the quantity to the ${E(MN[v.mat] || '')} stock.</div>`; }
+  if(k === 'recv') { t = 'Order received'; b = fld('Quantity received (kg)', inp('qty', v.qty, 'number')) + fld('Date received', inp('d', v.d, 'date')) + `<div class="sxNote" style="grid-column:1/-1">This adds the quantity to the ${E(MN[v.mat] || '')} stock.</div>`; }
   if(k === 'sup') {
     t = F.id ? 'Edit supplier' : 'New supplier';
-    b = fld('Name', inp('name', v.name), 1) + `<div class="field wide"><label>Supplies</label><div class="pskRow" style="margin:0">${MATS.map(([m, n]) => `<label style="display:flex;gap:6px;align-items:center;font-size:12px;text-transform:none;letter-spacing:0"><input type="checkbox" data-fm="${m}" ${(v.mats || []).indexOf(m) >= 0 ? 'checked' : ''} style="width:auto"> ${n}</label>`).join('')}</div></div>` + fld('Country', inp('country', v.country)) + fld('City', inp('city', v.city)) + `<div class="field wide"><label>Contacts</label><div class="bzLines">${(v.contacts || []).map((c2, i) => `<div class="bzLn bzCt"><input placeholder="Name" data-ct="${i}.name" value="${E(c2.name || '')}"><input placeholder="Phone" data-ct="${i}.phone" value="${E(c2.phone || '')}"><input placeholder="Email" data-ct="${i}.email" value="${E(c2.email || '')}"><span></span></div>`).join('')}</div></div>` + fld('Notes', `<textarea data-f="notes" rows="2">${E(v.notes || '')}</textarea>`, 1);
+    b = fld('Name', inp('name', v.name), 1) + `<div class="field wide"><label>Supplies</label><div class="pskRow" style="margin:0">${MATS.map(([m, n]) => `<label style="display:flex;gap:6px;align-items:center;font-size:12px;text-transform:none;letter-spacing:0"><input type="checkbox" data-fm="${m}" ${(v.mats || []).indexOf(m) >= 0 ? 'checked' : ''} style="width:auto"> ${n}</label>`).join('')}</div></div>`
+      + fld('Country', inp('country', v.country)) + fld('City', inp('city', v.city)) + fld('Address', inp('addr', v.addr), 1) + fld('Website', inp('web', v.web, 'text', 'example.com')) + fld('We talk by', sel('way', v.way, WAYS, 'Not set'))
+      + fld('Payment terms', sel('pay', v.pay, PAYS, 'Not set')) + fld('Delivery terms', sel('terms', v.terms, TERMS, 'Not set')) + fld('Delivery time (days)', inp('lead', v.lead, 'number')) + fld('Last price per kg', inp('lastp', v.lastp, 'text', 'e.g. USD 1.20'))
+      + `<div class="field wide"><label>Contacts: name, position, phone or WhatsApp, email</label>${(v.contacts || []).map((c2, i) => `<div class="pskCt"><input placeholder="Name" data-ct="${i}.name" value="${E(c2.name || '')}"><input placeholder="Position" data-ct="${i}.pos" value="${E(c2.pos || '')}"><input placeholder="Phone / WhatsApp" data-ct="${i}.phone" value="${E(c2.phone || '')}"><input placeholder="Email" data-ct="${i}.email" value="${E(c2.email || '')}"></div>`).join('')}</div>`
+      + fld('Notes', `<textarea data-f="notes" rows="3">${E(v.notes || '')}</textarea>`, 1);
   }
-  foot = `<button type="button" class="btn btn-primary btn-sm" data-psk="save">Save</button><button type="button" class="btn btn-ghost btn-sm" data-psk="close">Cancel</button>`;
-  if(k === 'ord' && F.id && v.status === 'ordered') foot += `<button type="button" class="btn btn-ghost btn-sm" data-psk="recvopen">Received</button><button type="button" class="btn btn-ghost btn-sm" data-psk="ordcancel">Cancel order</button>`;
-  if(isAdmin() && F.id && (k === 'ord' || k === 'sup')) foot += `<button type="button" class="btn btn-ghost btn-sm bzDanger" data-psk="del">Delete</button>`;
-  sheet().innerHTML = head(t) + `<div class="hrForm">${b}</div><div class="bzFoot">${foot}</div>`;
+  foot = `<button type="button" class="pcBtnSoft" data-psk="close">Cancel</button>`;
+  if(isAdmin() && F.id && (k === 'ord' || k === 'sup')) foot += `<button type="button" class="pcBtnSoft" style="color:var(--danger)" data-psk="del">Delete</button>`;
+  if(k === 'ord' && F.id && v.status === 'ordered') foot += `<button type="button" class="pcBtnSoft" data-psk="ordcancel">Cancel order</button><button type="button" class="pcBtnSoft" data-psk="recvopen">Received</button>`;
+  foot += `<button type="button" class="pcBtnMain" data-psk="save">Save</button>`;
+  sheet().innerHTML = head(t) + tabs + `<div class="sxF yF">${b}</div><div class="sxFoot">${foot}</div>`;
 }
 function supSheet(id){
-  const s = S.sups.find(x => x.docId === id); if(!s){ closeSheet(); return; } S.sheet = id; const m = $('pskModal'); if(m) m.style.display = 'flex';
+  const s = S.sups.find(x => x.docId === id); if(!s){ closeSheet(); return; } S.sheet = id; S.form = null; const m = $('pskModal'); if(m) m.style.display = 'flex';
   const t = supStats(s), O = S.ords.filter(o => o.sup === id).sort((a, b) => String(b.d).localeCompare(String(a.d)));
-  const cs = (s.contacts || []).filter(c => c.name || c.phone || c.email).map(c => `<div class="hrFact"><div class="k">${E(c.name || 'Contact')}</div><div class="v">${c.phone ? `<a href="tel:${E(String(c.phone).replace(/[^+\d]/g, ''))}">${E(c.phone)}</a>` : ''}${c.phone && c.email ? '<br>' : ''}${c.email ? `<a href="mailto:${E(c.email)}">${E(c.email)}</a>` : ''}</div></div>`).join('');
-  sheet().innerHTML = head(E(s.name), (s.mats || []).map(m => MN[m]).join(', ') + (s.country ? ' &middot; ' + E(s.country) : '')) + `<div class="hrFacts">${cs}${s.notes ? `<div class="hrFact" style="grid-column:1/-1"><div class="k">Notes</div><div class="v">${E(s.notes)}</div></div>` : ''}</div><div class="hrLabel">Orders &middot; ${t.n} &middot; ${f1(t.kg)} kg</div>${O.length ? `<div class="pskTW"><table class="hrTbl"><thead><tr><th>#</th><th>Date</th><th>Material</th><th>Qty (kg)</th><th>Price / kg</th><th>Status</th></tr></thead><tbody>${O.map((o, i) => `<tr><td>${i + 1}</td><td class="nw">${fmtDate(o.d)}</td><td>${E(MN[o.mat] || '')}</td><td>${f1(o.qty)}</td><td>${o.price ? E(o.cur) + ' ' + E(o.price) : ''}</td><td>${E(o.status === 'received' ? 'Received ' + fmtDate(o.recv) : o.status === 'cancelled' ? 'Cancelled' : 'On the way')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="hrEmpty">No orders yet.</div>'}<div class="bzFoot">${btn('new', 'New order', `data-k="ord" data-sup="${E(id)}"`, 'btn-primary')}${btn('supedit', 'Edit', `data-id="${E(id)}"`)}</div>`;
+  const fact = (k, v) => v ? `<div class="hrFact"><div class="k">${E(k)}</div><div class="v">${v}</div></div>` : '';
+  const web = s.web ? `<a href="https://${E(String(s.web).replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener">${E(s.web)}</a>` : '';
+  const cs = (s.contacts || []).filter(c => c.name || c.phone || c.email).map(c => `<div class="hrFact"><div class="k">${E(c.name || 'Contact')}${c.pos ? ' &middot; ' + E(c.pos) : ''}</div><div class="v">${c.phone ? `<a href="tel:${E(String(c.phone).replace(/[^+\d]/g, ''))}">${E(c.phone)}</a>` : ''}${c.phone && c.email ? '<br>' : ''}${c.email ? `<a href="mailto:${E(c.email)}">${E(c.email)}</a>` : ''}</div></div>`).join('');
+  sheet().innerHTML = head(E(s.name) + `<div class="hrNote">${(s.mats || []).map(m => MN[m]).join(', ')}${s.country ? ' &middot; ' + E(s.country) : ''}${s.city ? ', ' + E(s.city) : ''}</div>`)
+    + `<div class="hrLabel">Details</div><div class="hrFacts">${fact('We talk by', E(s.way || ''))}${fact('Website', web)}${fact('Address', E(s.addr || ''))}${fact('Payment terms', E(s.pay || ''))}${fact('Delivery terms', E(s.terms || ''))}${fact('Delivery time', s.lead ? E(s.lead) + ' days' : '')}${fact('Last price per kg', E(s.lastp || ''))}</div>`
+    + `<div class="hrLabel">Contacts</div><div class="hrFacts">${cs || '<div class="pskQ">No contact written yet.</div>'}</div>`
+    + (s.notes ? `<div class="hrLabel">Notes</div><div class="sxNote">${E(s.notes)}</div>` : '')
+    + `<div class="hrLabel">Orders &middot; ${t.n} &middot; ${f1(t.kg)} kg</div>${O.length ? sxTbl([['Date', ''], ['Material', ''], ['Kg', '', 'r'], ['Price per kg', ''], ['Status', '']], O.map(o => [fmtDate(o.d), E(MN[o.mat] || ''), `<b>${f1(o.qty)}</b>`, o.price ? E(o.cur) + ' ' + E(o.price) : '', E(o.status === 'received' ? 'Received ' + fmtDate(o.recv) : o.status === 'cancelled' ? 'Cancelled' : 'On the way')]), null, '') : '<div class="hrEmpty">No orders yet.</div>'}`
+    + `<div class="sxFoot"><button type="button" class="pcBtnSoft" data-psk="supedit" data-id="${E(id)}">Edit</button><button type="button" class="pcBtnMain" data-psk="neword" data-sup="${E(id)}">New order</button></div>`;
 }
-function sheetRender(){ if(S.sheet) supSheet(S.sheet); }
 
 async function save(){
   const F = S.form; if(!F || !db() || !db().ready()){ toast('Not connected'); return; } const v = F.v, k = F.k, q = num(v.qty); if(F.busy) return;
@@ -38024,14 +38029,22 @@ async function save(){
       F.busy = 1; let was = null;
       await applyBal((b) => { const m = v.mat; was = b.bal[m]; if(k === 'in') b.bal[m] = r2((b.bal[m] || 0) + q); else if(k === 'out') b.bal[m] = r2(Math.max(0, (b.bal[m] || 0) - q)); else b.bal[m] = r2(q); });
       await addLog({ t: k, mat: v.mat, qty: q, d: v.d || today(), note: v.note || '', sup: v.sup || '', was: k === 'count' ? (was == null ? null : r2(was)) : undefined });
-    } else if(k === 'fin_in' || k === 'fin_out' || k === 'fin_count'){
+    } else if(/^fin_/.test(k)){
       if(need(!v.prod, 'Choose the product')) return; if(need(k !== 'fin_count' && q <= 0, 'Write the quantity')) return; if(need(k === 'fin_count' && String(v.qty || '') === '', 'Write the stock')) return;
-      F.busy = 1; let was = null;
-      await applyBal((b) => { was = b.fin[v.prod]; if(k === 'fin_in') b.fin[v.prod] = r2((b.fin[v.prod] || 0) + q); else if(k === 'fin_out') b.fin[v.prod] = r2(Math.max(0, (b.fin[v.prod] || 0) - q)); else b.fin[v.prod] = r2(q); });
-      await addLog({ t: k, prod: v.prod, qty: q, d: v.d || today(), note: v.note || '', to: v.to || '', was: k === 'fin_count' ? (was == null ? null : r2(was)) : undefined });
+      let pid = v.prod, label = '';
+      if(pid === '__new'){
+        const a = {}; cfgOf().pf.forEach(f => { const x = String((v.a || {})[f] || '').trim(); if(x) a[f] = x; });
+        if(need(!Object.keys(a).length, 'Write the product details')) return;
+        const same = S.prods.find(p => cfgOf().pf.every(f => String((p.a || {})[f] || '').trim().toLowerCase() === String(a[f] || '').toLowerCase()));
+        F.busy = 1; if(same) pid = same.docId; else { pid = 'psk_p_' + uid(); await db().bzSet(pid, 'psk_prod', { a, created: Date.now(), by: me() }); label = pLabel({ a }); }
+      } else F.busy = 1;
+      if(!label){ const p = S.prods.find(x => x.docId === pid); label = p ? pLabel(p) : ''; }
+      let was = null;
+      await applyBal((b) => { was = b.fin[pid]; if(k === 'fin_in') b.fin[pid] = r2((b.fin[pid] || 0) + q); else if(k === 'fin_out') b.fin[pid] = r2(Math.max(0, (b.fin[pid] || 0) - q)); else b.fin[pid] = r2(q); });
+      await addLog({ t: k, prod: pid, pl: label, qty: q, d: v.d || today(), note: v.note || '', to: v.to || '', was: k === 'fin_count' ? (was == null ? null : r2(was)) : undefined });
     } else if(k === 'waste'){
       if(need(q <= 0, 'Write the quantity')) return; F.busy = 1;
-      await addLog({ t: 'waste', wt: v.wt, qty: q, mach: v.mach === '' ? '' : Number(v.mach), d: v.d || today(), note: v.note || '' });
+      await addLog({ t: 'waste', wt: v.wt, qty: q, d: v.d || today() });
     } else if(k === 'ord'){
       if(need(!v.sup, 'Choose the supplier')) return; if(need(!v.mat, 'Choose the material')) return; if(need(q <= 0, 'Write the quantity')) return; F.busy = 1;
       const sp = S.sups.find(s => s.docId === v.sup), id = F.id || 'psk_o_' + uid();
@@ -38053,8 +38066,9 @@ async function save(){
 async function toggle(i, on){
   if(!db() || !db().ready()){ toast('Not connected'); return; }
   try{
-    await applyBal((b) => { const was = !!b.run[i]; if(was === on) return; b.run[i] = on ? 1 : 0; b.runAt[i] = Date.now(); });
-    await addLog({ t: 'mach', i, on: on ? 1 : 0 });
+    let chg = false;
+    await applyBal((b) => { const was = !!b.run[i]; if(was === on) return; chg = true; b.run[i] = on ? 1 : 0; b.runAt[i] = Date.now(); });
+    if(chg) await addLog({ t: 'mach', i, on: on ? 1 : 0 });
   }catch(e){ console.error(e); toast('Could not save. Check your connection.'); }
 }
 async function seed(){
@@ -38064,10 +38078,11 @@ async function seed(){
 
 /* ---------- events ---------- */
 const ACT = {
-  tab(el){ S.tab = el.dataset.v; S.pg = 0; if(S.tab === 'set') S.draft = null; if(S.month !== ym(today()) && /^(over)$/.test(S.tab)) watchMonth(ym(today())); render(); },
-  mat(el){ S.mat = el.dataset.v; S.pg = 0; render(); },
+  tab(el){ S.tab = el.dataset.v; S.pg = 0; if(S.tab === 'set') S.draft = null; if(S.month !== ym(today()) && S.tab === 'over') watchMonth(ym(today())); render(); },
   pg(el){ S.pg += Number(el.dataset.v); render(); },
-  new(el){ const d = el.dataset, pre = {}; ['mat', 'prod', 'sup'].forEach(x => { if(d[x]) pre[x] = d[x]; }); if(d.k === 'fin_in' || d.k === 'fin_out' || d.k === 'fin_count') pre.prod = pre.prod || cfgOf().prods[0]; if(d.k === 'in' || d.k === 'out' || d.k === 'count') pre.mat = pre.mat || S.mat; openForm(d.k, pre); },
+  update(){ const t = S.tab; openForm(t === 'waste' ? 'waste' : t === 'ord' ? 'ord' : t === 'sup' ? 'sup' : t === 'fin' ? 'fin_in' : 'in', t === 'fin' ? { prod: S.prods.length ? '' : '__new' } : {}); },
+  fk(el){ const F = S.form; if(!F) return; F.k = el.dataset.v; formRender(); },
+  neword(el){ openForm('ord', { sup: el.dataset.sup }); },
   mach(el){ const i = Number(el.dataset.i); toggle(i, !runNow(S.bal || {})[i]); },
   machall(el){ const on = el.dataset.v === '1'; (async () => { for(let i = 0; i < NM; i++) if(runNow(S.bal || {})[i] !== on) await toggle(i, on); })(); },
   close(){ closeSheet(); },
@@ -38075,9 +38090,9 @@ const ACT = {
   saveset(){ saveSet(); },
   seed(){ seed(); },
   supopen(el){ supSheet(el.dataset.id); },
-  supedit(el){ const s = S.sups.find(x => x.docId === el.dataset.id); if(s){ S.sheet = null; const v = JSON.parse(JSON.stringify(s)); while((v.contacts || []).length < 2) v.contacts.push({ name: '', phone: '', email: '' }); openForm('sup', v); } },
+  supedit(el){ const s = S.sups.find(x => x.docId === el.dataset.id); if(s) openForm('sup', JSON.parse(JSON.stringify(s))); },
   ordopen(el){ const o = S.ords.find(x => x.docId === el.dataset.id); if(o) openForm('ord', JSON.parse(JSON.stringify(o))); },
-  recvopen(){ const F = S.form; if(!F || !F.id) return; const o = S.ords.find(x => x.docId === F.id); if(!o) return; const id = F.id; S.form = null; openForm('recv', { qty: o.qty, mat: o.mat, docId: id }); },
+  recvopen(){ const F = S.form; if(!F || !F.id) return; const o = S.ords.find(x => x.docId === F.id); if(!o) return; const id = F.id; openForm('recv', { qty: o.qty, mat: o.mat, docId: id }); },
   ordcancel(){ const F = S.form; if(!F || !F.id || !confirm('Cancel this order?')) return; db().bzUpdate(F.id, 'psk_ord', (cur) => Object.assign({}, cur, { status: 'cancelled' })).then(() => { toast('Order cancelled'); closeSheet(); }).catch(() => toast('Could not save')); },
   del(){ const F = S.form; if(!F || !F.id || !isAdmin() || !confirm('Delete this? It cannot be undone.')) return; db().bzDel(F.id).then(() => { toast('Deleted'); closeSheet(); }).catch(() => toast('Could not delete')); }
 };
@@ -38091,12 +38106,15 @@ document.addEventListener('change', (e) => {
   if(el.dataset.psk === 'month'){ if(el.value){ watchMonth(el.value); render(); } return; }
   if(el.dataset.psk === 'tf'){ S.tf = el.value; S.pg = 0; render(); return; }
   fin(el);
+  if(S.form && el.dataset.f === 'prod') formRender();
+  else if(S.form && (el.dataset.f === 'mat') && /^(in|out|count)$/.test(S.form.k)) { const l = $('pskLine'); if(l) l.outerHTML = stockLine(); }
 });
-document.addEventListener('input', (e) => { const el = e.target; if(!el.closest || !el.closest('#screen-psk, #pskModal')) return; fin(el); });
+document.addEventListener('input', (e) => { const el = e.target; if(!el.closest || !el.closest('#screen-psk, #pskModal')) return; fin(el); if(S.form && el.dataset.f === 'qty'){ const l = $('pskLine'); if(l) l.outerHTML = stockLine(); } });
 function fin(el){
-  if(el.dataset.sd && S.draft){ const p = el.dataset.sd.split('.'), d = S.draft; if(p[0] === 'mach') d.mach[+p[1]] = el.value; else if(p[0] === 'rate') d.rate[p[1]][+p[2]] = el.value; else if(p[0] === 'trig') d.trig[p[1]] = el.value; else if(p[0] === 'warn') d.warn = el.value; else if(p[0] === 'prods') d.prods = el.value.split('\n'); return; }
+  if(el.dataset.sd && S.draft){ const p = el.dataset.sd.split('.'), d = S.draft; if(p[0] === 'mach') d.mach[+p[1]] = el.value; else if(p[0] === 'rate') d.rate[p[1]][+p[2]] = el.value; else if(p[0] === 'trig') d.trig[p[1]] = el.value; else if(p[0] === 'warn') d.warn = el.value; else if(p[0] === 'pf') d.pf = el.value.split('\n'); return; }
   const F = S.form; if(!F || !el.closest('#pskModal')) return; const v = F.v;
   if(el.dataset.f){ v[el.dataset.f] = el.value; return; }
+  if(el.dataset.fa){ v.a = v.a || {}; v.a[el.dataset.fa] = el.value; return; }
   if(el.dataset.fm){ v.mats = v.mats || []; const i = v.mats.indexOf(el.dataset.fm); if(el.checked && i < 0) v.mats.push(el.dataset.fm); if(!el.checked && i >= 0) v.mats.splice(i, 1); return; }
   if(el.dataset.ct){ const a = el.dataset.ct.split('.'); v.contacts[+a[0]][a[1]] = el.value; }
 }
