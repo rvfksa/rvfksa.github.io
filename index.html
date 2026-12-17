@@ -24889,11 +24889,14 @@ async function a2DrawAttRev(force){
 }
 function arItems(){   // every issue of the month: from the Attendance + anything already decided
   let out = []; const seen = new Set(), N = AR.nums.v, by = {}; (state.users || []).forEach(u => { by[String(u.loginId)] = u; });
-  const lm = (AT.rvs || AT_RVS_DEF).lateMin != null ? Number((AT.rvs || AT_RVS_DEF).lateMin) || 0 : 10;
+  const R0 = AT.rvs || AT_RVS_DEF, lm = R0.lateMin != null ? Number(R0.lateMin) || 0 : 10, em = R0.earlyMin != null ? Number(R0.earlyMin) || 0 : 10;
   Object.keys(N).forEach(id => {
     const n = N[id], u = by[id]; if(!u) return;
     (n.absD || []).forEach(d => out.push({ id, d, k: 'a', u }));
-    if(!atRvsHas(AT.rvs && AT.rvs.noLate, { dept: u.department })) (n.lateD || []).filter(x => x.m >= lm).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, inn: x.i, u }));
+    if(!atRvsHas(AT.rvs && AT.rvs.noLate, { dept: u.department })){
+      (n.lateD || []).filter(x => x.m >= lm).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, inn: x.i, u }));
+      (n.earlyD || []).filter(x => x.m >= em).forEach(x => out.push({ id, d: x.d, k: 'e', min: x.m, outT: x.o, u }));
+    }
     (n.missD || []).forEach(d => out.push({ id, d, k: 'm', u }));
   });
   out = out.filter(x => !isExitedEmployee(x.u));   // people who have exited are not reviewed here
@@ -24918,12 +24921,12 @@ function arDraw(){
   const rg = arRange(), ed = acCanEdit();
   const tab = (a, v, lbl, n) => `<button type="button" class="${(a === 'kind' ? AR.kind : AR.show) === v ? 'active' : ''}" data-ar="${a}" data-v="${v}"><span class="hrLbl">${lbl}${n != null ? ' ' + n : ''}</span></button>`;
   let h = `<div class="hrLabel" style="margin-top:0;">${arEsc(acYmLabel(A2.ym))} salary month &middot; ${fmtDate(rg.from)} &ndash; ${fmtDate(rg.to)}</div>`
-    + `<div class="a2TabRow"><div class="hrTabs">${tab('kind', 'a', 'Absent', cnt('a'))}${tab('kind', 'l', 'Late', cnt('l'))}${tab('kind', 'm', 'Missing punch', cnt('m'))}</div>`
+    + `<div class="a2TabRow"><div class="hrTabs">${tab('kind', 'a', 'Absent', cnt('a'))}${tab('kind', 'l', 'Late', cnt('l'))}${tab('kind', 'e', 'Left early', cnt('e'))}${tab('kind', 'm', 'Missing punch', cnt('m'))}</div>`
     + `<div class="hrTabs">${tab('show', 'open', 'To review')}${tab('show', 'done', 'Decided')}${tab('show', 'all', 'All')}</div>`
     + `<div class="hrSearch" style="max-width:220px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="arQ" type="text" placeholder="Search" value="${arEsc(AR.q)}"></div>`
     + `<button type="button" class="pillBtn" data-ar="refresh"><span class="a2SetT">Refresh</span></button></div>`;
   if(AR.kind === 'a') h += arCompHtml();
-  if(AR.kind !== 'a') h += `<div class="hrNote" style="margin:8px 0;">Late days and missing punches are only reviewed here. They do not cut salary.</div>`;
+  if(AR.kind !== 'a') h += `<div class="hrNote" style="margin:8px 0;">Late days, early leaving and missing punches are only reviewed here. They do not cut salary.</div>`;
   if(!L.length) return void (mn.innerHTML = h + '<div class="hrEmpty">Nothing here.</div>');
   const sel = (x) => {
     const rs = arReasons().map(r => `<option value="r${r.id}">Deduct: ${arEsc(r.name)}</option>`).join('');
@@ -24931,11 +24934,11 @@ function arDraw(){
   };
   const G = [], gi = {}; L.forEach(x => { if(!(x.id in gi)){ gi[x.id] = G.length; G.push({ id: x.id, u: x.u, L: [] }); } G[gi[x.id]].L.push(x); });
   const part = G.slice(0, AR.lim);
-  const cntTxt = (g) => AR.kind === 'a' ? g.L.length + (g.L.length === 1 ? ' absent day' : ' absent days') : AR.kind === 'l' ? g.L.length + ' late &middot; ' + Math.round(g.L.reduce((a, x) => a + (x.min || 0), 0)) + ' min' : g.L.length + ' missing';
+  const cntTxt = (g) => AR.kind === 'a' ? g.L.length + (g.L.length === 1 ? ' absent day' : ' absent days') : AR.kind === 'l' ? g.L.length + ' late &middot; ' + Math.round(g.L.reduce((a, x) => a + (x.min || 0), 0)) + ' min' : AR.kind === 'e' ? g.L.length + ' left early &middot; ' + Math.round(g.L.reduce((a, x) => a + (x.min || 0), 0)) + ' min' : g.L.length + ' missing';
   h += `<div class="hrScroll"><table class="hrTbl arT"><thead><tr><th>#</th><th>Employee</th><th>Total</th><th>Days</th></tr></thead><tbody>`
     + part.map((g, i) => `<tr><td class="nw">${i + 1}</td><td><a class="arPn" data-ar="person" data-id="${arEsc(g.id)}" title="Open his full attendance">${arEsc(g.u.name || g.id)}</a> <span class="id">${arEsc(g.id)}</span><div class="hrNote">${arEsc(g.u.department || '')}</div></td><td class="nw"><b>${cntTxt(g)}</b></td><td>`
       + g.L.map(x => {
-        const it = x.it, detail = x.k === 'a' ? 'No punch' : x.k === 'l' ? ((x.inn != null && typeof atClock === 'function' ? 'In ' + atClock(x.inn) + ' &middot; ' : '') + Math.round(x.min || 0) + ' min late') : 'Out punch missing';
+        const it = x.it, detail = x.k === 'a' ? 'No punch' : x.k === 'l' ? ((x.inn != null && typeof atClock === 'function' ? 'In ' + atClock(x.inn) + ' &middot; ' : '') + Math.round(x.min || 0) + ' min late') : x.k === 'e' ? ((x.outT != null && typeof atClock === 'function' ? 'Out ' + atClock(x.outT) + ' &middot; ' : '') + Math.round(x.min || 0) + ' min early') : 'Out punch missing';
         const pend = AR.reqs.find(r => r.employeeId === x.id && r.from && x.d >= r.from && x.d <= (r.to || r.from) && (r.status === 'pending_1st' || r.status === 'pending_2nd'));
         let act = '';
         if(ed){
@@ -24955,9 +24958,9 @@ function arSetHtml(ed){
   const box = (key) => `<div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 4px;">${depts.map(d => `<label style="font-size:12.5px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-ar="set" data-k="${key}" value="${arEsc(d)}"${has(S[key], d) ? ' checked' : ''}${ed ? '' : ' disabled'}>${arEsc(d)}</label>`).join('')}</div>`;
   return `<div class="hrNote" style="margin:0 0 12px;">These settings are only for the salary Attendance review. The Attendance pages and the employee profile keep following the Attendance settings in Admin. Every change saves by itself.</div>`
     + `<div class="hrLabel" style="margin-top:0;">Late for salary</div>`
-    + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div class="field" style="max-width:260px;margin-bottom:10px;"><label>Count as late after (minutes)</label><input id="arLm" data-ar="lm" type="number" min="0" max="240" step="1" inputmode="numeric" value="${S.lateMin != null ? S.lateMin : 10}"${ed ? '' : ' disabled'}></div><div class="hrNote">A person is shown late in the review only when he came more than this many minutes after the shift start. The grace minutes in Admin can stay at 0, so the Attendance pages show every late in red.</div></div>`
-    + `<div class="hrLabel">Do not show Late for these departments</div>`
-    + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div class="hrNote">Their timing is different, so Late is hidden in the review.</div>${box('noLate')}</div>`
+    + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;margin-bottom:10px;"><div class="field" style="margin:0;"><label>Late after (minutes)</label><input id="arLm" data-ar="lm" data-k="lateMin" type="number" min="0" max="240" step="1" inputmode="numeric" style="max-width:130px;" value="${S.lateMin != null ? S.lateMin : 10}"${ed ? '' : ' disabled'}></div><div class="field" style="margin:0;"><label>Left early if more than (minutes) before the end</label><input id="arEm" data-ar="lm" data-k="earlyMin" type="number" min="0" max="240" step="1" inputmode="numeric" style="max-width:130px;" value="${S.earlyMin != null ? S.earlyMin : 10}"${ed ? '' : ' disabled'}></div></div><div class="hrNote">A person is shown late only when he came more than the first number of minutes after the shift start, and left early only when he went out more than the second number of minutes before the shift end. The grace minutes in Admin can stay at 0 (or any number), so the Attendance pages are not affected.</div></div></div>`
+    + `<div class="hrLabel">Do not show Late or Left early for these departments</div>`
+    + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div class="hrNote">Their timing is different, so Late and Left early are hidden in the review.</div>${box('noLate')}</div>`
     + `<div class="hrLabel">Weekend on other days (compensatory leave)</div>`
     + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div class="hrNote">No Friday weekend. Each Friday or holiday worked earns a day off; each day not worked uses one. Absent shows only when more days are missed than earned. The balance is carried forward.</div>${box('comp')}</div>`;
 }
@@ -24977,8 +24980,8 @@ document.addEventListener('change', async (e) => {
   const t = e.target; if(!t || !t.dataset || t.dataset.ar !== 'set' || !acCanEdit()) return;
   const key = t.dataset.k, box = Array.from(document.querySelectorAll('input[data-ar="set"][data-k="' + key + '"]')).filter(x => x.checked).map(x => x.value);
   try{
-    const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp || cur.lateMin != null) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice(), lateMin: AT_RVS_DEF.lateMin };
-    S[key] = box; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: S.lateMin != null ? Number(S.lateMin) || 0 : 10 }; AR.nums = null; A2.atDone = {}; toast('Saved');
+    const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp || cur.lateMin != null) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice(), lateMin: AT_RVS_DEF.lateMin, earlyMin: AT_RVS_DEF.earlyMin };
+    S[key] = box; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: S.lateMin != null ? Number(S.lateMin) || 0 : 10, earlyMin: S.earlyMin != null ? Number(S.earlyMin) || 0 : 10 }; AR.nums = null; A2.atDone = {}; toast('Saved');
   }catch(err){ console.error(err); toast('Could not save. Please try again.'); }
   a2DrawAttRev(false);
 });
@@ -24987,7 +24990,7 @@ document.addEventListener('change', async (e) => {
   const v = Math.max(0, Math.min(240, Math.round(Number(t.value) || 0)));
   try{
     const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp || cur.lateMin != null) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice() };
-    S.lateMin = v; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: v }; toast('Saved');
+    const kk = t.dataset.k === 'earlyMin' ? 'earlyMin' : 'lateMin'; S[kk] = v; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: S.lateMin != null ? Number(S.lateMin) || 0 : 10, earlyMin: S.earlyMin != null ? Number(S.earlyMin) || 0 : 10 }; toast('Saved');
   }catch(err){ console.error(err); toast('Could not save. Please try again.'); }
 });
 async function arDecide(key, st, r, extra){
@@ -28498,8 +28501,9 @@ function acgHtml(){
     <li>People who have <b>exited</b> are not listed.</li>
     <li>A person on <b>vacation</b> or on an approved leave is not absent. A recent vacation with no end date is still away.</li>
     <li>A person who <b>joined in the salary month</b> is not counted absent before his first punch. From the first punch absent and late count as normal.</li>
-    <li><b>Late starts after</b> the minutes set in Attendance review > Settings (now 10). This is separate from the grace minutes in Attendance settings, which can stay at 0. A person is shown late only when he came more than that many minutes after the shift start.</li>
-    <li><b>Late is hidden</b> for the departments ticked in Attendance review > Settings (now Office, because their timing is different).</li></ul>
+    <li><b>Late starts after</b> and <b>Left early starts before the end</b> by the minutes set in Attendance review > Settings (now 10 and 10). Left early is only reviewed, like late.</li>
+    <li>These two numbers are separate from the grace minutes in Admin Attendance settings, which the Attendance pages use. A person is shown late only when he came more than the first number of minutes after the shift start, and left early only when he went out more than the second number before the shift end.</li>
+    <li><b>Late and Left early are hidden</b> for the departments ticked in Attendance review > Settings (now Office, because their timing is different).</li></ul>
     <p><b>Compensatory leave (Polyspin).</b> Polyspin has no Friday weekend; they take their weekend on other days. In Attendance review > Settings the departments are ticked (now Polyspin).</p>
     <div class="acgF">Earned = Fridays and holidays he worked &nbsp;|&nbsp; Taken = days he did not come &nbsp;|&nbsp; Balance = Brought forward + Earned - Taken</div>
     <ul><li>Balance plus or zero: <b>no absent</b>. The days he did not come are taken from his balance.</li>
@@ -35257,10 +35261,10 @@ function atEmployed(w, d){
   return true;
 }
 // Attendance review settings: departments where Late is not shown, departments that take their weekend on other days (compensatory leave)
-const AT_RVS_DEF = { noLate: ['OFFICE'], comp: ['POLYSPIN'], lateMin: 10 };
+const AT_RVS_DEF = { noLate: ['OFFICE'], comp: ['POLYSPIN'], lateMin: 10, earlyMin: 10 };
 const atRvsHas = (list, w) => (list || []).some(x => String(x).trim().toUpperCase() === String((w && w.dept) || '').trim().toUpperCase());
 async function atLoadVac(){
-  if(AT.rvs === undefined){ try{ const o = await window.__db.getConfigObject('attReviewSet', null); AT.rvs = o && (o.noLate || o.comp || o.lateMin != null) ? { noLate: o.noLate || [], comp: o.comp || [], lateMin: o.lateMin != null ? Number(o.lateMin) || 0 : 10 } : AT_RVS_DEF; }catch(e){ AT.rvs = AT_RVS_DEF; } }
+  if(AT.rvs === undefined){ try{ const o = await window.__db.getConfigObject('attReviewSet', null); AT.rvs = o && (o.noLate || o.comp || o.lateMin != null) ? { noLate: o.noLate || [], comp: o.comp || [], lateMin: o.lateMin != null ? Number(o.lateMin) || 0 : 10, earlyMin: o.earlyMin != null ? Number(o.earlyMin) || 0 : 10 } : AT_RVS_DEF; }catch(e){ AT.rvs = AT_RVS_DEF; } }
   if(AT.vac && AT.leave) return;
   const [vs, ls] = await Promise.all([
     window.__db.listVacations().catch(e => { console.error(e); return []; }),          // shared, read once per visit
@@ -35671,7 +35675,7 @@ function atMonthData(){
       compD = absD.slice(0, abs - need); absD2 = absD.slice(abs - need); abs2 = need;
     }
     people.push({ w: o.w, s: S.sh.s, rec, work, holW: hol, vac, present: pres, absent: abs2, absD: absD2, comp, compD,
-      lateD: Object.keys(rec).sort().filter(d => rec[d].late > 0).map(d => ({ d, m: rec[d].late, i: rec[d].in })), missD: Object.keys(rec).sort().filter(d => rec[d].missing),
+      lateD: Object.keys(rec).sort().filter(d => rec[d].late > 0).map(d => ({ d, m: rec[d].late, i: rec[d].in })), missD: Object.keys(rec).sort().filter(d => rec[d].missing), earlyD: Object.keys(rec).sort().filter(d => rec[d].early > 0).map(d => ({ d, m: rec[d].early, o: rec[d].out })),
       late: L.filter(x => x.late).length, lateMin: L.reduce((a, x) => a + x.late, 0), miss: L.filter(x => x.missing).length,
       worked: L.reduce((a, x) => a + (x.worked || 0), 0), full: L.filter(x => x.worked != null).length });
   });
@@ -35692,7 +35696,7 @@ async function atSalaryNums0(from, to){
     AT.tab = 'month'; AT.cyc = { from, to }; await atLoadVac();
     const r = atRange(); await atLoadDays(r[0], r[1], false);
     if(((AT.rvs || AT_RVS_DEF).comp || []).length && from > atFrom()){ await atLoadDays(atAdd(atFrom(), -4), atAdd(from, -1), false); AT.carry = atFrom(); }   // Polyspin balance is carried forward from the first counted day
-    const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD, comp: p.comp, compD: p.compD }; });
+    const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD, earlyD: p.earlyD, comp: p.comp, compD: p.compD }; });
     return out;
   }finally{ AT.cyc = keep.cyc; AT.tab = keep.tab; AT.carry = ''; }
 }
