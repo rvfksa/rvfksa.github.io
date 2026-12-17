@@ -28539,6 +28539,7 @@ function acgHtml(){
     <li><b>Not late if more than (hours):</b> in Settings, a late of more than this many hours (now 11.5) is not shown, because it is another shift or a wrong punch.</li>
     <li><b>Late, Left early and Missing punch decisions:</b> Deduct (set amount, reason and a short remark with the date, it becomes a deduction line in the salary sheet), Ignore, or Mark reviewed (no deduction).</li>
     <li>The Polyspin balance is also shown on the person's own Profile > Attendance (kept up to date when the Attendance review or the salary sheet is opened).</li>
+    <li><b>New people on the attendance devices:</b> a person is not counted absent or late before the first day he punched on the devices. That first day is his enrolment day: it shows "Enrolled on attendance" and is never late, left early, missing or absent.</li>
     <li><b>Late and Left early are hidden</b> for the departments ticked in Attendance review > Settings (now Office, because their timing is different).</li></ul>
     <p><b>Compensatory leave (Polyspin).</b> Polyspin has no Friday weekend; they take their weekend on other days. In Attendance review > Settings the departments are ticked (now Polyspin).</p>
     <div class="acgF">Earned = Fridays and holidays he worked &nbsp;|&nbsp; Taken = days he did not come &nbsp;|&nbsp; Balance = Brought forward + Earned - Taken</div>
@@ -35560,6 +35561,7 @@ function atDayData(sd, live){
   return { came, away };
 }
 function atPill(r){
+  if(r.enrol) return '<span class="atPill info">Enrolled on attendance</span>';
   const t = [];
   if(r.late) t.push(`<span class="atPill bad">Late ${atHM(r.late).replace('0h ', '')}</span>`);
   if(r.missing) t.push(`<span class="atPill bad">No ${r.missing.toLowerCase()}</span>`);
@@ -35672,6 +35674,15 @@ function atFin(w, d, r){
   else { const tt = atTT(w), set = atShiftOn(w, d) || 'Day', rule = tt[set === 'Night' ? 'night' : 'day'], st = atMin(rule.start); en = atMin(rule.end); if(en <= st) en += 1440; }
   return Date.now() >= new Date(d + 'T00:00:00').getTime() + en * 60000;
 }
+// The day a person is first seen on the attendance devices. Before it he was not on the devices yet (never absent, never counted);
+// the day itself is his enrolment day: In/Out are not reliable, so it is never late, left early, missing or absent.
+// cover = first day we have data for. Only used when the days before it are known (long enough coverage), or he joined shortly before it.
+function atEnrol(o, cover){
+  let f = ''; (o.list || []).forEach(x => { if(!f || x.d < f) f = x.d; });
+  if(!f || f <= cover) return '';
+  const jd = o.w && o.w.u && o.w.u.profile && o.w.u.profile.joiningDate;
+  return (f >= atAdd(cover, 45) || (jd && jd >= atAdd(f, -45))) ? f : '';
+}
 const AT_COMP_FROM = '2026-01-01';   // Polyspin compensatory leave balance starts here
 function atMonthData(){
   const t = atToday(), to = AT.cyc.to > t ? t : AT.cyc.to, days = [], f0 = AT.cyc.from > atFrom() ? AT.cyc.from : atFrom();
@@ -35679,7 +35690,9 @@ function atMonthData(){
   const r = atRange(), carry = AT.carry && AT.carry < r[0] ? AT.carry : '', G = atPunchesByPerson(carry ? atAdd(carry, -4) : r[0], r[1]), people = [];
   Object.keys(G).forEach(k => {
     const o = G[k], S = atShifts(o), rec = {};
+    const enr = atEnrol(o, carry ? atAdd(carry, -4) : r[0]);   // enrolment day on the devices
     days.forEach(d => { if(S.days[d] && atFin(o.w, d, S.days[d])) rec[d] = S.days[d]; });   // a day is decided only after its shift has ended
+    if(enr && rec[enr]) rec[enr] = Object.assign({}, rec[enr], { late: 0, early: 0, missing: '', enrol: 1 });
     const L = Object.values(rec); if(!L.length) return;
     // working days = days of the salary month (until today) that are not holidays in the Calendar,
     // from his joining date until his exit date; vacation days are not absent
@@ -35690,6 +35703,7 @@ function atMonthData(){
       if(!atEmployed(o.w, d)) return;
       if(!atFin(o.w, d, S.days[d])) return;
       if(isNew && first && d < first) return;
+      if(enr && d < enr) return;   // not on the devices yet
       if(d === t && !rec[d]){ const ls = atLastShift(S, d); if(!ls || atNowMin() < ls.start) return; }   // today: not counted before his shift starts
       if(atHol(d)){ if(rec[d]) hol++; return; }
       work++;
@@ -35769,6 +35783,7 @@ function atOpenPerson(id){
   atLoadDays(atAdd(from, -4), atAdd(to, 1), false).then(() => {
     const G = atPunchesByPerson(atAdd(from, -4), atAdd(to, 1)), o = G[id]; if(!o){ toast('No punches for this person'); return; }
     const S = atShifts(o), days = []; for(let d = to; d >= from; d = atAdd(d, -1)) days.push(d);
+    const enr = atEnrol(o, atAdd(from, -4)); if(enr && S.days[enr]) S.days[enr] = Object.assign({}, S.days[enr], { late: 0, early: 0, missing: '', enrol: 1 });
     const L = days.map(d => S.days[d]).filter(Boolean), w = o.w;
     const worked = L.reduce((a, x) => a + (x.worked || 0), 0), late = L.filter(x => x.late).length, miss = L.filter(x => x.missing).length;
     let h = `<div class="hrSheetHead">${atAvatar(w, true)}<div style="flex:1;min-width:0;"><div class="hrTitle" style="font-size:15px;">${atEsc(w.name)} <span class="id">${atEsc(w.id)}</span></div><div class="hrSub">${atEsc(w.dept)}${w.dept ? ' &middot; ' : ''}${atShiftChip(S.sh.s)}${w.linked ? ` &middot; device ID ${atEsc(w.pin)}` : ''}</div></div><button type="button" class="iconBtn" data-at="close" title="Close">${atSvg('x', 15)}</button></div>`;
@@ -35776,7 +35791,7 @@ function atOpenPerson(id){
     { const ht = atShiftHistText(w.id); if(ht) h += `<div class="hrNote atLead" style="margin-top:10px;"><b>Shift changes:</b> ${ht}</div>`; }
     h += `<div class="hrFacts atFacts"><div class="hrFact"><div class="k">Present</div><div class="v">${L.length} days</div></div><div class="hrFact"><div class="k">Worked</div><div class="v">${atHM(worked)}</div></div><div class="hrFact"><div class="k">Late</div><div class="v">${late} days</div></div><div class="hrFact"><div class="k">Missing punch</div><div class="v">${miss}</div></div></div>`;
     h += `<div class="atDays">${days.map(d => { const r = S.days[d], wd = atWd(d);
-      if(!r) return `<div class="atDr off"><div class="atDd"><b>${d.slice(8)}</b><span>${wd}</span></div><div class="atDt">${atHol(d) ? atEsc((state.holidays || {})[d] || 'Holiday') : (!atEmployed(w, d) ? 'Not employed' : (atVacOn(w, d) ? atEsc(atVacOn(w, d)) : '<span class="bad">Absent</span>'))}</div></div>`;
+      if(!r) return `<div class="atDr off"><div class="atDd"><b>${d.slice(8)}</b><span>${wd}</span></div><div class="atDt">${atHol(d) ? atEsc((state.holidays || {})[d] || 'Holiday') : (!atEmployed(w, d) ? 'Not employed' : (atVacOn(w, d) ? atEsc(atVacOn(w, d)) : (enr && d < enr ? 'Not on the attendance yet' : '<span class="bad">Absent</span>')))}</div></div>`;
       return `<div class="atDr"><div class="atDd"><b>${d.slice(8)}</b><span>${wd}</span></div><div class="atDt"><span class="${r.late ? 'bad' : ''}">${r.in != null ? atClock(r.in) : '?'}</span><i>&rarr;</i><span class="${r.early ? 'warn' : ''}">${r.out != null ? atClock(r.out) : '?'}</span>${r.all && r.n > 2 ? `<div class="atAll" title="Every punch of this shift">All: ${r.all.map(atClock).join(' &middot; ')}</div>` : ''}</div><div class="atDw">${r.worked != null ? atHM(r.worked) : ''}</div><div class="atPills">${atPill(r)}</div></div>`; }).join('')}</div>`;
     h += `<div class="hrNote" style="margin-top:10px;">In is the first punch of the shift and Out is the last punch; a night shift's Out is on the next morning. Shift times come from Admin &gt; Factory &gt; Attendance (${atEsc(atTT(w).name)}); holidays from the Calendar.  A shift that starts after 14:00 is a night shift.</div>`;
     $('atSheet').innerHTML = h; $('atModal').style.display = 'flex';
@@ -36106,14 +36121,16 @@ function apView(u, months, list){
   const vacOn = (d) => { const v = (profileCache.vacations || []).find(v => v.from && v.from <= d && d <= (v.to || v.from)); if(v) return 'Vacation';
     const l = (apLeaves || []).find(x => x.from && x.from <= d && d <= (x.to || x.from)); return l ? (l.type || 'Leave') : ''; };
   const rows = []; let pres = 0, abs = 0, late = 0, miss = 0, worked = 0, hol = 0, off = 0;
+  const enr = atEnrol({ list, w }, atAdd(c.from, -1).slice(0, 7) + '-01');
   for(let d = last; d >= c.from; d = atAdd(d, -1)){
     if(d < first || (end && d > end)) continue;
-    const r = S.days[d], h = atHol(d), v = vacOn(d);
+    let r = S.days[d]; const h = atHol(d), v = vacOn(d);
+    if(r && d === enr) r = Object.assign({}, r, { late: 0, early: 0, missing: '', enrol: 1 });
     if(r){ pres++; if(r.late) late++; if(r.missing) miss++; worked += r.worked || 0; if(h) hol++; rows.push({ d, r }); continue; }
     if(h){ rows.push({ d, tag: (state.holidays || {})[d] || 'Holiday', cls: 'info' }); continue; }
     if(v){ off++; rows.push({ d, tag: v, cls: 'info' }); continue; }
     if(d === t){ const lsh = atShiftOn(w, d) || 'Day', rule = atTT(w)[lsh === 'Night' ? 'night' : 'day']; if(atNowMin() < atMin(rule.start) + 120) continue; }   // today: not absent before the shift has started
-    if(d < absFrom) continue;
+    if(d < absFrom || (enr && d < enr)) continue;
     abs++; rows.push({ d, tag: 'Absent', cls: 'bad' });
   }
   const sel = months.map((m, i) => `<option value="${i}"${m.from === c.from ? ' selected' : ''}>${apLabel(m)}</option>`).join('');
