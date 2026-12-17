@@ -24874,7 +24874,7 @@ async function arPut(key, it){   // read-modify-write: saving one item never wip
 }
 function arRange(){ const d = a2Doc(); return d && d.from && d.to ? { from: d.from, to: d.to } : acDefaultRange(A2.ym); }
 async function a2DrawAttRev(force){
-  A2.view = 'attrev'; $('a2Top').innerHTML = ''; $('a2Head').innerHTML = '';
+  A2.view = 'attrev'; $('a2Top').innerHTML = `<button type="button" class="pillBtn a2SetB" data-ar="setopen" title="Settings: Late, compensatory leave">${a2Svg('gear', 14)}<span class="a2SetT">Settings</span></button>`; $('a2Head').innerHTML = '';
   const mn = $('acMain'); if(!mn) return; mn.innerHTML = '<div class="hrEmpty">Loading...</div>';
   try{
     if(String(A2.ym) < '2026-12'){ mn.innerHTML = `<div class="hrEmpty">Attendance is counted from the December 2026 salary month (from ${fmtDate(arFrom())}).</div>`; return; }
@@ -24917,7 +24917,7 @@ function arDraw(){
     + `<div class="hrTabs">${tab('show', 'open', 'To review')}${tab('show', 'done', 'Decided')}${tab('show', 'all', 'All')}</div>`
     + `<div class="hrSearch" style="max-width:220px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="arQ" type="text" placeholder="Search" value="${arEsc(AR.q)}"></div>`
     + `<button type="button" class="pillBtn" data-ar="refresh"><span class="a2SetT">Refresh</span></button></div>`;
-  h = arSetHtml(ed) + h; if(AR.kind === 'a') h += arCompHtml();
+  if(AR.setOpen) h = arSetHtml(ed) + h; if(AR.kind === 'a') h += arCompHtml();
   if(AR.kind !== 'a') h += `<div class="hrNote" style="margin:8px 0;">Late days and missing punches are only reviewed here. They do not cut salary.</div>`;
   if(!L.length) return void (mn.innerHTML = h + '<div class="hrEmpty">Nothing here.</div>');
   const sel = (x) => {
@@ -24948,10 +24948,10 @@ function arSetHtml(ed){
   const depts = Array.from(new Set((state.users || []).filter(u => u.role !== 'pending' && !u.spare && !isExitedEmployee(u)).map(u => String(u.department || '').trim()).filter(Boolean))).sort();
   const S = AT.rvs || AT_RVS_DEF, has = (l, d) => (l || []).some(x => String(x).trim().toUpperCase() === d.toUpperCase());
   const box = (key, title, note) => `<div class="field wide"><label>${title}</label><div class="hrNote">${note}</div><div style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;">${depts.map(d => `<label style="font-size:12px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-ar="set" data-k="${key}" value="${arEsc(d)}"${has(S[key], d) ? ' checked' : ''}${ed ? '' : ' disabled'}>${arEsc(d)}</label>`).join('')}</div></div>`;
-  return `<details class="hrSetBlock" style="margin-bottom:6px;"><summary>Settings</summary><div class="hrSetIn hrForm">`
+  return `<div class="hrLetter" style="padding:12px 14px;margin-bottom:10px;"><div class="hrForm" style="margin-bottom:0;">`
     + box('noLate', "Do not show Late for these departments", "Their timing is different, so Late is hidden in this review.")
     + box('comp', "Weekend on other days (compensatory leave)", "No Friday weekend. Each Friday or holiday worked earns a day off; each day not worked uses one. Absent shows only when more days are missed than earned.")
-    + `</div></details>`;
+    + `</div></div>`;
 }
 function arCompHtml(){
   const by = {}; (state.users || []).forEach(u => { by[String(u.loginId)] = u; });
@@ -25027,6 +25027,7 @@ document.addEventListener('click', async (e) => {
   else if(a === 'seen'){ arDecide(key, 'seen'); }
   else if(a === 'undo'){ try{ await arPut(key, null); toast('Back in the list'); }catch(err){ toast('Could not save. Please try again.'); } arDraw(); }
   else if(a === 'doc'){ const it = AR.doc.items[key]; if(it && it.docs && it.docs[0]) arViewParts(it.docs[0].parts, it.docs[0].name); }
+  else if(a === 'setopen'){ AR.setOpen = !AR.setOpen; arDraw(); }
   else if(a === 'person'){ try{ const rg = arRange(), k = { tab: AT.tab, cyc: AT.cyc }; atMount(); AT.tab = 'month'; AT.cyc = { from: rg.from, to: rg.to }; atOpenPerson(t.dataset.id); AT.tab = k.tab; AT.cyc = k.cyc; }catch(err){ console.error(err); toast('Could not open'); } }
   else if(a === 'needno'){ $('arModal').style.display = 'none'; AR.pend = null; }
   else if(a === 'needok'){ arNeedSend(); }
