@@ -35537,13 +35537,20 @@ function atDayView(sd, live){
 }
 
 /* ---------- salary month ---------- */
+// has the shift of this day ended? (day shift: after its end time; night shift: the next morning). Until then nothing is decided for the day.
+function atFin(w, d, r){
+  let en;
+  if(r && r.end != null) en = r.end;
+  else { const tt = atTT(w), set = atShiftOn(w, d) || 'Day', rule = tt[set === 'Night' ? 'night' : 'day'], st = atMin(rule.start); en = atMin(rule.end); if(en <= st) en += 1440; }
+  return Date.now() >= new Date(d + 'T00:00:00').getTime() + en * 60000;
+}
 function atMonthData(){
   const t = atToday(), to = AT.cyc.to > t ? t : AT.cyc.to, days = [], f0 = AT.cyc.from > atFrom() ? AT.cyc.from : atFrom();
   for(let d = f0; d <= to; d = atAdd(d, 1)) days.push(d);
   const r = atRange(), G = atPunchesByPerson(r[0], r[1]), people = [];
   Object.keys(G).forEach(k => {
     const o = G[k], S = atShifts(o), rec = {};
-    days.forEach(d => { if(S.days[d]) rec[d] = S.days[d]; });
+    days.forEach(d => { if(S.days[d] && atFin(o.w, d, S.days[d])) rec[d] = S.days[d]; });   // a day is decided only after its shift has ended
     const L = Object.values(rec); if(!L.length) return;
     // working days = days of the salary month (until today) that are not holidays in the Calendar,
     // from his joining date until his exit date; vacation days are not absent
@@ -35552,6 +35559,7 @@ function atMonthData(){
     const jd = o.w && o.w.u && o.w.u.profile && o.w.u.profile.joiningDate, first = Object.keys(rec).sort()[0], isNew = !!(jd && jd >= AT.cyc.from && jd <= AT.cyc.to);   // joined in this salary month
     days.forEach(d => {
       if(!atEmployed(o.w, d)) return;
+      if(!atFin(o.w, d, S.days[d])) return;
       if(isNew && first && d < first) return;
       if(d === t && !rec[d]){ const ls = atLastShift(S, d); if(!ls || atNowMin() < ls.start) return; }   // today: not counted before his shift starts
       if(atHol(d)){ if(rec[d]) hol++; return; }
@@ -35574,7 +35582,6 @@ async function atSalaryNums(from, to){
     if(!AT.map) AT.map = await window.__db.getConfigObject('attIdMap', {});
     if(AT.set === undefined) AT.set = await window.__db.getConfigObject('attSettings', null);
     AT.hist = await window.__db.getConfigObject('attShifts', null); if(AT.hist && !AT.hist.h) AT.hist = null;
-    const yd = atAdd(atToday(), -1); if(to > yd) to = yd;   // today is not finished: no absent, late or missing punch is decided for it
     AT.tab = 'month'; AT.cyc = { from, to };
     const r = atRange(); await atLoadDays(r[0], r[1], false); await atLoadVac();
     const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD }; });
