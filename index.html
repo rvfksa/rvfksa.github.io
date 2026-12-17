@@ -24874,8 +24874,12 @@ async function arPut(key, it){   // read-modify-write: saving one item never wip
 }
 function arRange(){ const d = a2Doc(); return d && d.from && d.to ? { from: d.from, to: d.to } : acDefaultRange(A2.ym); }
 async function a2DrawAttRev(force){
-  A2.view = 'attrev'; $('a2Top').innerHTML = `<button type="button" class="pillBtn a2SetB" data-ar="setopen" title="Settings: Late, compensatory leave">${a2Svg('gear', 14)}<span class="a2SetT">Settings</span></button>`; $('a2Head').innerHTML = '';
-  const mn = $('acMain'); if(!mn) return; mn.innerHTML = '<div class="hrEmpty">Loading...</div>';
+  A2.view = 'attrev'; const mn = $('acMain'); if(!mn) return;
+  if(AR.set){
+    $('a2Top').innerHTML = ''; $('a2Head').innerHTML = `<div class="a2Bar"><button type="button" class="pillBtn" data-ar="setback">${a2Svg('back', 13)}Back to Attendance review</button><b class="a2SetT">Attendance review settings</b></div>`;
+    mn.innerHTML = arSetHtml(acCanEdit()); return;
+  }
+  $('a2Top').innerHTML = `<button type="button" class="pillBtn a2SetB" data-ar="setopen" title="Settings: Late, compensatory leave">${a2Svg('gear', 14)}<span class="a2SetT">Settings</span></button>`; $('a2Head').innerHTML = ''; mn.innerHTML = '<div class="hrEmpty">Loading...</div>';
   try{
     if(String(A2.ym) < '2026-12'){ mn.innerHTML = `<div class="hrEmpty">Attendance is counted from the December 2026 salary month (from ${fmtDate(arFrom())}).</div>`; return; }
     const rg = arRange(); await arLoad(A2.ym, force);
@@ -24918,7 +24922,7 @@ function arDraw(){
     + `<div class="hrTabs">${tab('show', 'open', 'To review')}${tab('show', 'done', 'Decided')}${tab('show', 'all', 'All')}</div>`
     + `<div class="hrSearch" style="max-width:220px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="arQ" type="text" placeholder="Search" value="${arEsc(AR.q)}"></div>`
     + `<button type="button" class="pillBtn" data-ar="refresh"><span class="a2SetT">Refresh</span></button></div>`;
-  if(AR.setOpen) h = arSetHtml(ed) + h; if(AR.kind === 'a') h += arCompHtml();
+  if(AR.kind === 'a') h += arCompHtml();
   if(AR.kind !== 'a') h += `<div class="hrNote" style="margin:8px 0;">Late days and missing punches are only reviewed here. They do not cut salary.</div>`;
   if(!L.length) return void (mn.innerHTML = h + '<div class="hrEmpty">Nothing here.</div>');
   const sel = (x) => {
@@ -24948,12 +24952,14 @@ function arDraw(){
 function arSetHtml(ed){
   const depts = Array.from(new Set((state.users || []).filter(u => u.role !== 'pending' && !u.spare && !isExitedEmployee(u)).map(u => String(u.department || '').trim()).filter(Boolean))).sort();
   const S = AT.rvs || AT_RVS_DEF, has = (l, d) => (l || []).some(x => String(x).trim().toUpperCase() === d.toUpperCase());
-  const box = (key, title, note) => `<div class="field wide"><label>${title}</label><div class="hrNote">${note}</div><div style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;">${depts.map(d => `<label style="font-size:12px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-ar="set" data-k="${key}" value="${arEsc(d)}"${has(S[key], d) ? ' checked' : ''}${ed ? '' : ' disabled'}>${arEsc(d)}</label>`).join('')}</div></div>`;
-  return `<div class="hrLetter" style="padding:12px 14px;margin-bottom:10px;"><div class="hrForm" style="margin-bottom:0;">`
-    + `<div class="field"><label>Count as late in this review after (minutes)</label><input id="arLm" data-ar="lm" type="number" min="0" max="240" step="1" inputmode="numeric" value="${S.lateMin != null ? S.lateMin : 10}"${ed ? '' : ' disabled'}><div class="hrNote">A person is shown late here only when he came more than this many minutes after the shift start. This is separate from the grace minutes in Attendance settings, so that one can stay at 0.</div></div>`
-    + box('noLate', "Do not show Late for these departments", "Their timing is different, so Late is hidden in this review.")
-    + box('comp', "Weekend on other days (compensatory leave)", "No Friday weekend. Each Friday or holiday worked earns a day off; each day not worked uses one. Absent shows only when more days are missed than earned.")
-    + `</div></div>`;
+  const box = (key) => `<div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 4px;">${depts.map(d => `<label style="font-size:12.5px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-ar="set" data-k="${key}" value="${arEsc(d)}"${has(S[key], d) ? ' checked' : ''}${ed ? '' : ' disabled'}>${arEsc(d)}</label>`).join('')}</div>`;
+  return `<div class="hrNote" style="margin:0 0 12px;">These settings are only for the salary Attendance review. The Attendance pages and the employee profile keep following the Attendance settings in Admin. Every change saves by itself.</div>`
+    + `<div class="hrLabel" style="margin-top:0;">Late for salary</div>`
+    + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div class="field" style="max-width:260px;margin-bottom:10px;"><label>Count as late after (minutes)</label><input id="arLm" data-ar="lm" type="number" min="0" max="240" step="1" inputmode="numeric" value="${S.lateMin != null ? S.lateMin : 10}"${ed ? '' : ' disabled'}></div><div class="hrNote">A person is shown late in the review only when he came more than this many minutes after the shift start. The grace minutes in Admin can stay at 0, so the Attendance pages show every late in red.</div></div>`
+    + `<div class="hrLabel">Do not show Late for these departments</div>`
+    + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div class="hrNote">Their timing is different, so Late is hidden in the review.</div>${box('noLate')}</div>`
+    + `<div class="hrLabel">Weekend on other days (compensatory leave)</div>`
+    + `<div class="hrLetter" style="padding:14px;margin-bottom:14px;"><div class="hrNote">No Friday weekend. Each Friday or holiday worked earns a day off; each day not worked uses one. Absent shows only when more days are missed than earned. The balance is carried forward.</div>${box('comp')}</div>`;
 }
 function arCompHtml(){
   const by = {}; (state.users || []).forEach(u => { by[String(u.loginId)] = u; });
@@ -24983,7 +24989,6 @@ document.addEventListener('change', async (e) => {
     const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp || cur.lateMin != null) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice() };
     S.lateMin = v; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: v }; toast('Saved');
   }catch(err){ console.error(err); toast('Could not save. Please try again.'); }
-  arDraw();
 });
 async function arDecide(key, st, r, extra){
   const x = arItems().find(y => y.key === key); if(!x || !acCanEdit()) return;
@@ -25038,7 +25043,8 @@ document.addEventListener('click', async (e) => {
   else if(a === 'seen'){ arDecide(key, 'seen'); }
   else if(a === 'undo'){ try{ await arPut(key, null); toast('Back in the list'); }catch(err){ toast('Could not save. Please try again.'); } arDraw(); }
   else if(a === 'doc'){ const it = AR.doc.items[key]; if(it && it.docs && it.docs[0]) arViewParts(it.docs[0].parts, it.docs[0].name); }
-  else if(a === 'setopen'){ AR.setOpen = !AR.setOpen; arDraw(); }
+  else if(a === 'setopen'){ AR.set = true; a2DrawAttRev(false); }
+  else if(a === 'setback'){ AR.set = false; a2DrawAttRev(false); }
   else if(a === 'person'){ try{ const rg = arRange(), k = { tab: AT.tab, cyc: AT.cyc }; atMount(); AT.tab = 'month'; AT.cyc = { from: rg.from, to: rg.to }; atOpenPerson(t.dataset.id); AT.tab = k.tab; AT.cyc = k.cyc; }catch(err){ console.error(err); toast('Could not open'); } }
   else if(a === 'needno'){ $('arModal').style.display = 'none'; AR.pend = null; }
   else if(a === 'needok'){ arNeedSend(); }
