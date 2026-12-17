@@ -3484,7 +3484,7 @@ table.a2T.a2Wide th.serial, table.a2T.a2Wide td.serial{ width:20px; padding-left
 
 .a2One{ flex-wrap:wrap; row-gap:8px; } .a2One input[type=date]{ width:128px; padding:0 8px; } .a2One .a2Stat{ margin-left:2px; white-space:nowrap; } .a2One .pillBtn{ white-space:nowrap; }
 
-.a2TabRow{ display:flex; align-items:center; gap:8px; margin-bottom:10px; } .a2TabRow .hrTabs{ flex:1; margin:0; min-width:0; }
+.a2TabRow.arTabRow{ flex-wrap:wrap; } .a2TabRow.arTabRow .hrTabs{ flex:0 0 auto; overflow:visible; max-width:100%; } .a2TabRow{ display:flex; align-items:center; gap:8px; margin-bottom:10px; } .a2TabRow .hrTabs{ flex:1; margin:0; min-width:0; }
 .a2Top{ display:flex; align-items:center; gap:6px; flex:none; } .a2Fl{ position:relative; }
 .a2FPanel{ position:absolute; top:calc(100% + 6px); right:0; z-index:30; background:#ffffff; border:1px solid var(--line); border-radius:16px; box-shadow:0 10px 30px rgba(15,23,42,.14); padding:10px; display:flex; flex-direction:column; gap:8px; width:220px; }
 .a2FPanel .acQ, .a2FPanel select{ width:100%; max-width:none; height:34px; border-radius:999px; border:1px solid var(--line); background:#ffffff; padding:0 12px; font:inherit; font-size:12px; }
@@ -4650,6 +4650,7 @@ table.a2T td .a2In{ width:100%; min-width:36px; }
 @media (max-width:700px){
   .a2TabRow{ flex-wrap:nowrap; } .a2TabRow .hrTabs{ flex:1 1 0; min-width:0; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; } .a2TabRow .hrTabs::-webkit-scrollbar{ display:none; }
   .a2TabRow .a2Top{ margin-left:auto; }
+  .a2TabRow.arTabRow .hrTabs{ flex:0 0 auto; }
   .a2Tool{ gap:8px; }
   .a2Tool > span:empty{ display:none; }
   .a2Tool .a2MnW{ flex:1 1 auto; } .a2Tool .a2Mn{ width:100%; justify-content:space-between; box-sizing:border-box; }
@@ -24922,7 +24923,7 @@ function arDraw(){
   const rg = arRange(), ed = acCanEdit();
   const tab = (a, v, lbl, n) => `<button type="button" class="${(a === 'kind' ? AR.kind : AR.show) === v ? 'active' : ''}" data-ar="${a}" data-v="${v}"><span class="hrLbl">${lbl}${n != null ? ' ' + n : ''}</span></button>`;
   let h = `<div class="hrLabel" style="margin-top:0;">${arEsc(acYmLabel(A2.ym))} salary month &middot; ${fmtDate(rg.from)} &ndash; ${fmtDate(rg.to)}</div>`
-    + `<div class="a2TabRow"><div class="hrTabs">${tab('kind', 'a', 'Absent', cnt('a'))}${tab('kind', 'l', 'Late', cnt('l'))}${tab('kind', 'e', 'Left early', cnt('e'))}${tab('kind', 'm', 'Missing punch', cnt('m'))}${tab('kind', 'c', 'Polyspin balance')}</div>`
+    + `<div class="a2TabRow arTabRow"><div class="hrTabs">${tab('kind', 'a', 'Absent', cnt('a'))}${tab('kind', 'l', 'Late', cnt('l'))}${tab('kind', 'e', 'Left early', cnt('e'))}${tab('kind', 'm', 'Missing punch', cnt('m'))}${tab('kind', 'c', 'Polyspin balance')}</div>`
     + (AR.kind === 'c' ? '' : `<div class="hrTabs">${tab('show', 'open', 'To review')}${tab('show', 'done', 'Decided')}${tab('show', 'all', 'All')}</div>`)
     + `<div class="hrSearch" style="max-width:220px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="arQ" type="text" placeholder="Search" value="${arEsc(AR.q)}"></div>`
     + `<button type="button" class="pillBtn" data-ar="refresh"><span class="a2SetT">Refresh</span></button></div>`;
@@ -28536,6 +28537,7 @@ function acgHtml(){
     <li>These two numbers are separate from the grace minutes in Admin Attendance settings, which the Attendance pages use. A person is shown late only when he came more than the first number of minutes after the shift start, and left early only when he went out more than the second number before the shift end.</li>
     <li><b>Not late if more than (hours):</b> in Settings, a late of more than this many hours (now 11.5) is not shown, because it is another shift or a wrong punch.</li>
     <li><b>Late, Left early and Missing punch decisions:</b> Deduct (set amount, reason and a short remark with the date, it becomes a deduction line in the salary sheet), Ignore, or Mark reviewed (no deduction).</li>
+    <li>The Polyspin balance is also shown on the person's own Profile > Attendance (kept up to date when the Attendance review or the salary sheet is opened).</li>
     <li><b>Late and Left early are hidden</b> for the departments ticked in Attendance review > Settings (now Office, because their timing is different).</li></ul>
     <p><b>Compensatory leave (Polyspin).</b> Polyspin has no Friday weekend; they take their weekend on other days. In Attendance review > Settings the departments are ticked (now Polyspin).</p>
     <div class="acgF">Earned = Fridays and holidays he worked &nbsp;|&nbsp; Taken = days he did not come &nbsp;|&nbsp; Balance = Brought forward + Earned - Taken</div>
@@ -35730,7 +35732,15 @@ async function atSalaryNums0(from, to){
     AT.tab = 'month'; AT.cyc = { from, to }; await atLoadVac();
     const r = atRange(); await atLoadDays(r[0], r[1], false);
     if(((AT.rvs || AT_RVS_DEF).comp || []).length && from > AT_COMP_FROM){ await atLoadDays(atAdd(AT_COMP_FROM, -4), atAdd(from, -1), false); AT.carry = AT_COMP_FROM; }   // Polyspin balance is counted from 1 Jan 2026 and carried forward
-    const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD, earlyD: p.earlyD, comp: p.comp, compD: p.compD }; });
+    const out = {}; const _pp = atMonthData().people; _pp.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD, earlyD: p.earlyD, comp: p.comp, compD: p.compD }; });
+    try{   // the Polyspin balance of today is kept in one small document so the profile can show it (admins only, only when it changed)
+      const td = atToday();
+      if(state.user && state.user.role === 'admin' && from <= td && td <= to){
+        const P = {}; _pp.forEach(p => { if(p.comp) P[String(p.w.id)] = [p.comp.bal, p.comp.open || 0, p.comp.earned, p.comp.used]; });
+        const sig = JSON.stringify(P);
+        if(Object.keys(P).length && AT._balSig !== sig){ AT._balSig = sig; await window.__db.saveConfigObject('attCompBal', { at: Date.now(), upto: td, from: AT_COMP_FROM, p: P }); }
+      }
+    }catch(e){ console.error(e); }
     return out;
   }finally{ AT.cyc = keep.cyc; AT.tab = keep.tab; AT.carry = ''; }
 }
@@ -36046,6 +36056,7 @@ async function apCfg(){
   if(AP.cfgAt && Date.now() - AP.cfgAt < 10 * 60000) return;
   const [map, set, hist] = await Promise.all([window.__db.getConfigObject('attIdMap', {}), window.__db.getConfigObject('attSettings', null), window.__db.getConfigObject('attShifts', null)]);
   AT.map = map || {}; AT.set = set; AT.hist = (hist && hist.h) ? hist : AT.hist; AP.cfgAt = Date.now();
+  try{ AP.bal = await window.__db.getConfigObject('attCompBal', null); }catch(e){ AP.bal = null; }
 }
 const apPerson = (u) => ({ pin: String(u.loginId), id: String(u.loginId), u, name: u.name || u.loginId, dept: u.department || '', type: (u.profile && u.profile.employmentType) || '', exited: isExitedEmployee(u), set: atProfShift(u) });
 const apCycOf = (d) => { const c = computeSalaryCycle(new Date(d + 'T12:00:00'), state.salaryCycleStartDay || 26); return { from: c.start, to: c.end }; };
@@ -36112,6 +36123,7 @@ function apView(u, months, list){
   const rl = tt[sh === 'Night' ? 'night' : 'day'];
   h += `<div class="apShift">${atShiftChip(sh)} <span>${atEsc(rl.start)} &ndash; ${atEsc(rl.end)}</span>${w.set ? '' : ' <span class="apDim">(shift not set on the profile, counted as Day)</span>'}</div>`;
   if(hist) h += `<div class="apDim" style="margin:-4px 0 10px;">Shift changes: ${hist}</div>`;
+  { const b = AP.bal && AP.bal.p && AP.bal.p[String(u.loginId)]; if(b) h += `<div class="apShift"><b>Compensatory leave balance: ${b[0] > 0 ? '+' : ''}${b[0]} day${Math.abs(b[0]) === 1 ? '' : 's'}</b> <span class="apDim">(Friday and holiday days worked minus days not worked, counted from ${fmtDate(AP.bal.from)}, up to ${fmtDate(AP.bal.upto)}${b[0] < 0 ? '. A minus balance shows as absent' : ''})</span></div>`; }
   h += `<div class="hrTiles apTiles">${tile(pres, 'Present', 'ok', 'ok')}${tile(abs, 'Absent', 'late', 'away')}${tile(late, 'Late', 'soon', 'late')}${tile(miss, 'Missing punch', 'late', 'miss')}${tile(atHM(worked), 'Worked', 'info', 'hrs')}</div>`;
   if(!pres && !abs) return h + `<div class="hrEmpty">${c.to < first ? 'No attendance before ' + fmtDate(first) + '.' : 'No punches on the attendance devices in this month.'}</div>`;
   h += '<div class="hrScroll"><table class="hrTbl apTbl"><thead><tr><th>#</th><th>Date</th><th>Shift</th><th>In</th><th>Out</th><th>Worked</th><th>Status</th></tr></thead><tbody>';
