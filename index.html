@@ -24885,10 +24885,11 @@ async function a2DrawAttRev(force){
 }
 function arItems(){   // every issue of the month: from the Attendance + anything already decided
   let out = []; const seen = new Set(), N = AR.nums.v, by = {}; (state.users || []).forEach(u => { by[String(u.loginId)] = u; });
+  const lm = (AT.rvs || AT_RVS_DEF).lateMin != null ? Number((AT.rvs || AT_RVS_DEF).lateMin) || 0 : 10;
   Object.keys(N).forEach(id => {
     const n = N[id], u = by[id]; if(!u) return;
     (n.absD || []).forEach(d => out.push({ id, d, k: 'a', u }));
-    if(!atRvsHas(AT.rvs && AT.rvs.noLate, { dept: u.department })) (n.lateD || []).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, inn: x.i, u }));
+    if(!atRvsHas(AT.rvs && AT.rvs.noLate, { dept: u.department })) (n.lateD || []).filter(x => x.m >= lm).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, inn: x.i, u }));
     (n.missD || []).forEach(d => out.push({ id, d, k: 'm', u }));
   });
   out = out.filter(x => !isExitedEmployee(x.u));   // people who have exited are not reviewed here
@@ -24949,6 +24950,7 @@ function arSetHtml(ed){
   const S = AT.rvs || AT_RVS_DEF, has = (l, d) => (l || []).some(x => String(x).trim().toUpperCase() === d.toUpperCase());
   const box = (key, title, note) => `<div class="field wide"><label>${title}</label><div class="hrNote">${note}</div><div style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;">${depts.map(d => `<label style="font-size:12px;display:flex;gap:6px;align-items:center;"><input type="checkbox" data-ar="set" data-k="${key}" value="${arEsc(d)}"${has(S[key], d) ? ' checked' : ''}${ed ? '' : ' disabled'}>${arEsc(d)}</label>`).join('')}</div></div>`;
   return `<div class="hrLetter" style="padding:12px 14px;margin-bottom:10px;"><div class="hrForm" style="margin-bottom:0;">`
+    + `<div class="field"><label>Count as late in this review after (minutes)</label><input id="arLm" data-ar="lm" type="number" min="0" max="240" step="1" inputmode="numeric" value="${S.lateMin != null ? S.lateMin : 10}"${ed ? '' : ' disabled'}><div class="hrNote">A person is shown late here only when he came more than this many minutes after the shift start. This is separate from the grace minutes in Attendance settings, so that one can stay at 0.</div></div>`
     + box('noLate', "Do not show Late for these departments", "Their timing is different, so Late is hidden in this review.")
     + box('comp', "Weekend on other days (compensatory leave)", "No Friday weekend. Each Friday or holiday worked earns a day off; each day not worked uses one. Absent shows only when more days are missed than earned.")
     + `</div></div>`;
@@ -24969,10 +24971,19 @@ document.addEventListener('change', async (e) => {
   const t = e.target; if(!t || !t.dataset || t.dataset.ar !== 'set' || !acCanEdit()) return;
   const key = t.dataset.k, box = Array.from(document.querySelectorAll('input[data-ar="set"][data-k="' + key + '"]')).filter(x => x.checked).map(x => x.value);
   try{
-    const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice() };
-    S[key] = box; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [] }; AR.nums = null; A2.atDone = {}; toast('Saved');
+    const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp || cur.lateMin != null) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice(), lateMin: AT_RVS_DEF.lateMin };
+    S[key] = box; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: S.lateMin != null ? Number(S.lateMin) || 0 : 10 }; AR.nums = null; A2.atDone = {}; toast('Saved');
   }catch(err){ console.error(err); toast('Could not save. Please try again.'); }
   a2DrawAttRev(false);
+});
+document.addEventListener('change', async (e) => {
+  const t = e.target; if(!t || !t.dataset || t.dataset.ar !== 'lm' || !acCanEdit()) return;
+  const v = Math.max(0, Math.min(240, Math.round(Number(t.value) || 0)));
+  try{
+    const cur = await window.__db.getConfigObject('attReviewSet', null), S = cur && (cur.noLate || cur.comp || cur.lateMin != null) ? cur : { noLate: AT_RVS_DEF.noLate.slice(), comp: AT_RVS_DEF.comp.slice() };
+    S.lateMin = v; await window.__db.saveConfigObject('attReviewSet', S); AT.rvs = { noLate: S.noLate || [], comp: S.comp || [], lateMin: v }; toast('Saved');
+  }catch(err){ console.error(err); toast('Could not save. Please try again.'); }
+  arDraw();
 });
 async function arDecide(key, st, r, extra){
   const x = arItems().find(y => y.key === key); if(!x || !acCanEdit()) return;
@@ -28481,6 +28492,7 @@ function acgHtml(){
     <li>People who have <b>exited</b> are not listed.</li>
     <li>A person on <b>vacation</b> or on an approved leave is not absent. A recent vacation with no end date is still away.</li>
     <li>A person who <b>joined in the salary month</b> is not counted absent before his first punch. From the first punch absent and late count as normal.</li>
+    <li><b>Late starts after</b> the minutes set in Attendance review > Settings (now 10). This is separate from the grace minutes in Attendance settings, which can stay at 0. A person is shown late only when he came more than that many minutes after the shift start.</li>
     <li><b>Late is hidden</b> for the departments ticked in Attendance review > Settings (now Office, because their timing is different).</li></ul>
     <p><b>Compensatory leave (Polyspin).</b> Polyspin has no Friday weekend; they take their weekend on other days. In Attendance review > Settings the departments are ticked (now Polyspin).</p>
     <div class="acgF">Earned = Fridays and holidays he worked &nbsp;|&nbsp; Taken = days he did not come &nbsp;|&nbsp; Balance = Brought forward + Earned - Taken</div>
@@ -35239,10 +35251,10 @@ function atEmployed(w, d){
   return true;
 }
 // Attendance review settings: departments where Late is not shown, departments that take their weekend on other days (compensatory leave)
-const AT_RVS_DEF = { noLate: ['OFFICE'], comp: ['POLYSPIN'] };
+const AT_RVS_DEF = { noLate: ['OFFICE'], comp: ['POLYSPIN'], lateMin: 10 };
 const atRvsHas = (list, w) => (list || []).some(x => String(x).trim().toUpperCase() === String((w && w.dept) || '').trim().toUpperCase());
 async function atLoadVac(){
-  if(AT.rvs === undefined){ try{ const o = await window.__db.getConfigObject('attReviewSet', null); AT.rvs = o && (o.noLate || o.comp) ? { noLate: o.noLate || [], comp: o.comp || [] } : AT_RVS_DEF; }catch(e){ AT.rvs = AT_RVS_DEF; } }
+  if(AT.rvs === undefined){ try{ const o = await window.__db.getConfigObject('attReviewSet', null); AT.rvs = o && (o.noLate || o.comp || o.lateMin != null) ? { noLate: o.noLate || [], comp: o.comp || [], lateMin: o.lateMin != null ? Number(o.lateMin) || 0 : 10 } : AT_RVS_DEF; }catch(e){ AT.rvs = AT_RVS_DEF; } }
   if(AT.vac && AT.leave) return;
   const [vs, ls] = await Promise.all([
     window.__db.listVacations().catch(e => { console.error(e); return []; }),          // shared, read once per visit
