@@ -35574,6 +35574,7 @@ async function atSalaryNums(from, to){
     if(!AT.map) AT.map = await window.__db.getConfigObject('attIdMap', {});
     if(AT.set === undefined) AT.set = await window.__db.getConfigObject('attSettings', null);
     AT.hist = await window.__db.getConfigObject('attShifts', null); if(AT.hist && !AT.hist.h) AT.hist = null;
+    const yd = atAdd(atToday(), -1); if(to > yd) to = yd;   // today is not finished: no absent, late or missing punch is decided for it
     AT.tab = 'month'; AT.cyc = { from, to };
     const r = atRange(); await atLoadDays(r[0], r[1], false); await atLoadVac();
     const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD }; });
