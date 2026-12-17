@@ -24971,7 +24971,7 @@ function arCompHtml(){
   if(!L.length) return '';
   const dep = (AT.rvs || AT_RVS_DEF).comp.join(', ');
   return `<div class="hrLabel">Compensatory leave &middot; ${arEsc(dep)} <span class="atCount">${L.length}</span></div>`
-    + `<div class="hrNote" style="margin:0 0 6px;"><b>Balance = Brought forward + Earned - Taken.</b> Brought forward = days still left from the earlier months. Earned = Fridays and holidays he worked this month. Taken = days he did not come this month. Plus: days still left to take, carried to the next month. Minus: absent. Counted up to the last finished day.</div>`
+    + `<div class="hrNote" style="margin:0 0 6px;"><b>Balance = Brought forward + Earned - Taken.</b> Brought forward = days still left from the earlier months. Earned = Fridays and holidays he worked this month. The count starts on 01-01-2026. Taken = days he did not come this month. Plus: days still left to take, carried to the next month. Minus: absent. Counted up to the last finished day.</div>`
     + `<div class="hrScroll"><table class="hrTbl"><thead><tr><th>#</th><th>Employee</th><th>Brought forward</th><th>Earned</th><th>Taken</th><th>Balance</th><th>Result</th></tr></thead><tbody>`
     + L.map((id, i) => { const c = N[id].comp, u = by[id], miss = Math.max(0, -c.bal), days = (N[id].compD || []).map(d => fmtDate(d)).join(', ');
       return `<tr><td class="nw">${i + 1}</td><td>${arEsc(u.name || id)} <span class="id">${arEsc(id)}</span></td><td class="nw">${c.open || 0}</td><td class="nw">${c.earned}</td><td class="nw">${c.used}</td><td class="nw"><b>${c.bal > 0 ? '+' : ''}${c.bal}</b></td><td>${miss ? `<span class="hrDays late">${miss} absent</span>` : (c.used ? 'No absent: ' + c.covered + (c.covered === 1 ? ' day' : ' days') + ' taken from the balance' : (c.bal ? c.bal + ' days to take' : ''))}${days ? `<div class="hrNote">Days off: ${arEsc(days)}</div>` : ''}</td></tr>`; }).join('') + '</tbody></table></div>';
@@ -28139,6 +28139,7 @@ ACG_LOG.push(['2026-11', 'Every change to the salary settings, the salary sheets
 ACG_LOG.push(['2026-11', 'Joined or on vacation: the day value is fixed (days set in Settings) and the money is counted by days absent or days worked, as Accounts choose.']);
 ACG_LOG.push(['2026-12', 'Attendance counts from the December 2026 salary month. Accounts > Attendance review: absent days are decided one by one (Deduct with a reason, Ignore, or Needs approval with a medical document). The salary sheet deducts only the decided items. Late days and missing punches never cut salary.']);
 ACG_LOG.push(['2026-12', 'Attendance review always hides: today until the shift has ended, Fridays and Calendar holidays, exited people, people on vacation or approved leave, and a new joiner before his first punch. Late is hidden for the departments ticked in Settings (Office).']);
+ACG_LOG.push(['2026-12', 'Polyspin balance now counts from 1 Jan 2026 using the attendance data of the year.']);
 ACG_LOG.push(['2026-12', 'Compensatory leave (Polyspin): Balance = Brought forward + Fridays and holidays worked - days not worked. The balance is carried forward every month. No absent while the balance is zero or more.']);
 const ACG = { open: null };
 const acgE = (x) => acEsc(x == null ? '' : x);
@@ -28508,7 +28509,7 @@ function acgHtml(){
     <div class="acgF">Earned = Fridays and holidays he worked &nbsp;|&nbsp; Taken = days he did not come &nbsp;|&nbsp; Balance = Brought forward + Earned - Taken</div>
     <ul><li>Balance plus or zero: <b>no absent</b>. The days he did not come are taken from his balance.</li>
     <li>Balance minus: only the missing days are shown absent.</li>
-    <li>The balance is <b>carried forward</b> month after month, from 26 Nov 2026. Balance = Brought forward + Earned - Taken. A plus balance goes to the next month; a minus is shown as absent that month and is not carried.</li><li>The summary table above the Absent list shows Brought forward, Earned, Taken, Balance and the reason for each person.</li></ul>`));
+    <li>The balance is <b>carried forward</b> month after month, from 1 Jan 2026 (the attendance data of the year is used; a day with no data and the days before his first punch are not counted, and an old shortage is not carried as debt). Balance = Brought forward + Earned - Taken. A plus balance goes to the next month; a minus is shown as absent that month and is not carried.</li><li>The summary table above the Absent list shows Brought forward, Earned, Taken, Balance and the reason for each person.</li></ul>`));
   // 13
   b.push(acgSection(14, 'Rule history', `<p>When a rule inside the app is added or changed, one line is written here.</p>${acgTbl([['Month'], ['Rule']], ACG_LOG.slice().reverse().map(x => [acgE(x[0]), acgE(x[1])]))}`));
   const now = new Date(), stamp = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -35634,6 +35635,7 @@ function atFin(w, d, r){
   else { const tt = atTT(w), set = atShiftOn(w, d) || 'Day', rule = tt[set === 'Night' ? 'night' : 'day'], st = atMin(rule.start); en = atMin(rule.end); if(en <= st) en += 1440; }
   return Date.now() >= new Date(d + 'T00:00:00').getTime() + en * 60000;
 }
+const AT_COMP_FROM = '2026-01-01';   // Polyspin compensatory leave balance starts here
 function atMonthData(){
   const t = atToday(), to = AT.cyc.to > t ? t : AT.cyc.to, days = [], f0 = AT.cyc.from > atFrom() ? AT.cyc.from : atFrom();
   for(let d = f0; d <= to; d = atAdd(d, 1)) days.push(d);
@@ -35660,16 +35662,16 @@ function atMonthData(){
     // Absent is shown only for the days that are more than the days earned.
     let comp = null, compD = [], abs2 = abs, absD2 = absD;
     if(atRvsHas((AT.rvs || AT_RVS_DEF).comp, o.w)){
-      // brought forward: the balance of the earlier months (from the first counted day); an earlier shortage was already decided then
+      // brought forward: the balance of the earlier months, from 1 Jan 2026
       let open = 0;
       if(carry){
-        let eP = 0, uP = 0; const jd0 = o.w && o.w.u && o.w.u.profile && o.w.u.profile.joiningDate, firstAll = Object.keys(S.days).sort()[0], newP = !!(jd0 && jd0 >= carry);
+        // running balance from 1 Jan 2026: a Friday/holiday worked adds a day, a day not worked uses one; it never goes below zero (an old shortage is not carried as debt)
+        const firstAll = Object.keys(S.days).sort()[0];
         for(let d = carry; d < AT.cyc.from; d = atAdd(d, 1)){
-          if(!atEmployed(o.w, d) || (newP && firstAll && d < firstAll)) continue;
-          if(atHol(d)){ if(S.days[d]) eP++; continue; }
-          if(!S.days[d] && !atVacOn(o.w, d)) uP++;
+          if(!atEmployed(o.w, d) || !firstAll || d < firstAll || !Object.keys(atP(d)).length) continue;   // before his first punch, or a day with no data at all
+          if(atHol(d)){ if(S.days[d]) open++; continue; }
+          if(!S.days[d] && !atVacOn(o.w, d) && open > 0) open--;
         }
-        open = Math.max(0, eP - uP);
       }
       const need = Math.max(0, abs - hol - open); comp = { open, earned: hol, used: abs, bal: open + hol - abs, covered: abs - need };
       compD = absD.slice(0, abs - need); absD2 = absD.slice(abs - need); abs2 = need;
@@ -35695,7 +35697,7 @@ async function atSalaryNums0(from, to){
     AT.hist = await window.__db.getConfigObject('attShifts', null); if(AT.hist && !AT.hist.h) AT.hist = null;
     AT.tab = 'month'; AT.cyc = { from, to }; await atLoadVac();
     const r = atRange(); await atLoadDays(r[0], r[1], false);
-    if(((AT.rvs || AT_RVS_DEF).comp || []).length && from > atFrom()){ await atLoadDays(atAdd(atFrom(), -4), atAdd(from, -1), false); AT.carry = atFrom(); }   // Polyspin balance is carried forward from the first counted day
+    if(((AT.rvs || AT_RVS_DEF).comp || []).length && from > atFrom()){ await atLoadDays(atAdd(AT_COMP_FROM, -4), atAdd(from, -1), false); AT.carry = AT_COMP_FROM; }   // Polyspin balance is counted from 1 Jan 2026 and carried forward
     const out = {}; atMonthData().people.forEach(p => { out[String(p.w.id)] = { pr: p.present + p.holW, ab: p.absent, vac: p.vac, late: p.late, absD: p.absD, lateD: p.lateD, missD: p.missD, earlyD: p.earlyD, comp: p.comp, compD: p.compD }; });
     return out;
   }finally{ AT.cyc = keep.cyc; AT.tab = keep.tab; AT.carry = ''; }
