@@ -37738,9 +37738,9 @@ const TERMS = ['Delivered to factory', 'Ex-works (EXW)', 'FOB', 'CFR', 'CIF', 'O
 const tOf = (ms) => { const x = new Date(ms); return String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); };
 const ym = (d) => String(d).slice(0, 7);
 const ic = (n, s) => (typeof sxIc === 'function' ? sxIc(n, s) : '');
-const TABS = [['over', 'Overview'], ['waste', 'Waste'], ['ord', 'Orders'], ['sup', 'Suppliers'], ['fin', 'Finished yarn'], ['hist', 'History']];
+const TABS = [['over', 'Overview'], ['raw', 'Raw material'], ['waste', 'Waste'], ['ord', 'Orders'], ['sup', 'Suppliers'], ['fin', 'Finished yarn'], ['hist', 'History']];
 const DEFCFG = () => ({ mach: Array.from({ length: NM }, (_, i) => 'Machine ' + (i + 1)), rate: { pp: [0, 0, 0, 0, 0], mb: [0, 0, 0, 0, 0], oil: [0, 0, 0, 0, 0] }, trig: { pp: 30, mb: 30, oil: 90 }, warn: 15, pf: ['Colour', 'Colour code', 'Denier', 'Knots', 'Details'] });
-const S = { tab: 'over', cfg: DEFCFG(), bal: {}, ords: [], sups: [], prods: [], logs: [], month: '', got: {}, unsub: [], lunsub: null, pg: 0, form: null, sheet: null, draft: null, open: false, tf: '' };
+const S = { tab: 'over', cfg: DEFCFG(), bal: {}, ords: [], sups: [], prods: [], cols: [], logs: [], month: '', got: {}, unsub: [], lunsub: null, pg: 0, form: null, sheet: null, draft: null, open: false, tf: '' };
 
 /* ---------- numbers ---------- */
 const cfgOf = () => { const c = Object.assign(DEFCFG(), S.cfg || {}); c.rate = Object.assign(DEFCFG().rate, c.rate || {}); c.trig = Object.assign(DEFCFG().trig, c.trig || {}); if(!Array.isArray(c.pf) || !c.pf.length) c.pf = DEFCFG().pf; return c; };
@@ -37748,31 +37748,53 @@ const rateOf = (c, k, i) => num(((c.rate || {})[k] || [])[i]);
 function runNow(b){ const r = (b.run || []); const a = []; for(let i = 0; i < NM; i++) a.push(!!r[i]); return a; }
 function perDay(k, b, c, all){ let s = 0; runNow(b).forEach((on, i) => { if(on || all) s += rateOf(c, k, i); }); return s; }
 function accrue(b, c, now){
-  b.bal = b.bal || {}; const dt = Math.max(0, (now - (b.at || now)) / dayMs);
-  MATS.forEach(([k]) => { if(b.bal[k] != null) b.bal[k] = r2(Math.max(0, b.bal[k] - perDay(k, b, c) * dt)); });
+  b.bal = b.bal || {}; b.mbc = b.mbc || {}; const dt = Math.max(0, (now - (b.at || now)) / dayMs);
+  MATS.forEach(([k]) => { if(k !== 'mb' && b.bal[k] != null) b.bal[k] = r2(Math.max(0, b.bal[k] - perDay(k, b, c) * dt)); });
+  const mc = b.mcol || {}; runNow(b).forEach((on, i) => { const id = mc[i]; if(on && id && b.mbc[id] != null) b.mbc[id] = r2(Math.max(0, b.mbc[id] - rateOf(c, 'mb', i) * dt)); });
   b.at = now;
 }
-function live(k){ const b = S.bal || {}; if(!b.bal || b.bal[k] == null) return null; const dt = Math.max(0, (Date.now() - (b.at || Date.now())) / dayMs); return Math.max(0, b.bal[k] - perDay(k, b, cfgOf()) * dt); }
-function info(k){
-  const c = cfgOf(), st = live(k), b = S.bal || {};
-  const open = S.ords.filter(o => o.mat === k && o.status === 'ordered').sort((a, x) => String(a.eta || 'z').localeCompare(String(x.eta || 'z')));
-  if(st == null) return { st: null, days: null, pd: 0, trig: num(c.trig[k]), open, cls: 'wait', txt: 'No count yet' };
-  let pd = perDay(k, b, c), est = false; if(pd <= 0){ pd = perDay(k, b, c, true); est = true; }
-  const days = pd > 0 ? st / pd : null, trig = num(c.trig[k]), warn = num(c.warn);
+const dtNow = () => Math.max(0, (Date.now() - ((S.bal || {}).at || Date.now())) / dayMs);
+function colUse(id){ const b = S.bal || {}, mc = b.mcol || {}; let s = 0; runNow(b).forEach((on, i) => { if(on && mc[i] === id) s += rateOf(cfgOf(), 'mb', i); }); return s; }
+function liveCol(id){ const b = S.bal || {}; if(!b.mbc || b.mbc[id] == null) return null; return Math.max(0, b.mbc[id] - colUse(id) * dtNow()); }
+function live(k){
+  const b = S.bal || {};
+  if(k === 'mb'){ let t = 0, any = false; S.cols.forEach(c => { const v = liveCol(c.docId); if(v != null){ t += v; any = true; } }); return any ? t : null; }
+  if(!b.bal || b.bal[k] == null) return null; return Math.max(0, b.bal[k] - perDay(k, b, cfgOf()) * dtNow());
+}
+const cLabel = (c) => c ? String(c.name || '') + (c.code ? ' · ' + c.code : '') : '';
+function classify(days, trig, warn, open){
   let cls = 'ok', txt = 'Stock is fine';
-  if(days == null){ cls = 'wait'; txt = 'Set the use per day'; }
+  if(days == null){ cls = 'wait'; txt = 'Not used now'; }
   else if(days <= trig){ cls = 'bad'; txt = 'Order now'; }
   else if(days <= trig + warn){ cls = 'warn'; txt = 'Order soon'; }
   const late = open.length && open[0].eta && open[0].eta < today();
   if(open.length && (cls === 'bad' || cls === 'warn')){ cls = late ? 'bad' : 'wait'; txt = late ? 'Ordered, late' : 'On order'; }
-  return { st, days, pd, est, cls, txt, trig, open, orderIn: days == null ? null : Math.max(0, Math.floor(days - trig)) };
+  return { cls, txt };
+}
+function colInfo(cl){
+  const c = cfgOf(), st = liveCol(cl.docId), use = colUse(cl.docId), nm = String(cl.name || '').toLowerCase();
+  const open = S.ords.filter(o => o.mat === 'mb' && o.status === 'ordered' && String(o.col || '').toLowerCase().indexOf(nm) >= 0 && nm).sort((a, x) => String(a.eta || 'z').localeCompare(String(x.eta || 'z')));
+  if(st == null) return { st: null, use, days: null, open, cls: 'wait', txt: 'No count yet' };
+  const days = use > 0 ? st / use : null, r = classify(days, num(c.trig.mb), num(c.warn), open);
+  return { st, use, days, open, cls: r.cls, txt: r.txt };
+}
+function info(k){
+  const c = cfgOf(), st = live(k), b = S.bal || {};
+  const open = S.ords.filter(o => o.mat === k && o.status === 'ordered').sort((a, x) => String(a.eta || 'z').localeCompare(String(x.eta || 'z')));
+  const trig = num(c.trig[k]), warn = num(c.warn);
+  if(st == null) return { st: null, days: null, pd: 0, trig, open, cls: 'wait', txt: 'No count yet' };
+  let pd = perDay(k, b, c), est = false, days = null, wcol = '';
+  if(k === 'mb'){ S.cols.forEach(cl => { const i = colInfo(cl); if(i.days != null && (days == null || i.days < days)){ days = i.days; wcol = cLabel(cl); } }); }
+  else { if(pd <= 0){ pd = perDay(k, b, c, true); est = true; } days = pd > 0 ? st / pd : null; }
+  const r = classify(days, trig, warn, open); if(r.cls === 'wait' && days == null && k !== 'mb') r.txt = 'Set the use per day';
+  return { st, days, pd, est, cls: r.cls, txt: r.txt, trig, open, wcol, orderIn: days == null ? null : Math.max(0, Math.floor(days - trig)) };
 }
 const pLabel = (p) => { const c = cfgOf(), a = (p && p.a) || {}, v = c.pf.slice(0, 4).map(f => String(a[f] || '').trim()).filter(Boolean); return v.length ? v.join(' · ') : 'Product'; };
 const finOf = (id) => num(((S.bal || {}).fin || {})[id]);
 
 /* ---------- database ---------- */
 const db = () => window.__db;
-const applyBal = (fn) => db().bzUpdate('psk_bal', 'psk_bal', (cur) => { const b = JSON.parse(JSON.stringify(cur || {})); b.bal = b.bal || {}; b.fin = b.fin || {}; if(!b.run) b.run = [0, 0, 0, 0, 0]; if(!b.runAt) b.runAt = []; accrue(b, cfgOf(), Date.now()); fn(b); return b; });
+const applyBal = (fn) => db().bzUpdate('psk_bal', 'psk_bal', (cur) => { const b = JSON.parse(JSON.stringify(cur || {})); b.bal = b.bal || {}; b.fin = b.fin || {}; if(!b.run) b.run = [0, 0, 0, 0, 0]; if(!b.runAt) b.runAt = []; if(!b.mbc) b.mbc = {}; if(!b.mcol) b.mcol = {}; accrue(b, cfgOf(), Date.now()); fn(b); return b; });
 const addLog = (e) => { const o = Object.assign({ at: Date.now(), by: me(), d: today() }, e); Object.keys(o).forEach(k => { if(o[k] === undefined) delete o[k]; }); return db().bzSet('psk_l_' + uid(), 'psk_l_' + ym(o.d), o); };
 function watchAll(){
   if(S.unsub.length || !db() || !db().bzWatch) return;
@@ -37782,6 +37804,7 @@ function watchAll(){
   w('psk_ord', 'ord', (r) => { S.ords = r; });
   w('psk_sup', 'sup', (r) => { S.sups = r; });
   w('psk_prod', 'prod', (r) => { S.prods = r; });
+  w('psk_mbc', 'mbc', (r) => { S.cols = r; });
   watchMonth(S.month || ym(today()));
 }
 function watchMonth(m){
@@ -37801,7 +37824,7 @@ function mount(){
   s.innerHTML = `<div class="eyebrow">Polyspin</div><h1>Polyspin Stock</h1><p class="sub">Raw materials, machines, waste, orders, suppliers and finished yarn in one place.</p><div class="sxTop" id="pskTop"></div><div class="hrTabs" id="pskTabs"></div><div id="pskBody"><div class="hrEmpty">Loading&hellip;</div></div>`;
   const ref = $('screen-mystatus'); (ref && ref.parentNode ? ref.parentNode : document.body).appendChild(s);
   const st = document.createElement('style'); st.textContent = `
-  #pskTop{ justify-content:flex-end; } #pskTabs{ margin-bottom:6px; }
+  #pskTop{ justify-content:flex-end; } #screen-psk .sxGrid{ grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); } #pskTabs{ margin-bottom:6px; }
   #screen-psk [data-psk=tab] .sxTile, #screen-psk .pskGo{ cursor:pointer; }
   .pskAl{ display:flex; flex-direction:column; gap:6px; margin:12px 0 4px; }
   .pskAlr{ display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:12px; font-size:12.5px; background:var(--panel-2); color:var(--text-strong); }
@@ -37832,35 +37855,48 @@ function pager(n){
   return { a, b, html: n > per ? `<div class="mpPg"><span>${a + 1} to ${Math.min(b, n)} of ${n}</span><span class="mpPb"><button type="button" class="pcBtnSoft sm" data-psk="pg" data-v="-1" ${S.pg <= 0 ? 'disabled' : ''}>Previous</button><b>${S.pg + 1} / ${pages}</b><button type="button" class="pcBtnSoft sm" data-psk="pg" data-v="1" ${S.pg >= pages - 1 ? 'disabled' : ''}>Next</button></span></div>` : '' };
 }
 const monthIn = () => `<div class="sxTop"><span class="pskQ">Month</span><input type="month" class="sxPs" data-psk="month" value="${E(S.month)}" style="width:auto"></div>`;
-const UPD = { over: 'Update', hist: 'Update', waste: 'Add waste', ord: 'New order', sup: 'New supplier', fin: 'Update' };
+const UPD = { raw: 'Update', waste: 'Add waste', ord: 'New order', sup: 'New supplier', fin: 'Update' };
 function render(){
   const top = $('pskTop'), tabs = $('pskTabs'), body = $('pskBody'); if(!tabs || !body) return;
   const adm = isAdmin();
   top.innerHTML = `${adm ? `<button type="button" class="iconBtn" data-psk="tab" data-v="set" title="Settings for this page" aria-label="Settings for this page">${ic('cog', 15)}</button>` : ''}${UPD[S.tab] ? `<button type="button" class="pcBtnMain sm" data-psk="update">${ic('plus', 14)}<span class="sxAddL">${UPD[S.tab]}</span></button>` : ''}`;
   tabs.style.display = S.tab === 'set' ? 'none' : '';
   tabs.innerHTML = TABS.map(t => `<button type="button" data-psk="tab" data-v="${t[0]}" class="${S.tab === t[0] ? 'active' : ''}"><span class="hrLbl">${E(t[1])}</span></button>`).join('');
-  if(!['cfg', 'bal', 'ord', 'sup', 'prod', 'log'].every(k => S.got[k])){ body.innerHTML = '<div class="hrEmpty">Loading&hellip;</div>'; return; }
+  if(!['cfg', 'bal', 'ord', 'sup', 'prod', 'mbc', 'log'].every(k => S.got[k])){ body.innerHTML = '<div class="hrEmpty">Loading&hellip;</div>'; return; }
   let h = '';
-  try{ h = ({ over: vOver, waste: vWaste, ord: vOrd, sup: vSup, fin: vFin, hist: vHist, set: vSet }[S.tab] || vOver)(); }catch(e){ console.error(e); h = '<div class="hrEmpty">Something went wrong. Please reload.</div>'; }
+  try{ h = ({ over: vOver, raw: vRaw, waste: vWaste, ord: vOrd, sup: vSup, fin: vFin, hist: vHist, set: vSet }[S.tab] || vOver)(); }catch(e){ console.error(e); h = '<div class="hrEmpty">Something went wrong. Please reload.</div>'; }
   body.innerHTML = h;
 }
 const card = (inner) => `<div class="card sxCard">${inner}</div>`;
 const T = (tab, tile) => `<div data-psk="tab" data-v="${tab}" style="display:contents">${tile}</div>`;
 
 /* ---------- overview ---------- */
+function alertsHtml(){
+  const al = MATS.filter(([k]) => { const i = info(k); return i.cls === 'bad' || i.cls === 'warn'; });
+  if(!al.length) return '';
+  return `<div class="pskAl">${al.map(([k]) => { const i = info(k); return `<div class="pskAlr ${i.cls}">${ic('warn', 16)}<span><b>${MN[k]}${i.wcol ? ' (' + E(i.wcol) + ')' : ''}</b>: ${i.cls === 'bad' ? 'order now' : 'order in about ' + i.orderIn + ' days'}. Stock lasts about ${Math.floor(i.days)} days. It should be ordered when it lasts ${i.trig} days.</span></div>`; }).join('')}</div>`;
+}
 function vOver(){
-  const c = cfgOf(), run = runNow(S.bal || {}), at = (S.bal || {}).runAt || [], n = run.filter(Boolean).length;
-  const I = {}; MATS.forEach(([k]) => { I[k] = info(k); });
-  const al = MATS.filter(([k]) => I[k].cls === 'bad' || I[k].cls === 'warn');
-  let h = '';
-  if(al.length) h += `<div class="pskAl">${al.map(([k]) => `<div class="pskAlr ${I[k].cls}">${ic('warn', 16)}<span><b>${MN[k]}</b>: ${I[k].cls === 'bad' ? 'order now' : 'order in about ' + I[k].orderIn + ' days'}. Stock lasts about ${Math.floor(I[k].days)} days. It should be ordered when it lasts ${I[k].trig} days.</span></div>`).join('')}</div>`;
-  h += sxHead('Raw material') + card(`<div class="sxGrid">${MATS.map(([k]) => { const i = I[k]; return T('over', sxTile(MN[k], i.st == null ? '&mdash;' : f1(i.st) + '<small> kg</small>', i.st == null ? 'Press Update, then Count' : (i.days == null ? i.txt : i.txt + ' · ' + Math.floor(i.days) + ' days left'), '', TIC[k], i.cls === 'bad' ? 'red' : i.cls === 'warn' ? 'amber' : TONE[k])); }).join('')}</div>`);
-  const rows = MATS.map(([k, nm]) => { const i = I[k]; return [`<b>${nm}</b>`, i.pd > 0 && !i.est ? f1(i.pd) : '<span class="sxSm2">' + (i.pd > 0 ? f1(i.pd) + ' (all run)' : '-') + '</span>', i.st == null ? '<span class="sxSm2">-</span>' : `<b>${f1(i.st)}</b>`, i.days == null ? '<span class="sxSm2">-</span>' : Math.floor(i.days), tag(i.cls === 'bad' ? 'out' : i.cls === 'warn' ? 'open' : 'in', i.txt) + (i.open.length ? ` <span class="sxSm2">arrives ${i.open[0].eta ? fmtDate(i.open[0].eta) : 'not set'}</span>` : '')]; });
-  h += sxHead('In store', 'Counted by the app') + card(sxTbl([['Material', '', 'k'], ['Use per day kg', '', 'r'], ['In stock kg', '', 'r'], ['Days left', '', 'r'], ['Status', '']], rows, null, ''));
-  h += sxHead('Machines', n + ' of ' + NM + ' running') + card(`<div class="pskM">${c.mach.slice(0, NM).map((nm, i) => `<div class="pskMc ${run[i] ? 'on' : ''}"><span class="pskMn">${E(nm)}</span>${run[i] ? tag('in', 'Running') : tag('pskOff', 'Stopped')}<span class="pskSub">${at[i] ? 'Since ' + fmtDate(dateToStr(new Date(at[i]))) + ' ' + tOf(at[i]) : 'Not set yet'}</span>${btn('mach', run[i] ? 'Stop' : 'Start', `data-i="${i}"`, !run[i])}</div>`).join('')}</div><div class="pskRow">${btn('machall', 'All running', 'data-v="1"')}${btn('machall', 'All stopped', 'data-v="0"')}<span class="pskQ">Press Start or Stop when a machine changes, so the stock stays correct.</span></div>`);
+  const c = cfgOf(), run = runNow(S.bal || {}), at = (S.bal || {}).runAt || [], mc = (S.bal || {}).mcol || {}, n = run.filter(Boolean).length;
+  let h = alertsHtml();
   const w = S.month === ym(today()) ? S.logs.filter(e => e.t === 'waste').reduce((a, e) => a + num(e.qty), 0) : 0;
   const fin = Object.keys((S.bal || {}).fin || {}).reduce((a, p) => a + num(S.bal.fin[p]), 0), onO = S.ords.filter(o => o.status === 'ordered').length;
-  h += sxHead('Other') + card(`<div class="sxGrid">${T('fin', sxTile('Finished yarn', f1(fin) + '<small> kg</small>', S.prods.length + ' products', '', 'pack', 'green'))}${T('waste', sxTile('Waste this month', f1(w) + '<small> kg</small>', 'Yarn and material', '', 'warn', 'amber'))}${T('ord', sxTile('Orders on the way', String(onO), 'To suppliers', '', 'req', 'blue'))}</div>`);
+  const rt = (k) => { const i = info(k); return T('raw', sxTile(MN[k], i.st == null ? '&mdash;' : f1(i.st) + '<small> kg</small>', i.st == null ? 'No count yet' : (i.days == null ? i.txt : i.txt + ' · ' + Math.floor(i.days) + ' days'), '', TIC[k], i.cls === 'bad' ? 'red' : i.cls === 'warn' ? 'amber' : TONE[k])); };
+  h += sxHead('Summary', 'Tap a box to open it') + card(`<div class="sxGrid">${rt('pp')}${rt('mb')}${rt('oil')}${T('fin', sxTile('Finished yarn', f1(fin) + '<small> kg</small>', S.prods.length + ' products', '', 'pack', 'green'))}${T('waste', sxTile('Waste this month', f1(w) + '<small> kg</small>', 'Yarn and material', '', 'warn', 'amber'))}${T('ord', sxTile('Orders on the way', String(onO), 'To suppliers', '', 'req', 'blue'))}</div>`);
+  h += sxHead('Machines', n + ' of ' + NM + ' running') + card(`<div class="pskM">${c.mach.slice(0, NM).map((nm, i) => { const cl = S.cols.find(x => x.docId === mc[i]); return `<div class="pskMc ${run[i] ? 'on' : ''}"><span class="pskMn">${E(nm)}</span>${run[i] ? tag('in', 'Running') : tag('pskOff', 'Stopped')}<span class="pskSub">${at[i] ? 'Since ' + fmtDate(dateToStr(new Date(at[i]))) + ' ' + tOf(at[i]) : 'Not set yet'}${run[i] && cl ? '<br>Colour: ' + E(cLabel(cl)) : ''}</span>${btn('mach', run[i] ? 'Stop' : 'Start', `data-i="${i}"`, !run[i])}${run[i] && S.cols.length ? btn('mcol', 'Colour', `data-i="${i}"`) : ''}</div>`; }).join('')}</div><div class="pskRow">${btn('machall', 'All running', 'data-v="1"')}${btn('machall', 'All stopped', 'data-v="0"')}<span class="pskQ">Press Start or Stop when a machine changes, and choose the Masterbatch colour it runs, so the stock stays correct.</span></div>`);
+  return h;
+}
+function vRaw(){
+  const I = {}; MATS.forEach(([k]) => { I[k] = info(k); });
+  let h = alertsHtml();
+  const rt = (k) => { const i = I[k]; return sxTile(MN[k], i.st == null ? '&mdash;' : f1(i.st) + '<small> kg</small>', i.st == null ? 'No count yet' : (i.days == null ? i.txt : i.txt + ' · ' + Math.floor(i.days) + ' days'), '', TIC[k], i.cls === 'bad' ? 'red' : i.cls === 'warn' ? 'amber' : TONE[k]); };
+  h += sxHead('Raw material in store', 'Counted by the app') + card(`<div class="sxGrid">${rt('pp')}${rt('mb')}${rt('oil')}</div>`);
+  const row = (k) => { const i = I[k]; return [`<b>${MN[k]}</b>`, i.pd > 0 ? f1(i.pd) + (i.est ? ' <span class="sxSm2">if all run</span>' : '') : '<span class="sxSm2">-</span>', i.st == null ? '<span class="sxSm2">-</span>' : `<b>${f1(i.st)}</b>`, i.days == null ? '<span class="sxSm2">-</span>' : Math.floor(i.days), tag(i.cls === 'bad' ? 'out' : i.cls === 'warn' ? 'open' : 'in', i.txt) + (i.open.length ? ` <span class="sxSm2">arrives ${i.open[0].eta ? fmtDate(i.open[0].eta) : 'not set'}</span>` : '')]; };
+  h += sxHead('PP Chip and Oil') + card(sxTbl([['Material', '', 'k'], ['Use per day kg', '', 'r'], ['In stock kg', '', 'r'], ['Days left', '', 'r'], ['Status', '']], [row('pp'), row('oil')], null, ''));
+  const CL = S.cols.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))), tot = CL.reduce((a, cl) => a + (liveCol(cl.docId) || 0), 0);
+  const rows = CL.map(cl => { const i = colInfo(cl); return [`<b>${E(cl.name)}</b>`, E(cl.code || ''), i.st == null ? '<span class="sxSm2">-</span>' : `<b>${f1(i.st)}</b>`, i.use > 0 ? f1(i.use) : '<span class="sxSm2">-</span>', i.days == null ? '<span class="sxSm2">-</span>' : Math.floor(i.days), tag(i.cls === 'bad' ? 'out' : i.cls === 'warn' ? 'open' : 'in', i.txt)]; });
+  h += sxHead('Masterbatch by colour', 'Each colour has its own stock') + card(sxTbl([['Colour', '', 'k'], ['Code', ''], ['In stock kg', '', 'r'], ['Use per day kg', '', 'r'], ['Days left', '', 'r'], ['Status', '']], rows, ['<b>Total</b>', '', `<b>${f1(tot)}</b>`, '', '', ''], 'No colour yet. Press Update, choose IN and write the first colour.'));
+  h += monthIn() + sxHead('History', 'Raw material') + logRows(S.logs.filter(e => /^(in|out|count)$/.test(e.t)));
   return h;
 }
 
@@ -37869,9 +37905,9 @@ function logRows(list, empty){
   const n = list.length, P = pager(n);
   const cols = [['When', ''], ['Type', '', 'a'], ['Item', '', 'k'], ['Kg', '', 'r'], ['Details', ''], ['By', '']];
   const rows = list.slice(P.a, P.b).map(e => {
-    const item = e.t === 'mach' ? E(cfgOf().mach[e.i] || 'Machine ' + (e.i + 1)) : e.t === 'waste' ? E(e.wt || '') : /^fin/.test(e.t) ? E(e.pl || '') : E(MN[e.mat] || '');
+    const item = e.t === 'mach' ? E(cfgOf().mach[e.i] || 'Machine ' + (e.i + 1)) : e.t === 'waste' ? E(e.wt || '') : /^fin/.test(e.t) ? E(e.pl || '') : E(MN[e.mat] || '') + (e.pl ? ' · ' + E(e.pl) : '');
     const ty = { in: ['in', 'IN'], out: ['out', 'OUT'], count: ['open', 'COUNT'], waste: ['out', 'WASTE'], fin_in: ['in', 'IN'], fin_out: ['out', 'OUT'], fin_count: ['open', 'COUNT'] }[e.t] || (e.on ? ['in', 'START'] : ['out', 'STOP']);
-    const det = [e.sup ? 'From ' + E(e.sup) : '', e.to ? 'To ' + E(e.to) : '', (e.t === 'count' || e.t === 'fin_count') && e.was != null ? 'App had ' + f1(e.was) : '', E(e.note || '')].filter(Boolean).join(' · ');
+    const det = [e.t === 'mach' && e.pl ? 'Colour ' + E(e.pl) : '', e.sup ? 'From ' + E(e.sup) : '', e.to ? 'To ' + E(e.to) : '', (e.t === 'count' || e.t === 'fin_count') && e.was != null ? 'App had ' + f1(e.was) : '', E(e.note || '')].filter(Boolean).join(' · ');
     return [`${fmtDate(e.d)} <span class="sxSm2">${tOf(e.at)}</span>`, tag(ty[0], ty[1]), item, e.t === 'mach' ? '' : `<b>${f1(e.qty)}</b>`, `<span class="sxSm2">${det}</span>`, `<span class="sxSm2">${E(e.by || '')}</span>`];
   });
   return card(sxTbl(cols, rows, null, empty || 'Nothing recorded for this month.') + P.html);
@@ -37901,7 +37937,7 @@ function vFin(){
 /* ---------- orders and suppliers ---------- */
 function vOrd(){
   const O = S.ords.slice().sort((a, b) => String(b.d).localeCompare(String(a.d))), P = pager(O.length);
-  const rows = O.slice(P.a, P.b).map(o => [fmtDate(o.d), `<span class="pskLink" data-psk="ordopen" data-id="${E(o.docId)}">${E(o.supName || '')}</span>`, E(MN[o.mat] || ''), `<b>${f1(o.qty)}</b>`, o.price ? E(o.cur || '') + ' ' + E(o.price) : '', o.status === 'received' ? fmtDate(o.recv) : (o.eta ? fmtDate(o.eta) : ''), o.status === 'received' ? tag('in', 'Received') : o.status === 'cancelled' ? tag('pskOff', 'Cancelled') : tag(o.eta && o.eta < today() ? 'out' : 'open', o.eta && o.eta < today() ? 'Late' : 'On the way')]);
+  const rows = O.slice(P.a, P.b).map(o => [fmtDate(o.d), `<span class="pskLink" data-psk="ordopen" data-id="${E(o.docId)}">${E(o.supName || '')}</span>`, E(MN[o.mat] || '') + (o.col ? ' · ' + E(o.col) : ''), `<b>${f1(o.qty)}</b>`, o.price ? E(o.cur || '') + ' ' + E(o.price) : '', o.status === 'received' ? fmtDate(o.recv) : (o.eta ? fmtDate(o.eta) : ''), o.status === 'received' ? tag('in', 'Received') : o.status === 'cancelled' ? tag('pskOff', 'Cancelled') : tag(o.eta && o.eta < today() ? 'out' : 'open', o.eta && o.eta < today() ? 'Late' : 'On the way')]);
   return sxHead('Orders to suppliers', 'Press Received when the goods arrive, the stock is added by itself') + card(sxTbl([['Date', ''], ['Supplier', '', 'k'], ['Material', ''], ['Kg', '', 'r'], ['Price per kg', ''], ['Arrives', ''], ['Status', '']], rows, null, 'No orders yet. Press New order.') + P.html);
 }
 const SEED = [
@@ -37922,7 +37958,9 @@ function vSup(){
   const L = S.sups.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
   let h = '';
   if(isAdmin() && SEED.some(x => !S.sups.some(s => s.name === x.name))) h += `<div class="sxTop">${btn('seed', 'Add suggested suppliers', '')}<span class="pskQ">11 suppliers from your customers and suppliers register.</span></div>`;
-  const rows = L.map(s => { const t = supStats(s), c0 = (s.contacts || [])[0] || {}; return [`<span class="pskLink" data-psk="supopen" data-id="${E(s.docId)}">${E(s.name)}</span>`, (s.mats || []).map(m => E(MN[m])).join(', '), E(s.country || ''), E(s.way || ''), E(c0.name || '') + (c0.phone ? ` <span class="sxSm2">${E(c0.phone)}</span>` : ''), t.n, f1(t.kg), t.last ? fmtDate(t.last) : '']; });
+  const row = (s) => { const t = supStats(s), c0 = (s.contacts || [])[0] || {}; return [`<span class="pskLink" data-psk="supopen" data-id="${E(s.docId)}">${E(s.name)}</span>`, (s.mats || []).map(m => E(MN[m])).join(', '), E(s.country || ''), E(s.way || ''), E(c0.name || '') + (c0.phone ? ` <span class="sxSm2">${E(c0.phone)}</span>` : ''), t.n, f1(t.kg), t.last ? fmtDate(t.last) : '']; };
+  const rows = [];
+  MATS.concat([['', 'Other']]).forEach(([k, nm]) => { const g = L.filter(s => ((s.mats || [])[0] || '') === k); if(g.length){ rows.push({ g: `<b>${E(nm)}</b> <span class="sxSm2">${g.length}</span>` }); g.forEach(s => rows.push(row(s))); } });
   return h + sxHead('Suppliers', 'Tap a name to see all details') + card(sxTbl([['Supplier', '', 'k'], ['Material', ''], ['Country', ''], ['We talk by', ''], ['Contact', ''], ['Orders', '', 'r'], ['Ordered kg', '', 'r'], ['Last order', '']], rows, null, 'No suppliers yet. Press New supplier.'));
 }
 
@@ -37963,7 +38001,8 @@ function openForm(k, pre){
 }
 function stockLine(){
   const F = S.form, v = F.v, k = F.k; let now = null, nm = '';
-  if(/^(in|out|count)$/.test(k)){ now = v.mat ? live(v.mat) : null; nm = MN[v.mat] || ''; } else if(/^fin_/.test(k) && v.prod && v.prod !== '__new'){ now = finOf(v.prod); nm = 'this product'; }
+  if(/^(in|out|count)$/.test(k)){ if(v.mat === 'mb'){ now = v.col && v.col !== '__new' ? liveCol(v.col) : null; nm = 'this colour'; if(!v.col) return '<span id="pskLine"></span>'; } else { now = v.mat ? live(v.mat) : null; nm = MN[v.mat] || ''; } }
+  else if(/^fin_/.test(k) && v.prod && v.prod !== '__new'){ now = finOf(v.prod); nm = 'this product'; }
   if(now == null) return v.mat || v.prod ? `<span id="pskLine">No count yet for ${E(nm)}.</span>` : '<span id="pskLine"></span>';
   const q = num(v.qty), after = k === 'out' || k === 'fin_out' ? Math.max(0, now - q) : k === 'in' || k === 'fin_in' ? now + q : q;
   return `<span id="pskLine">In store now <b>${f1(now)}</b> kg${v.qty !== undefined && v.qty !== '' ? ` &middot; After this <b>${f1(after)}</b> kg${(k === 'out' || k === 'fin_out') && q > now ? ' (cannot go below zero)' : ''}` : ''}</span>`;
@@ -37973,9 +38012,11 @@ function formRender(){
   const mats = MATS.map(m => [m[0], m[1]]), prods = S.prods.map(p => [p.docId, pLabel(p)]).sort((a, x) => a[1].localeCompare(x[1]));
   const grp = RAWK.some(x => x[0] === k) ? RAWK : FINK.some(x => x[0] === k) ? FINK : null;
   if(grp) tabs = `<div class="hrTabs sxIO">${grp.map(x => `<button type="button" class="${k === x[0] ? 'active' : ''}" data-psk="fk" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
-  if(k === 'in') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Supplier', sel('sup', v.sup, S.sups.map(s => s.name), 'Not set')) + fld('Note', inp('note', v.note), 1); }
-  if(k === 'out') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note, 'text', 'Why it went out')); }
-  if(k === 'count') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + fld('Real stock now (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note)); }
+  const colB = () => v.mat !== 'mb' ? '' : fld('Colour', sel('col', v.col, S.cols.slice().sort((a, x) => String(a.name).localeCompare(String(x.name))).map(x => [x.docId, cLabel(x)]).concat(k === 'out' ? [] : [['__new', '+ New colour']]), 'Choose colour'), 1) + (v.col === '__new' ? fld('Colour name', inp('cn', v.cn)) + fld('Colour code', inp('cc', v.cc)) : '');
+  if(k === 'in') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + colB() + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Supplier', sel('sup', v.sup, S.sups.map(s => s.name), 'Not set')) + fld('Note', inp('note', v.note), 1); }
+  if(k === 'out') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + colB() + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note, 'text', 'Why it went out')); }
+  if(k === 'count') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + colB() + fld('Real stock now (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note)); }
+  if(k === 'mstart' || k === 'mcol') { t = (k === 'mstart' ? 'Start ' : 'Colour on ') + E(c.mach[v.i] || 'Machine'); b = fld('Masterbatch colour running', sel('col', v.col, S.cols.slice().sort((a, x) => String(a.name).localeCompare(String(x.name))).map(x => [x.docId, cLabel(x)]), 'Not set'), 1) + `<div class="sxNote" style="grid-column:1/-1">The Masterbatch used by this machine is taken from this colour.</div>`; }
   if(k === 'waste') { t = 'Add waste'; b = fld('Date', inp('d', v.d, 'date')) + fld('Type', sel('wt', v.wt, WTYPES)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')); }
   if(/^fin_/.test(k)){
     t = 'Update finished yarn'; const isNew = v.prod === '__new';
@@ -37988,7 +38029,7 @@ function formRender(){
   if(grp && !/^fin_in$/.test(k) || (k === 'fin_in' && v.prod && v.prod !== '__new')) b += `<div class="sxNote" style="grid-column:1/-1">${stockLine()}</div>`;
   if(k === 'ord') {
     t = F.id ? 'Order' : 'New order';
-    b = fld('Supplier', sel('sup', v.sup, supOpts(), 'Choose supplier'), 1) + fld('Material', sel('mat', v.mat, mats, 'Choose')) + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Price per kg', inp('price', v.price, 'number')) + fld('Currency', sel('cur', v.cur, ['USD', 'SAR', 'EUR'])) + fld('Order date', inp('d', v.d, 'date')) + fld('Expected arrival', inp('eta', v.eta, 'date')) + fld('Note', inp('note', v.note), 1);
+    b = fld('Supplier', sel('sup', v.sup, supOpts(), 'Choose supplier'), 1) + fld('Material', sel('mat', v.mat, mats, 'Choose')) + (v.mat === 'mb' ? fld('Colour', inp('col', v.col, 'text', 'Colour name or code')) : '') + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Price per kg', inp('price', v.price, 'number')) + fld('Currency', sel('cur', v.cur, ['USD', 'SAR', 'EUR'])) + fld('Order date', inp('d', v.d, 'date')) + fld('Expected arrival', inp('eta', v.eta, 'date')) + fld('Note', inp('note', v.note), 1);
     if(F.id && v.status === 'received') b += `<div class="sxNote" style="grid-column:1/-1">Received ${fmtDate(v.recv)}: ${f1(v.rq)} kg were added to the stock.</div>`;
   }
   if(k === 'recv') { t = 'Order received'; b = fld('Quantity received (kg)', inp('qty', v.qty, 'number')) + fld('Date received', inp('d', v.d, 'date')) + `<div class="sxNote" style="grid-column:1/-1">This adds the quantity to the ${E(MN[v.mat] || '')} stock.</div>`; }
@@ -38026,9 +38067,17 @@ async function save(){
   try{
     if(k === 'in' || k === 'out' || k === 'count'){
       if(need(!v.mat, 'Choose the material')) return; if(need(k !== 'count' && q <= 0, 'Write the quantity')) return; if(need(k === 'count' && String(v.qty || '') === '', 'Write the stock')) return;
+      let cid = '', clabel = '';
+      if(v.mat === 'mb'){
+        if(need(!v.col, 'Choose the colour')) return; cid = v.col;
+        if(cid === '__new'){ const nm = String(v.cn || '').trim(); if(need(!nm, 'Write the colour name')) return; const same = S.cols.find(x => String(x.name).toLowerCase() === nm.toLowerCase() && String(x.code || '').toLowerCase() === String(v.cc || '').trim().toLowerCase()); F.busy = 1; if(same) cid = same.docId; else { cid = 'psk_c_' + uid(); await db().bzSet(cid, 'psk_mbc', { name: nm, code: String(v.cc || '').trim(), created: Date.now(), by: me() }); clabel = cLabel({ name: nm, code: String(v.cc || '').trim() }); } }
+        if(!clabel){ const x = S.cols.find(y => y.docId === cid); clabel = cLabel(x) || (clabel); if(!clabel && v.cn) clabel = String(v.cn); }
+      }
       F.busy = 1; let was = null;
-      await applyBal((b) => { const m = v.mat; was = b.bal[m]; if(k === 'in') b.bal[m] = r2((b.bal[m] || 0) + q); else if(k === 'out') b.bal[m] = r2(Math.max(0, (b.bal[m] || 0) - q)); else b.bal[m] = r2(q); });
-      await addLog({ t: k, mat: v.mat, qty: q, d: v.d || today(), note: v.note || '', sup: v.sup || '', was: k === 'count' ? (was == null ? null : r2(was)) : undefined });
+      await applyBal((b) => { const m = v.mat, M = m === 'mb' ? b.mbc : b.bal, key = m === 'mb' ? cid : m; was = M[key]; if(k === 'in') M[key] = r2((M[key] || 0) + q); else if(k === 'out') M[key] = r2(Math.max(0, (M[key] || 0) - q)); else M[key] = r2(q); });
+      await addLog({ t: k, mat: v.mat, col: cid || undefined, pl: clabel || undefined, qty: q, d: v.d || today(), note: v.note || '', sup: v.sup || '', was: k === 'count' ? (was == null ? null : r2(was)) : undefined });
+    } else if(k === 'mstart' || k === 'mcol'){
+      F.busy = 1; await toggle(v.i, true, v.col || '', k === 'mcol');
     } else if(/^fin_/.test(k)){
       if(need(!v.prod, 'Choose the product')) return; if(need(k !== 'fin_count' && q <= 0, 'Write the quantity')) return; if(need(k === 'fin_count' && String(v.qty || '') === '', 'Write the stock')) return;
       let pid = v.prod, label = '';
@@ -38053,8 +38102,10 @@ async function save(){
     } else if(k === 'recv'){
       if(need(q <= 0, 'Write the quantity')) return; F.busy = 1; const o = S.ords.find(x => x.docId === F.id); if(!o || o.status !== 'ordered'){ toast('Already done'); closeSheet(); return; }
       await db().bzUpdate(F.id, 'psk_ord', (cur) => { if(cur.status !== 'ordered') throw new Error('done'); return Object.assign({}, cur, { status: 'received', recv: v.d || today(), rq: q }); });
-      await applyBal((b) => { b.bal[o.mat] = r2((b.bal[o.mat] || 0) + q); });
-      await addLog({ t: 'in', mat: o.mat, qty: q, d: v.d || today(), sup: o.supName || '', note: 'Order ' + fmtDate(o.d) });
+      let cid = '', clabel = '';
+      if(o.mat === 'mb'){ const nm = String(o.col || '').trim() || 'Not named'; const same = S.cols.find(x => String(x.name).toLowerCase() === nm.toLowerCase() || cLabel(x).toLowerCase() === nm.toLowerCase()); if(same){ cid = same.docId; clabel = cLabel(same); } else { cid = 'psk_c_' + uid(); await db().bzSet(cid, 'psk_mbc', { name: nm, code: '', created: Date.now(), by: me() }); clabel = nm; } }
+      await applyBal((b) => { if(o.mat === 'mb') b.mbc[cid] = r2((b.mbc[cid] || 0) + q); else b.bal[o.mat] = r2((b.bal[o.mat] || 0) + q); });
+      await addLog({ t: 'in', mat: o.mat, col: cid || undefined, pl: clabel || undefined, qty: q, d: v.d || today(), sup: o.supName || '', note: 'Order ' + fmtDate(o.d) });
     } else if(k === 'sup'){
       if(need(!String(v.name || '').trim(), 'Write the name')) return; F.busy = 1;
       const rec = Object.assign({}, v, { name: v.name.trim(), contacts: (v.contacts || []).filter(c => c.name || c.phone || c.email), created: v.created || Date.now(), by: v.by || me() }); delete rec.docId;
@@ -38063,12 +38114,13 @@ async function save(){
     toast('Saved'); const back = k === 'sup' && F.id ? F.id : null; S.form = null; if(back) supSheet(back); else closeSheet();
   }catch(e){ console.error(e); F.busy = 0; toast('Could not save. Check your connection.'); }
 }
-async function toggle(i, on){
+async function toggle(i, on, col, onlyCol){
   if(!db() || !db().ready()){ toast('Not connected'); return; }
   try{
     let chg = false;
-    await applyBal((b) => { const was = !!b.run[i]; if(was === on) return; chg = true; b.run[i] = on ? 1 : 0; b.runAt[i] = Date.now(); });
-    if(chg) await addLog({ t: 'mach', i, on: on ? 1 : 0 });
+    await applyBal((b) => { const was = !!b.run[i]; if(onlyCol){ if(!was) return; b.mcol[i] = col || ''; chg = true; return; } if(was === on && !(on && col && b.mcol[i] !== col)) return; chg = true; b.run[i] = on ? 1 : 0; if(!was || !on) b.runAt[i] = Date.now(); if(on) b.mcol[i] = col || b.mcol[i] || ''; else delete b.mcol[i]; });
+    const x = S.cols.find(y => y.docId === col);
+    if(chg) await addLog({ t: 'mach', i, on: on ? 1 : 0, pl: on && x ? cLabel(x) : undefined });
   }catch(e){ console.error(e); toast('Could not save. Check your connection.'); }
 }
 async function seed(){
@@ -38083,7 +38135,8 @@ const ACT = {
   update(){ const t = S.tab; openForm(t === 'waste' ? 'waste' : t === 'ord' ? 'ord' : t === 'sup' ? 'sup' : t === 'fin' ? 'fin_in' : 'in', t === 'fin' ? { prod: S.prods.length ? '' : '__new' } : {}); },
   fk(el){ const F = S.form; if(!F) return; F.k = el.dataset.v; formRender(); },
   neword(el){ openForm('ord', { sup: el.dataset.sup }); },
-  mach(el){ const i = Number(el.dataset.i); toggle(i, !runNow(S.bal || {})[i]); },
+  mach(el){ const i = Number(el.dataset.i); if(runNow(S.bal || {})[i]) toggle(i, false); else if(S.cols.length) openForm('mstart', { i, col: '' }); else toggle(i, true); },
+  mcol(el){ const i = Number(el.dataset.i); openForm('mcol', { i, col: ((S.bal || {}).mcol || {})[i] || '' }); },
   machall(el){ const on = el.dataset.v === '1'; (async () => { for(let i = 0; i < NM; i++) if(runNow(S.bal || {})[i] !== on) await toggle(i, on); })(); },
   close(){ closeSheet(); },
   save(){ save(); },
@@ -38107,7 +38160,7 @@ document.addEventListener('change', (e) => {
   if(el.dataset.psk === 'tf'){ S.tf = el.value; S.pg = 0; render(); return; }
   fin(el);
   if(S.form && el.dataset.f === 'prod') formRender();
-  else if(S.form && (el.dataset.f === 'mat') && /^(in|out|count)$/.test(S.form.k)) { const l = $('pskLine'); if(l) l.outerHTML = stockLine(); }
+  else if(S.form && (el.dataset.f === 'mat' || el.dataset.f === 'col') && /^(in|out|count|ord)$/.test(S.form.k)) formRender();
 });
 document.addEventListener('input', (e) => { const el = e.target; if(!el.closest || !el.closest('#screen-psk, #pskModal')) return; fin(el); if(S.form && el.dataset.f === 'qty'){ const l = $('pskLine'); if(l) l.outerHTML = stockLine(); } });
 function fin(el){
