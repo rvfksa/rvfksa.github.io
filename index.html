@@ -2392,6 +2392,10 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
 
   .arSel{ height:34px; min-width:190px; max-width:100%; padding:0 30px 0 12px; border-radius:12px; border:1px solid rgba(15,23,42,.10); background:#ffffff; color:var(--text); font:inherit; font-size:11.5px; font-weight:600; text-align:left; text-align-last:left; cursor:pointer; }
 .arSel option{ text-align:left; direction:ltr; }
+.arT td{ vertical-align:top; }
+.arLn{ display:flex; align-items:center; gap:6px 14px; padding:6px 0; border-top:1px solid var(--line); flex-wrap:wrap; } .arLn:first-child{ border-top:0; padding-top:0; }
+.arLn .d{ min-width:92px; font-weight:600; white-space:nowrap; } .arLn .t{ min-width:140px; color:var(--muted); } .arLn .s{ min-width:130px; } .arLn .a{ margin-left:auto; }
+.arPn{ font-weight:600; cursor:pointer; color:var(--text); } .arPn:hover{ text-decoration:underline; }
 /* Team & Machine Summary - same look as the HR Assistant */
   .asumTiles{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:14px; }
   .asumTile{ background:var(--panel-2); border-radius:16px; padding:14px 12px; cursor:pointer; text-align:left; transition:background .15s; }
@@ -24884,7 +24888,7 @@ function arItems(){   // every issue of the month: from the Attendance + anythin
   Object.keys(N).forEach(id => {
     const n = N[id], u = by[id]; if(!u) return;
     (n.absD || []).forEach(d => out.push({ id, d, k: 'a', u }));
-    if(!atRvsHas(AT.rvs && AT.rvs.noLate, { dept: u.department })) (n.lateD || []).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, u }));
+    if(!atRvsHas(AT.rvs && AT.rvs.noLate, { dept: u.department })) (n.lateD || []).forEach(x => out.push({ id, d: x.d, k: 'l', min: x.m, inn: x.i, u }));
     (n.missD || []).forEach(d => out.push({ id, d, k: 'm', u }));
   });
   out = out.filter(x => !isExitedEmployee(x.u));   // people who have exited are not reviewed here
@@ -24916,24 +24920,28 @@ function arDraw(){
   h = arSetHtml(ed) + h; if(AR.kind === 'a') h += arCompHtml();
   if(AR.kind !== 'a') h += `<div class="hrNote" style="margin:8px 0;">Late days and missing punches are only reviewed here. They do not cut salary.</div>`;
   if(!L.length) return void (mn.innerHTML = h + '<div class="hrEmpty">Nothing here.</div>');
-  const part = L.slice(0, AR.lim), sel = (x) => {
+  const sel = (x) => {
     const rs = arReasons().map(r => `<option value="r${r.id}">Deduct: ${arEsc(r.name)}</option>`).join('');
     return `<select class="arSel" data-ar="pick" data-key="${arEsc(x.key)}"><option value="">Decide...</option>${rs}<option value="ignore">Ignore (not a real absence)</option><option value="need">Needs approval (document)</option></select>`;
   };
-  h += `<div class="hrScroll"><table class="hrTbl"><thead><tr><th>#</th><th>Employee</th><th>Date</th><th>${AR.kind === 'l' ? 'Late' : 'Issue'}</th><th>Status</th><th>${ed ? 'Decision' : ''}</th></tr></thead><tbody>`
-    + part.map((x, i) => {
-      const it = x.it, issue = x.k === 'a' ? 'Absent' : x.k === 'l' ? (Math.round(x.min || 0) + ' min late') : 'Missing punch';
-      const pend = AR.reqs.find(r => r.employeeId === x.id && r.from && x.d >= r.from && x.d <= (r.to || r.from) && (r.status === 'pending_1st' || r.status === 'pending_2nd'));
-      let act = '';
-      if(ed){
-        if(!it && x.k === 'a') act = sel(x);
-        else if(!it) act = `<button type="button" class="pillBtn" data-ar="seen" data-key="${arEsc(x.key)}"><span class="a2SetT">Mark reviewed</span></button>`;
-        else if(it.st === 'need') act = (it.docs && it.docs.length ? `<button type="button" class="pillBtn" data-ar="doc" data-key="${arEsc(x.key)}"><span class="a2SetT">Document</span></button> ` : '') + (arResolve(it) ? `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>` : '');
-        else act = `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>`;
-      }
-      return `<tr><td class="nw">${i + 1}</td><td>${arEsc(x.u.name || x.id)} <span class="id">${arEsc(x.id)}</span><div class="hrNote">${arEsc(x.u.department || '')}</div></td><td class="nw">${fmtDate(x.d)}</td><td class="nw">${issue}</td><td>${arStat(x)}${pend && !it ? `<div class="hrNote">Request waiting: ${arEsc(pend.type)}</div>` : ''}${it && it.note ? `<div class="hrNote">${arEsc(it.note)}</div>` : ''}</td><td class="nw">${act}</td></tr>`;
-    }).join('') + '</tbody></table></div>';
-  if(L.length > part.length) h += `<div style="text-align:center;margin-top:10px;"><button type="button" class="pillBtn" data-ar="more"><span class="a2SetT">Show more (${L.length - part.length})</span></button></div>`;
+  const G = [], gi = {}; L.forEach(x => { if(!(x.id in gi)){ gi[x.id] = G.length; G.push({ id: x.id, u: x.u, L: [] }); } G[gi[x.id]].L.push(x); });
+  const part = G.slice(0, AR.lim);
+  const cntTxt = (g) => AR.kind === 'a' ? g.L.length + (g.L.length === 1 ? ' absent day' : ' absent days') : AR.kind === 'l' ? g.L.length + ' late &middot; ' + Math.round(g.L.reduce((a, x) => a + (x.min || 0), 0)) + ' min' : g.L.length + ' missing';
+  h += `<div class="hrScroll"><table class="hrTbl arT"><thead><tr><th>#</th><th>Employee</th><th>Total</th><th>Days</th></tr></thead><tbody>`
+    + part.map((g, i) => `<tr><td class="nw">${i + 1}</td><td><a class="arPn" data-ar="person" data-id="${arEsc(g.id)}" title="Open his full attendance">${arEsc(g.u.name || g.id)}</a> <span class="id">${arEsc(g.id)}</span><div class="hrNote">${arEsc(g.u.department || '')}</div></td><td class="nw"><b>${cntTxt(g)}</b></td><td>`
+      + g.L.map(x => {
+        const it = x.it, detail = x.k === 'a' ? 'No punch' : x.k === 'l' ? ((x.inn != null && typeof atClock === 'function' ? 'In ' + atClock(x.inn) + ' &middot; ' : '') + Math.round(x.min || 0) + ' min late') : 'Out punch missing';
+        const pend = AR.reqs.find(r => r.employeeId === x.id && r.from && x.d >= r.from && x.d <= (r.to || r.from) && (r.status === 'pending_1st' || r.status === 'pending_2nd'));
+        let act = '';
+        if(ed){
+          if(!it && x.k === 'a') act = sel(x);
+          else if(!it) act = `<button type="button" class="pillBtn" data-ar="seen" data-key="${arEsc(x.key)}"><span class="a2SetT">Mark reviewed</span></button>`;
+          else if(it.st === 'need') act = (it.docs && it.docs.length ? `<button type="button" class="pillBtn" data-ar="doc" data-key="${arEsc(x.key)}"><span class="a2SetT">Document</span></button> ` : '') + (arResolve(it) ? `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>` : '');
+          else act = `<button type="button" class="pillBtn" data-ar="undo" data-key="${arEsc(x.key)}"><span class="a2SetT">Change</span></button>`;
+        }
+        return `<div class="arLn"><span class="d">${fmtDate(x.d)}</span><span class="t">${detail}</span><span class="s">${arStat(x)}${pend && !it ? ' <span class="hrNote">Request waiting: ' + arEsc(pend.type) + '</span>' : ''}${it && it.note ? ' <span class="hrNote">' + arEsc(it.note) + '</span>' : ''}</span><span class="a">${act}</span></div>`;
+      }).join('') + '</td></tr>').join('') + '</tbody></table></div>';
+  if(G.length > part.length) h += `<div style="text-align:center;margin-top:10px;"><button type="button" class="pillBtn" data-ar="more"><span class="a2SetT">Show more (${G.length - part.length} people)</span></button></div>`;
   mn.innerHTML = h;
 }
 function arSetHtml(ed){
@@ -25019,6 +25027,7 @@ document.addEventListener('click', async (e) => {
   else if(a === 'seen'){ arDecide(key, 'seen'); }
   else if(a === 'undo'){ try{ await arPut(key, null); toast('Back in the list'); }catch(err){ toast('Could not save. Please try again.'); } arDraw(); }
   else if(a === 'doc'){ const it = AR.doc.items[key]; if(it && it.docs && it.docs[0]) arViewParts(it.docs[0].parts, it.docs[0].name); }
+  else if(a === 'person'){ try{ const rg = arRange(), k = { tab: AT.tab, cyc: AT.cyc }; atMount(); AT.tab = 'month'; AT.cyc = { from: rg.from, to: rg.to }; atOpenPerson(t.dataset.id); AT.tab = k.tab; AT.cyc = k.cyc; }catch(err){ console.error(err); toast('Could not open'); } }
   else if(a === 'needno'){ $('arModal').style.display = 'none'; AR.pend = null; }
   else if(a === 'needok'){ arNeedSend(); }
   else if(a === 'ldoc'){ arViewParts(String(t.dataset.p).split(','), t.dataset.n); }
@@ -35632,7 +35641,7 @@ function atMonthData(){
       compD = absD.slice(0, abs - need); absD2 = absD.slice(abs - need); abs2 = need;
     }
     people.push({ w: o.w, s: S.sh.s, rec, work, holW: hol, vac, present: pres, absent: abs2, absD: absD2, comp, compD,
-      lateD: Object.keys(rec).sort().filter(d => rec[d].late > 0).map(d => ({ d, m: rec[d].late })), missD: Object.keys(rec).sort().filter(d => rec[d].missing),
+      lateD: Object.keys(rec).sort().filter(d => rec[d].late > 0).map(d => ({ d, m: rec[d].late, i: rec[d].in })), missD: Object.keys(rec).sort().filter(d => rec[d].missing),
       late: L.filter(x => x.late).length, lateMin: L.reduce((a, x) => a + x.late, 0), miss: L.filter(x => x.missing).length,
       worked: L.reduce((a, x) => a + (x.worked || 0), 0), full: L.filter(x => x.worked != null).length });
   });
