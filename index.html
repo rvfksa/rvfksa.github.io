@@ -35639,7 +35639,10 @@ function atMonthData(){
   return { days, people };
 }
 // Salary sheet: Present / Absent days of each person for a salary month, from the Attendance (vacation and approved leave are not absent)
-async function atSalaryNums(from, to){
+function atSalaryNums(from, to){   // one at a time: it borrows the Attendance state for a moment
+  const run = () => atSalaryNums0(from, to), q = (AT._sq || Promise.resolve()).catch(() => {}).then(run); AT._sq = q; return q;
+}
+async function atSalaryNums0(from, to){
   const keep = { cyc: AT.cyc, tab: AT.tab };
   try{
     if(!state.users || !state.users.length) state.users = await window.__db.listUsersOnce();
