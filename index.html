@@ -24921,11 +24921,11 @@ function arDraw(){
   const rg = arRange(), ed = acCanEdit();
   const tab = (a, v, lbl, n) => `<button type="button" class="${(a === 'kind' ? AR.kind : AR.show) === v ? 'active' : ''}" data-ar="${a}" data-v="${v}"><span class="hrLbl">${lbl}${n != null ? ' ' + n : ''}</span></button>`;
   let h = `<div class="hrLabel" style="margin-top:0;">${arEsc(acYmLabel(A2.ym))} salary month &middot; ${fmtDate(rg.from)} &ndash; ${fmtDate(rg.to)}</div>`
-    + `<div class="a2TabRow"><div class="hrTabs">${tab('kind', 'a', 'Absent', cnt('a'))}${tab('kind', 'l', 'Late', cnt('l'))}${tab('kind', 'e', 'Left early', cnt('e'))}${tab('kind', 'm', 'Missing punch', cnt('m'))}</div>`
-    + `<div class="hrTabs">${tab('show', 'open', 'To review')}${tab('show', 'done', 'Decided')}${tab('show', 'all', 'All')}</div>`
+    + `<div class="a2TabRow"><div class="hrTabs">${tab('kind', 'a', 'Absent', cnt('a'))}${tab('kind', 'l', 'Late', cnt('l'))}${tab('kind', 'e', 'Left early', cnt('e'))}${tab('kind', 'm', 'Missing punch', cnt('m'))}${tab('kind', 'c', 'Polyspin balance')}</div>`
+    + (AR.kind === 'c' ? '' : `<div class="hrTabs">${tab('show', 'open', 'To review')}${tab('show', 'done', 'Decided')}${tab('show', 'all', 'All')}</div>`)
     + `<div class="hrSearch" style="max-width:220px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="arQ" type="text" placeholder="Search" value="${arEsc(AR.q)}"></div>`
     + `<button type="button" class="pillBtn" data-ar="refresh"><span class="a2SetT">Refresh</span></button></div>`;
-  if(AR.kind === 'a') h += arCompHtml();
+  if(AR.kind === 'c') return void (mn.innerHTML = h + (arCompHtml() || '<div class="hrEmpty">Nothing here.</div>'));
   if(AR.kind !== 'a') h += `<div class="hrNote" style="margin:8px 0;">Late days, early leaving and missing punches are only reviewed here. They do not cut salary.</div>`;
   if(!L.length) return void (mn.innerHTML = h + '<div class="hrEmpty">Nothing here.</div>');
   const sel = (x) => {
