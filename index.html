@@ -7259,6 +7259,10 @@ function renderUserRows(container, users){
           <label>Work start date <span style="text-transform:none; font-weight:400; color:var(--muted);">(the first day he is back at work after vacation, used by the salary sheet)</span></label>
           <input type="date" class="wsInput" data-id="${u.loginId}" value="">
         </div>
+        <div class="field lwField" id="lwField-${u.loginId}" style="display:none;">
+          <label>Last working day <span style="text-transform:none; font-weight:400; color:var(--muted);">(the last day he worked before the vacation, used by the salary sheet)</span></label>
+          <input type="date" class="lwInput" data-id="${u.loginId}" value="">
+        </div>
         <div class="field">
           <label>Department <span style="text-transform:none; font-weight:400; color:var(--muted);">(saved for this person &mdash; shown on their card and used by the Department filter at the top)</span></label>
           <select class="deptSelect" data-id="${u.loginId}">${userDeptOptions(u)}</select>
@@ -7323,6 +7327,7 @@ function renderUserRows(container, users){
   container.querySelectorAll('.statusSelect').forEach(sel => {   // the exit date box appears the moment Exit / Terminated is picked
     sel.addEventListener('change', () => { const f = $('exitField-' + sel.dataset.id); if(f) f.style.display = (sel.value === 'terminated' || sel.value === 'final_exit') ? 'block' : 'none';
       const w = $('wsField-' + sel.dataset.id), u0 = (state.users || []).find(x => x.loginId === sel.dataset.id), back = !!(w && sel.value === 'running' && u0 && u0.profile && u0.profile.employmentStatus === 'vacation');
+      { const lwF = $('lwField-' + sel.dataset.id); if(lwF) lwF.style.display = (sel.value === 'vacation' && u0 && u0.profile && u0.profile.employmentStatus !== 'vacation') ? 'block' : 'none'; }
       if(w){ w.style.display = back ? 'block' : 'none'; const inp = w.querySelector('input'); if(back && inp && !inp.value){ const lv = (window.__db.listVacations ? window.__db.listVacations(sel.dataset.id) : Promise.resolve([])); Promise.resolve(lv).then(l => { const v = (l || []).slice().sort((a, b) => (b.from || '').localeCompare(a.from || ''))[0]; if(v && inp && !inp.value) inp.value = v.workStart || v.to || ''; }).catch(() => {}); } } });
   });
   container.querySelectorAll('.saveUserBtn').forEach(btn => {
@@ -7449,6 +7454,8 @@ async function saveUserEdits(loginId){
   const wsIn = document.querySelector(`.wsInput[data-id="${loginId}"]`), wsDate = wsIn ? wsIn.value : '';
   const wsNeed = !!(wsIn && wsIn.closest('.workStartField') && wsIn.closest('.workStartField').style.display !== 'none' && employmentStatus === 'running');
   if(wsNeed && !wsDate){ toast('Please choose the work start date (the first day back at work after vacation)'); if(wsIn) wsIn.focus(); return; }
+  const lwIn = document.querySelector(`.lwInput[data-id="${loginId}"]`), lwDate = lwIn ? lwIn.value : '', lwNeed = !!(lwIn && lwIn.closest('.lwField') && lwIn.closest('.lwField').style.display !== 'none' && employmentStatus === 'vacation');
+  if(lwNeed && !lwDate){ toast('Please choose the last working day (the last day he worked before the vacation)'); if(lwIn) lwIn.focus(); return; }
   { const ex0 = state.users.find(x => x.loginId === loginId) || {};
     if(exitNow && !exitDate && ex0.profile && ex0.profile.employmentType === 'Sponsor'){ toast('Please choose the exit date - it is required for a Sponsor employee'); if(exitIn) exitIn.focus(); return; } }   // nothing is written when the date is missing
   try{
@@ -7480,6 +7487,7 @@ async function saveUserEdits(loginId){
     const deptBox = document.querySelector(`.deptSelect[data-id="${loginId}"]`);
     if(deptBox && deptBox.value !== (existing.department || '')) update.department = deptBox.value;   // only written when it was actually changed
     await window.__db.updateUser(loginId, update);
+    if(lwNeed && lwDate) await vacSetLastWork(loginId, lwDate);
     if(wsNeed && wsDate){ try{ const vl = await window.__db.listVacations(loginId), v = (vl || []).slice().sort((a, b) => (b.from || '').localeCompare(a.from || ''))[0]; if(v){ await window.__db.updateVacation(v._id, { workStart: wsDate }); v.workStart = wsDate; if(typeof OVV !== 'undefined' && OVV.loaded){ OVV.all[loginId] = vl; OVV.map[loginId] = v; } } }catch(e2){ console.error(e2); toast('Status saved, but the work start date could not be saved. Add it in the Vacation tab.'); } }
     // Keep the security-rules role lookup current the moment Admin changes
     // it — otherwise it would only catch up the next time this person logs
@@ -25890,9 +25898,11 @@ async function a2VacLoad(){   // the vacations list is read once for the whole s
 // days of this salary month he was away: the day after his last working day up to his coming date
 function a2VacAbs(u, ym){
   const rg = acDefaultRange(ym), total = Math.round(a2DayN(rg.to) - a2DayN(rg.from)) + 1, list = []; let days = 0;
-  (OVV.all[u.loginId] || []).forEach(v => {
+  const recs = (OVV.all[u.loginId] || []).slice(), latest = recs.reduce((m, x) => (!m || String(x.from || '') > String(m.from || '')) ? x : m, null), pl = (u.profile || {}).vacLastWork;
+  if(!recs.length && (u.profile || {}).employmentStatus === 'vacation' && a2D8(pl)) recs.push({ from: pl, lastWork: pl, to: '' });   // set when the status was changed to Vacation and no vacation record exists
+  recs.forEach(v => {
     if(!a2D8(v.from)) return; const lw = a2D8(v.lastWork) ? v.lastWork : v.from, a = a2AddD(lw, 1);
-    let b = a2D8(v.workStart) ? a2AddD(v.workStart, -1) : v.to; if(!a2D8(b)){ if((u.profile || {}).employmentStatus === 'vacation') b = rg.to; else return; }
+    let b = a2D8(v.workStart) ? a2AddD(v.workStart, -1) : v.to; if(!a2D8(b)){ if((u.profile || {}).employmentStatus === 'vacation' && (v === latest || !latest || recs.length === 1 || !a2D8(latest.from))) b = rg.to; else return; }
     const s = a > rg.from ? a : rg.from, e = b < rg.to ? b : rg.to; if(e < s) return;
     const n = Math.round(a2DayN(e) - a2DayN(s)) + 1; days += n; list.push({ v, s, e, n, lw });
   });
@@ -33521,11 +33531,18 @@ document.addEventListener('mousedown', (ev) => {
     try{
       const u = profileCache.user, endIn = $('pf-endDate'); if(!state.profileEditMode || !u || !endIn || $('pf-empStatus')) return r;
       const p = u.profile || {}, st = p.employmentStatus === 'final_exit' ? 'terminated' : (p.employmentStatus || 'running');
-      endIn.closest('.field').insertAdjacentHTML('beforebegin', `<div class="field"><label>Employment Status</label><select id="pf-empStatus">${[['running', 'On The Job'], ['vacation', 'Vacation'], ['leave', 'On Leave'], ['terminated', 'Exit / Terminated']].map(o => `<option value="${o[0]}" ${st === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div><div class="field" id="pf-wsBox" style="display:none;"><label>Work start date <span style="text-transform:none;color:var(--muted);">(first day back at work after vacation)</span></label><input type="date" id="pf-workStart"></div>`);
-      $('pf-empStatus').addEventListener('change', () => { $('pf-wsBox').style.display = (st === 'vacation' && $('pf-empStatus').value === 'running') ? '' : 'none'; });
+      endIn.closest('.field').insertAdjacentHTML('beforebegin', `<div class="field"><label>Employment Status</label><select id="pf-empStatus">${[['running', 'On The Job'], ['vacation', 'Vacation'], ['leave', 'On Leave'], ['terminated', 'Exit / Terminated']].map(o => `<option value="${o[0]}" ${st === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div><div class="field" id="pf-wsBox" style="display:none;"><label>Work start date <span style="text-transform:none;color:var(--muted);">(first day back at work after vacation)</span></label><input type="date" id="pf-workStart"></div><div class="field" id="pf-lwBox" style="display:none;"><label>Last working day <span style="text-transform:none;color:var(--muted);">(the last day he worked before the vacation, used by the salary sheet)</span></label><input type="date" id="pf-lastWork"></div>`);
+      $('pf-empStatus').addEventListener('change', () => { $('pf-wsBox').style.display = (st === 'vacation' && $('pf-empStatus').value === 'running') ? '' : 'none'; $('pf-lwBox').style.display = (st !== 'vacation' && $('pf-empStatus').value === 'vacation') ? '' : 'none'; });
     }catch(e){ console.error(e); }
     return r;
   };
+}
+async function vacSetLastWork(id, lw){   // changed to Vacation: the last working day goes on his latest open vacation record, so the salary sheet pays up to it
+  try{
+    const vl = (await window.__db.listVacations(id)) || [], v = vl.slice().sort((a, b) => (b.from || '').localeCompare(a.from || ''))[0];
+    if(v && !v.workStart && !(v.to && v.to < lw)){ await window.__db.updateVacation(v._id, { lastWork: lw }); v.lastWork = lw; if(typeof OVV !== 'undefined' && OVV.loaded){ OVV.all[id] = vl; OVV.map[id] = v; } }
+    else { await saveProfileFields(id, { vacLastWork: lw }); const su = (state.users || []).find(x => x.loginId === id); if(su){ su.profile = su.profile || {}; su.profile.vacLastWork = lw; } }
+  }catch(e){ console.error(e); toast('Status saved, but the last working day could not be saved. Add it in the Vacation tab.'); }
 }
 { const _s = saveGeneralTab;
   saveGeneralTab = async function(){
@@ -33534,6 +33551,8 @@ document.addEventListener('mousedown', (ev) => {
     const isExit = ns === 'terminated', changed = ns !== old, back = old === 'vacation' && ns === 'running', ws = $('pf-workStart') ? $('pf-workStart').value : '';
     if(isExit && !$('pf-endDate').value && $('pf-employmentType').value === 'Sponsor'){ toast('Please choose the exit date - it is required for a Sponsor employee'); $('pf-endDate').focus(); return; }
     if(back && !ws){ toast('Please choose the work start date (the first day back at work after vacation)'); $('pf-workStart').focus(); return; }
+    const toVac = old !== 'vacation' && ns === 'vacation', lwv = $('pf-lastWork') ? $('pf-lastWork').value : '';
+    if(toVac && !lwv){ toast('Please choose the last working day (the last day he worked before the vacation)'); $('pf-lastWork').focus(); return; }
     await _s.apply(this, arguments);
     if(!changed) return;
     try{
@@ -33546,6 +33565,7 @@ document.addEventListener('mousedown', (ev) => {
           const d = p0.directSupervisor; if(u.role === 'operator' && d && d.loginId && (state.users || []).length && typeof assignSupSyncApply === 'function') await assignSupSyncApply([d.loginId]);
         }
       }
+      if(toVac && lwv) await vacSetLastWork(id, lwv);
       if(back && ws){ const vl = await window.__db.listVacations(id), v = (vl || []).slice().sort((a, b) => (b.from || '').localeCompare(a.from || ''))[0]; if(v) await window.__db.updateVacation(v._id, { workStart: ws }); }
       toast('Saved'); renderGeneralTab();
     }catch(err){ console.error(err); toast('Could not save the status — check your connection'); }
