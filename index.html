@@ -2417,6 +2417,7 @@ button.a2RvB{ border:0; background:none; padding:0; margin-top:2px; font:inherit
   .bzRule{ background:var(--panel-2); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--text-strong); line-height:1.5; margin-bottom:12px; }
   .bzTbl td, .bzTbl th{ font-size:12px; }
   .bzPcBig{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:14px 10px; margin-bottom:12px; border-radius:14px; background:var(--panel-2); } .bzPcBig b{ font-size:30px; color:var(--text-strong); letter-spacing:-.01em; } .bzPcBig span{ font-size:11.5px; color:var(--muted,#64748b); }
+  .pskLn{ display:flex; flex-direction:column; gap:6px; } .pskLnH, .pskLnR{ display:grid; grid-template-columns:24px minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 30px; gap:8px; align-items:center; } .pskLnH{ font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:700; } .pskLnR input{ width:100%; box-sizing:border-box; min-width:0; } .pskLnR .n{ font-size:12px; color:var(--muted); } .pskLnR .c{ font-weight:600; overflow:hidden; text-overflow:ellipsis; }
   .bzG{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:14px; } .bzG .field{ margin:0; min-width:0; } .bzG .field label{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; } .bzG .bzHint{ font-size:11px; color:#8a90a6; margin-top:4px; min-height:14px; } .bzG .field select{ padding-top:0; padding-bottom:0; line-height:38px; } .bzG .field input, .bzG .field select{ width:100%; box-sizing:border-box; height:40px; }
   .bzPcIn, .bzPcSet{ display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin-bottom:12px; } .bzTbl .r, .bzTbl th.r{ text-align:right; } .bzPcSet .bzDim{ display:block; font-size:10.5px; font-weight:400; }
   .bzTarget{ display:flex; align-items:center; gap:10px; font-size:12.5px; } .bzTarget input{ width:80px; padding:7px 9px; }
@@ -37562,8 +37563,9 @@ function pcWaste(){
 /* latest purchase price per kg in SAR: PP chip, oil, and each master batch colour */
 function pcBuy(){
   const fx = num((BZ.pc || PDEF).fx) || 3.75, out = { pp: null, oil: null, mb: {} };
-  const L = (BZ.pord || []).filter(o => o.status !== 'cancelled' && num(o.price) > 0 && (o.cur === 'SAR' || o.cur === 'USD' || o.cur === 'EUR' || !o.cur)).sort((a, b) => String(b.d).localeCompare(String(a.d)));
-  L.forEach(o => {
+  const L = (BZ.pord || []).filter(o => o.status !== 'cancelled' && (num(o.price) > 0 || (o.lines && o.lines.length)) && (o.cur === 'SAR' || o.cur === 'USD' || o.cur === 'EUR' || !o.cur)).sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  const X = []; L.forEach(o => { if(o.lines && o.lines.length){ o.lines.forEach(l => { if(num(l.price) > 0) X.push(Object.assign({}, o, { mat: 'mb', col: l.col, price: l.price })); }); } else X.push(o); });
+  X.forEach(o => {
     const p = { p: num(o.price) * (o.cur === 'USD' ? fx : o.cur === 'EUR' ? (num((BZ.pc || PDEF).fxe) || 4.4) : 1), d: o.d, s: o.supName || '' };
     if(o.mat === 'mb'){ const k = String(o.col || 'Master batch').trim(); if(!out.mb[k]) out.mb[k] = p; }
     else if(!out[o.mat]) out[o.mat] = p;
@@ -38247,7 +38249,7 @@ function vFin(){
 /* ---------- orders and suppliers ---------- */
 function vOrd(){
   const O = S.ords.slice().sort((a, b) => String(b.d).localeCompare(String(a.d))), P = pager(O.length);
-  const rows = O.slice(P.a, P.b).map(o => [fmtDate(o.d), `<span class="pskLink" data-psk="ordopen" data-id="${E(o.docId)}">${E(o.supName || '')}</span>`, E(MN[o.mat] || '') + (o.col ? ' · ' + E(o.col) : ''), `<b>${f1(o.qty)}</b>`, o.price ? E(o.cur || '') + ' ' + E(o.price) : '', o.status === 'received' ? fmtDate(o.recv) : (o.eta ? fmtDate(o.eta) : ''), o.status === 'received' ? tag('in', 'Received') : o.status === 'cancelled' ? tag('pskOff', 'Cancelled') : tag(o.eta && o.eta < today() ? 'out' : 'open', o.eta && o.eta < today() ? 'Late' : 'On the way')]);
+  const rows = O.slice(P.a, P.b).map(o => [fmtDate(o.d), `<span class="pskLink" data-psk="ordopen" data-id="${E(o.docId)}">${E(o.supName || '')}</span>`, o.lines && o.lines.length > 1 ? E(MN[o.mat] || '') + o.lines.map(l => `<div class="sxSm2">${E(l.col)}</div>`).join('') : E(MN[o.mat] || '') + (o.col ? ' · ' + E(o.col) : ''), o.lines && o.lines.length > 1 ? `<b>${f1(o.qty)}</b>` + o.lines.map(l => `<div class="sxSm2">${f1(l.qty)}</div>`).join('') : `<b>${f1(o.qty)}</b>`, o.lines && o.lines.length > 1 ? o.lines.map(l => `<div>${l.price ? E(o.cur || '') + ' ' + E(l.price) : '-'}</div>`).join('') : (o.price ? E(o.cur || '') + ' ' + E(o.price) : ''), o.status === 'received' ? fmtDate(o.recv) : (o.eta ? fmtDate(o.eta) : ''), o.status === 'received' ? tag('in', 'Received') : o.status === 'cancelled' ? tag('pskOff', 'Cancelled') : tag(o.eta && o.eta < today() ? 'out' : 'open', o.eta && o.eta < today() ? 'Late' : 'On the way')]);
   return sxHead('Orders to suppliers', 'Press Received when the goods arrive, the stock is added by itself') + card(sxTbl([['Date', ''], ['Supplier', '', 'k'], ['Material', ''], ['Kg', '', 'r'], ['Price per kg', ''], ['Arrives', ''], ['Status', '']], rows, null, 'No orders yet. Press New order.') + P.html);
 }
 const SEED = [
@@ -38303,6 +38305,16 @@ const sel = (f, v, opts, blank) => `<select data-f="${f}">${blank ? `<option val
 const head = (title) => `<div class="hrSheetHead"><div style="flex:1;min-width:0"><div class="sxMT">${title}</div></div><button type="button" class="mini-icon-btn" data-psk="close" title="Close" aria-label="Close">${ic('x', 14)}</button></div>`;
 const supOpts = () => S.sups.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(s => [s.docId, s.name]);
 const RAWK = [['in', 'IN'], ['out', 'OUT'], ['count', 'COUNT']], FINK = [['fin_in', 'MADE (IN)'], ['fin_out', 'SENT OUT'], ['fin_count', 'COUNT']];
+/* master batch orders: one order can have many colours, each with its own kg and price (one receipt, many items) */
+const lnBlock = (v, mode) => {
+  const L = v.lines || [], names = (S.cols || []).map(c => String(c.name || '')).filter(Boolean), dl = '<datalist id="pskCL">' + names.map(n => `<option value="${E(n)}">`).join('') + '</datalist>';
+  const head = mode === 'recv' ? '<div class="pskLnH"><span>#</span><span>Colour</span><span>Ordered kg</span><span>Received kg</span><span></span></div>' : '<div class="pskLnH"><span>#</span><span>Colour</span><span>Kg</span><span>Price per kg</span><span></span></div>';
+  const rows = L.map((l, i) => mode === 'recv'
+    ? `<div class="pskLnR"><span class="n">${i + 1}</span><span class="c">${E(l.col || '')}</span><span class="o">${f1(l.qty)}</span><input type="number" inputmode="decimal" data-ln="${i}.rq" value="${E(l.rq == null ? '' : l.rq)}"><span></span></div>`
+    : `<div class="pskLnR"><span class="n">${i + 1}</span><input type="text" list="pskCL" data-ln="${i}.col" value="${E(l.col || '')}" placeholder="Colour name or code"><input type="number" inputmode="decimal" data-ln="${i}.qty" value="${E(l.qty == null ? '' : l.qty)}"><input type="number" inputmode="decimal" data-ln="${i}.price" value="${E(l.price == null ? '' : l.price)}"><button type="button" class="mini-icon-btn" data-psk="delln" data-i="${i}" title="Remove" aria-label="Remove">${ic('x', 12)}</button></div>`).join('');
+  const tot = L.reduce((a, l) => a + num(mode === 'recv' ? l.rq : l.qty), 0);
+  return `<div class="field wide"><label>${mode === 'recv' ? 'Colours received' : 'Colours in this order'}</label>${dl}<div class="pskLn">${head}${rows}</div>${mode === 'recv' ? '' : '<button type="button" class="pcBtnSoft sm" data-psk="addln" style="margin-top:6px">+ Add colour</button>'}<div class="sxSm2" id="pskLnT" style="margin-top:6px">Total <b>${f1(tot)}</b> kg</div></div>`;
+};
 function openForm(k, pre){
   const v = Object.assign({ d: today(), cur: 'USD' }, pre || {});
   if(k === 'sup'){ v.contacts = (v.contacts || []).slice(); while(v.contacts.length < 4) v.contacts.push({ name: '', pos: '', phone: '', email: '' }); v.mats = v.mats || []; }
@@ -38339,10 +38351,11 @@ function formRender(){
   if(grp && !/^fin_in$/.test(k) || (k === 'fin_in' && v.prod && v.prod !== '__new')) b += `<div class="sxNote" style="grid-column:1/-1">${stockLine()}</div>`;
   if(k === 'ord') {
     t = F.id ? 'Order' : 'New order';
-    b = fld('Supplier', sel('sup', v.sup, supOpts(), 'Choose supplier'), 1) + fld('Material', sel('mat', v.mat, mats, 'Choose')) + (v.mat === 'mb' ? fld('Colour', inp('col', v.col, 'text', 'Colour name or code')) : '') + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Price per kg', inp('price', v.price, 'number')) + fld('Currency', sel('cur', v.cur, ['USD', 'SAR', 'EUR'])) + fld('Order date', inp('d', v.d, 'date')) + fld('Expected arrival', inp('eta', v.eta, 'date')) + fld('Note', inp('note', v.note), 1);
+    if(v.mat === 'mb' && !v.lines) v.lines = [{ col: v.col || '', qty: v.qty == null ? '' : v.qty, price: v.price == null ? '' : v.price }];
+    b = fld('Supplier', sel('sup', v.sup, supOpts(), 'Choose supplier'), 1) + fld('Material', sel('mat', v.mat, mats, 'Choose')) + (v.mat === 'mb' ? fld('Currency', sel('cur', v.cur, ['USD', 'SAR', 'EUR'])) + lnBlock(v, 'ord') : fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Price per kg', inp('price', v.price, 'number')) + fld('Currency', sel('cur', v.cur, ['USD', 'SAR', 'EUR']))) + fld('Order date', inp('d', v.d, 'date')) + fld('Expected arrival', inp('eta', v.eta, 'date')) + fld('Note', inp('note', v.note), 1);
     if(F.id && v.status === 'received') b += `<div class="sxNote" style="grid-column:1/-1">Received ${fmtDate(v.recv)}${v.rq ? ': ' + f1(v.rq) + ' kg were added to the stock.' : '. The stock was not changed by this entry.'}</div>`;
   }
-  if(k === 'recv') { t = 'Order received'; b = fld('Quantity received (kg)', inp('qty', v.qty, 'number')) + fld('Date received', inp('d', v.d, 'date')) + `<div class="sxNote" style="grid-column:1/-1">This adds the quantity to the ${E(MN[v.mat] || '')} stock.</div>`; }
+  if(k === 'recv') { t = 'Order received'; b = (v.lines && v.lines.length ? lnBlock(v, 'recv') : fld('Quantity received (kg)', inp('qty', v.qty, 'number'))) + fld('Date received', inp('d', v.d, 'date')) + `<div class="sxNote" style="grid-column:1/-1">This adds the quantity to the ${E(MN[v.mat] || '')} stock.</div>`; }
   if(k === 'sup') {
     t = F.id ? 'Edit supplier' : 'New supplier';
     b = fld('Name', inp('name', v.name), 1) + `<div class="field wide"><label>Supplies</label><div class="pskRow" style="margin:0">${MATS.map(([m, n]) => `<label style="display:flex;gap:6px;align-items:center;font-size:12px;text-transform:none;letter-spacing:0"><input type="checkbox" data-fm="${m}" ${(v.mats || []).indexOf(m) >= 0 ? 'checked' : ''} style="width:auto"> ${n}</label>`).join('')}</div></div>`
@@ -38405,10 +38418,28 @@ async function save(){
       if(need(q <= 0, 'Write the quantity')) return; F.busy = 1;
       await addLog({ t: 'waste', wt: v.wt, qty: q, d: v.d || today() });
     } else if(k === 'ord'){
-      if(need(!v.sup, 'Choose the supplier')) return; if(need(!v.mat, 'Choose the material')) return; if(need(q <= 0, 'Write the quantity')) return; F.busy = 1;
+      if(need(!v.sup, 'Choose the supplier')) return; if(need(!v.mat, 'Choose the material')) return;
+      let lines = null, qq = q;
+      if(v.mat === 'mb'){
+        lines = (v.lines || []).filter(l => String(l.col || '').trim() || num(l.qty) > 0 || String(l.price || '') !== '');
+        if(need(!lines.length, 'Add at least one colour')) return;
+        if(need(lines.some(l => !String(l.col || '').trim()), 'Write the colour on every line')) return; if(need(lines.some(l => !(num(l.qty) > 0)), 'Write the kg on every line')) return;
+        lines = lines.map(l => ({ col: String(l.col).trim(), qty: num(l.qty), price: String(l.price == null ? '' : l.price).trim() })); qq = lines.reduce((a, l) => a + l.qty, 0);
+      } else if(need(q <= 0, 'Write the quantity')) return;
+      F.busy = 1;
       const sp = S.sups.find(s => s.docId === v.sup), id = F.id || 'psk_o_' + uid();
-      const rec = Object.assign({}, v, { qty: q, supName: sp ? sp.name : '', status: v.status || 'ordered', by: v.by || me(), created: v.created || Date.now() }); delete rec.docId;
+      const rec = Object.assign({}, v, { qty: qq, supName: sp ? sp.name : '', status: v.status || 'ordered', by: v.by || me(), created: v.created || Date.now() }); delete rec.docId;
+      if(lines){ rec.lines = lines; rec.col = lines.length === 1 ? lines[0].col : lines.length + ' colours'; rec.price = lines.length === 1 ? lines[0].price : ''; } else { delete rec.lines; }
       await db().bzSet(id, 'psk_ord', rec);
+    } else if(k === 'recv' && v.lines && v.lines.length){
+      const rl = v.lines.map(l => ({ col: l.col, qty: l.qty, price: l.price, rq: num(l.rq) })), tq = rl.reduce((a, l) => a + l.rq, 0);
+      if(need(tq <= 0, 'Write the quantity')) return; F.busy = 1; const o = S.ords.find(x => x.docId === F.id); if(!o || o.status !== 'ordered'){ toast('Already done'); closeSheet(); return; }
+      await db().bzUpdate(F.id, 'psk_ord', (cur) => { if(cur.status !== 'ordered') throw new Error('done'); return Object.assign({}, cur, { status: 'received', recv: v.d || today(), rq: tq, lines: rl }); });
+      const add = {};
+      for(const l of rl){ if(l.rq <= 0) continue; const nm = String(l.col || '').trim() || 'Not named', same = S.cols.find(x => String(x.name).toLowerCase() === nm.toLowerCase() || cLabel(x).toLowerCase() === nm.toLowerCase()); let cid, lab;
+        if(same){ cid = same.docId; lab = cLabel(same); } else { cid = 'psk_c_' + uid(); await db().bzSet(cid, 'psk_mbc', { name: nm, code: '', created: Date.now(), by: me() }); lab = nm; S.cols.push({ docId: cid, name: nm, code: '' }); }
+        add[cid] = r2((add[cid] || 0) + l.rq); await addLog({ t: 'in', mat: 'mb', col: cid, pl: lab, qty: l.rq, d: v.d || today(), sup: o.supName || '', note: 'Order ' + fmtDate(o.d) }); }
+      await applyBal((b) => { Object.keys(add).forEach(c => { b.mbc[c] = r2((b.mbc[c] || 0) + add[c]); }); });
     } else if(k === 'recv'){
       if(need(q <= 0, 'Write the quantity')) return; F.busy = 1; const o = S.ords.find(x => x.docId === F.id); if(!o || o.status !== 'ordered'){ toast('Already done'); closeSheet(); return; }
       await db().bzUpdate(F.id, 'psk_ord', (cur) => { if(cur.status !== 'ordered') throw new Error('done'); return Object.assign({}, cur, { status: 'received', recv: v.d || today(), rq: q }); });
@@ -38455,7 +38486,9 @@ const ACT = {
   supopen(el){ supSheet(el.dataset.id); },
   supedit(el){ const s = S.sups.find(x => x.docId === el.dataset.id); if(s) openForm('sup', JSON.parse(JSON.stringify(s))); },
   ordopen(el){ const o = S.ords.find(x => x.docId === el.dataset.id); if(o) openForm('ord', JSON.parse(JSON.stringify(o))); },
-  recvopen(){ const F = S.form; if(!F || !F.id) return; const o = S.ords.find(x => x.docId === F.id); if(!o) return; const id = F.id; openForm('recv', { qty: o.qty, mat: o.mat, docId: id }); },
+  recvopen(){ const F = S.form; if(!F || !F.id) return; const o = S.ords.find(x => x.docId === F.id); if(!o) return; const id = F.id; const pre = { qty: o.qty, mat: o.mat, docId: id }; if(o.mat === 'mb' && o.lines && o.lines.length) pre.lines = o.lines.map(l => ({ col: l.col, qty: l.qty, price: l.price, rq: l.qty })); openForm('recv', pre); },
+  addln(){ const F = S.form; if(!F) return; F.v.lines = F.v.lines || []; F.v.lines.push({ col: '', qty: '', price: '' }); formRender(); },
+  delln(el){ const F = S.form; if(!F || !F.v.lines) return; F.v.lines.splice(+el.dataset.i, 1); if(!F.v.lines.length) F.v.lines.push({ col: '', qty: '', price: '' }); formRender(); },
   ordcancel(){ const F = S.form; if(!F || !F.id || !confirm('Cancel this order?')) return; db().bzUpdate(F.id, 'psk_ord', (cur) => Object.assign({}, cur, { status: 'cancelled' })).then(() => { toast('Order cancelled'); closeSheet(); }).catch(() => toast('Could not save')); },
   del(){ const F = S.form; if(!F || !F.id || !isAdmin() || !confirm('Delete this? It cannot be undone.')) return; db().bzDel(F.id).then(() => { toast('Deleted'); closeSheet(); }).catch(() => toast('Could not delete')); }
 };
@@ -38476,6 +38509,7 @@ document.addEventListener('input', (e) => { const el = e.target; if(!el.closest 
 function fin(el){
   if(el.dataset.sd && S.draft){ const p = el.dataset.sd.split('.'), d = S.draft; if(p[0] === 'mach') d.mach[+p[1]] = el.value; else if(p[0] === 'rate') d.rate[p[1]][+p[2]] = el.value; else if(p[0] === 'trig') d.trig[p[1]] = el.value; else if(p[0] === 'warn') d.warn = el.value; else if(p[0] === 'pf') d.pf = el.value.split('\n'); return; }
   const F = S.form; if(!F || !el.closest('#pskModal')) return; const v = F.v;
+  if(el.dataset.ln){ const a = el.dataset.ln.split('.'), L = v.lines || []; if(L[+a[0]]) L[+a[0]][a[1]] = el.value; const t = $('pskLnT'); if(t) t.innerHTML = 'Total <b>' + f1(L.reduce((x, l) => x + num(F.k === 'recv' ? l.rq : l.qty), 0)) + '</b> kg'; return; }
   if(el.dataset.f){ v[el.dataset.f] = el.value; return; }
   if(el.dataset.fa){ v.a = v.a || {}; v.a[el.dataset.fa] = el.value; return; }
   if(el.dataset.fm){ v.mats = v.mats || []; const i = v.mats.indexOf(el.dataset.fm); if(el.checked && i < 0) v.mats.push(el.dataset.fm); if(!el.checked && i >= 0) v.mats.splice(i, 1); return; }
