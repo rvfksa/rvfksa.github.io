@@ -38224,12 +38224,12 @@ function logRows(list, empty){
 }
 function vWaste(){
   const L = S.logs.filter(e => e.t === 'waste'), tot = {}; L.forEach(e => { tot[e.wt] = (tot[e.wt] || 0) + num(e.qty); });
-  const all = Object.keys(tot).reduce((a, k) => a + tot[k], 0);
-  return monthIn() + `<div class="sxGrid" style="margin-bottom:12px">${sxTile('Waste this month', f1(all) + '<small> kg</small>', 'All types', '', 'warn', 'amber')}${Object.keys(tot).slice(0, 2).map(k => sxTile(E(k), f1(tot[k]) + '<small> kg</small>', '', '', 'warn', 'blue')).join('')}</div>` + sxHead('Waste', 'Only a record, it does not change the stock') + wasteTbl(L);
+  const all = Object.keys(tot).reduce((a, k) => a + tot[k], 0), dn = Object.keys(L.reduce((a, e) => { if(num(e.qty) > 0) a[e.d] = 1; return a; }, {})).length;
+  return monthIn() + `<div class="sxGrid" style="margin-bottom:12px">${sxTile('Waste this month', f1(all) + '<small> kg</small>', 'Total', '', 'warn', 'amber')}${sxTile('Average per day', f1(dn ? all / dn : 0) + '<small> kg</small>', 'Days with waste', '', 'warn', 'blue')}${sxTile('Days written', String(dn), 'This month', '', 'warn', 'blue')}</div>` + sxHead('Daily waste', 'Only a record, it does not change the stock. The Sales price uses the average of the last 90 days.') + wasteTbl(L);
 }
 function wasteTbl(L){
   const P = pager(L.length);
-  return card(sxTbl([['Date', ''], ['Type', '', 'k'], ['Kg', '', 'r'], ['By', '']], L.slice(P.a, P.b).map(e => [`${fmtDate(e.d)} <span class="sxSm2">${tOf(e.at)}</span>`, E(e.wt || ''), `<b>${f1(e.qty)}</b>`, `<span class="sxSm2">${E(e.by || '')}</span>`]), null, 'No waste written for this month.') + P.html);
+  return card(sxTbl([['Date', ''], ['Kg', '', 'r'], ['By', '']], L.slice(P.a, P.b).map(e => [`${fmtDate(e.d)} <span class="sxSm2">${tOf(e.at)}</span>`, `<b>${f1(e.qty)}</b>`, `<span class="sxSm2">${E(e.by || '')}</span>`]), null, 'No waste written for this month.') + P.html);
 }
 function vHist(){
   const L = S.logs.filter(e => !S.tf || (S.tf === 'raw' ? /^(in|out|count)$/.test(e.t) : S.tf === 'fin' ? /^fin/.test(e.t) : e.t === S.tf));
@@ -38306,7 +38306,7 @@ const RAWK = [['in', 'IN'], ['out', 'OUT'], ['count', 'COUNT']], FINK = [['fin_i
 function openForm(k, pre){
   const v = Object.assign({ d: today(), cur: 'USD' }, pre || {});
   if(k === 'sup'){ v.contacts = (v.contacts || []).slice(); while(v.contacts.length < 4) v.contacts.push({ name: '', pos: '', phone: '', email: '' }); v.mats = v.mats || []; }
-  if(k === 'waste') v.wt = v.wt || 'Yarn waste';
+  if(k === 'waste') v.wt = 'Yarn waste';
   S.form = { k, v, id: (pre && pre.docId) || null }; S.sheet = null; const m = $('pskModal'); if(m) m.style.display = 'flex'; formRender();
 }
 function stockLine(){
@@ -38327,7 +38327,7 @@ function formRender(){
   if(k === 'out') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + colB() + fld('Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note, 'text', 'Why it went out')); }
   if(k === 'count') { t = 'Update raw material'; b = fld('Material', sel('mat', v.mat, mats)) + colB() + fld('Real stock now (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date')) + fld('Note', inp('note', v.note)); }
   if(k === 'mstart' || k === 'mcol') { t = (k === 'mstart' ? 'Start ' : 'Colour on ') + E(c.mach[v.i] || 'Machine'); b = fld('Masterbatch colour running', sel('col', v.col, S.cols.slice().sort((a, x) => String(a.name).localeCompare(String(x.name))).map(x => [x.docId, cLabel(x)]), 'Not set'), 1) + `<div class="sxNote" style="grid-column:1/-1">The Masterbatch used by this machine is taken from this colour.</div>`; }
-  if(k === 'waste') { t = 'Add waste'; b = fld('Date', inp('d', v.d, 'date')) + fld('Type', sel('wt', v.wt, WTYPES)) + fld('Quantity (kg)', inp('qty', v.qty, 'number')); }
+  if(k === 'waste') { t = 'Add waste'; b = fld('Date', inp('d', v.d, 'date')) + fld('Waste of the day (kg)', inp('qty', v.qty, 'number')); }
   if(/^fin_/.test(k)){
     t = 'Update finished yarn'; const isNew = v.prod === '__new';
     b = fld('Product', sel('prod', v.prod, prods.concat(k === 'fin_in' ? [['__new', '+ New product']] : []), 'Choose product'), 1);
