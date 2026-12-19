@@ -37342,7 +37342,7 @@ const RULES = {
 };
 
 /* ---------- state ---------- */
-const BZ = { page: '', tab: { sales: 'over', ship: 'over' }, D: { party: [], ord: [], po: [], shp: [] }, got: {}, unsub: [], q: '', fl: '', co: '', m: null, ask: '', open: {}, cfg: { target: 4 }, form: null, pc: null, cp: null, pq: { ct: '1', mb: '', mbP: '', mg: '', cr: '0', fr: '' }, psk: {} };
+const BZ = { page: '', tab: { sales: 'over', ship: 'over' }, D: { party: [], ord: [], po: [], shp: [] }, got: {}, unsub: [], q: '', fl: '', co: '', m: null, ask: '', open: {}, cfg: { target: 4 }, form: null, pc: null, cp: null, pq: { ct: '1', mc: 'hi', mb: '', mbP: '', mg: '', cr: '0', fr: '' }, psk: {} };
 window.__bz = BZ;
 
 /* ---------- the data ---------- */
@@ -37538,17 +37538,18 @@ function viewParties(pt){
 /* ---------- how it works ---------- */
 
 /* ---------- quotation price: cost of 1 kg of yarn, then the price ---------- */
-const PDEF = { ppP: 5.31, mbP: 30.45, oilP: 0, mbPct: 3.25, waste: 300, scrapP: 0, power: 0, labour: 0, pack: 0, ovh: 0, fin: 8, margin: 15, fx: 3.75, ask: 2.4, cap: 15648 };
+const PDEF = { mbList: 'Black | 9\nBlue | 18.25\nDark brown | 23\nRed | 30.45', ppP: 5.31, mbP: 30.45, oilP: 0, mbPct: 3.25, waste: 300, scrapP: 0, power: 0, labour: 0, pack: 0, ovh: 0, fin: 8, margin: 15, fx: 3.75, ask: 2.4, cap: 15648 };
 const PFLD = [
   ['ppP', 'PP chip price', 'SAR per kg, without VAT'], ['mbP', 'Master batch price', 'SAR per kg. Seen: black 9, blue 18.25, dark brown 23, red 30.45 (highest used)'], ['oilP', 'Oil price', 'SAR per kg'],
   ['mbPct', 'Master batch use', '% of the PP chip (2.5 to 4)'], ['waste', 'Waste every day', 'kg per day, all machines'], ['scrapP', 'Waste sold for', 'SAR per kg (0 if not sold)'],
   ['power', 'Power', 'SAR per kg of yarn'], ['labour', 'Labour', 'SAR per kg of yarn'], ['pack', 'Packing', 'SAR per kg of yarn'], ['ovh', 'Other factory cost', 'SAR per kg of yarn'],
   ['fin', 'Cost of waiting for money', '% per year (for LC days)'], ['margin', 'Profit wanted', '% of the selling price'], ['fx', 'SAR for 1 USD', ''], ['ask', 'Price we ask now', 'USD per kg'], ['cap', 'Yarn in 1 container', 'kg']
 ];
+function mbColours(s){ return String(s.mbList || '').split(/\n/).map(l => l.split('|')).map(a => ({ n: (a[0] || '').trim(), p: num(a[1]) })).filter(c => c.n && c.p > 0); }
 function pcCalc(s, q){
   const R = (BZ.psk && BZ.psk.rate) || {}, sum = a => (a || []).reduce((x, y) => x + num(y), 0);
   const pp = sum(R.pp) || 11000, oil = sum(R.oil);
-  const mbPct = q.mb !== '' ? num(q.mb) : num(s.mbPct), mbP = q.mbP !== '' ? num(q.mbP) : num(s.mbP), mg = q.mg !== '' ? num(q.mg) : num(s.margin);
+  const mbPct = q.mb !== '' ? num(q.mb) : num(s.mbPct), mbP = q.mbP !== '' ? num(q.mbP) : (() => { const L = mbColours(s), c = L.find(x => x.n === q.mc); return c ? c.p : (L.length ? Math.max.apply(null, L.map(x => x.p)) : num(s.mbP)); })(), mg = q.mg !== '' ? num(q.mg) : num(s.margin);
   const mb = pp * mbPct / 100, feed = pp + mb, waste = num(s.waste), good = Math.max(1, feed - waste);
   const cPP = pp * num(s.ppP) / good, cMB = mb * mbP / good, cOil = oil * num(s.oilP) / good, cScrap = -(waste * num(s.scrapP)) / good;
   const cConv = num(s.power) + num(s.labour) + num(s.pack) + num(s.ovh);
@@ -37576,9 +37577,10 @@ function viewPrice(){
   const s = BZ.pc; if(!s) return '<div class="hrEmpty">Loading&hellip;</div>';
   const q = BZ.pq, adm = isAdmin();
   const I = (k, l, v, ph) => `<div class="field"><label>${E(l)}</label><input type="number" step="any" data-pq="${k}" value="${E(v)}" placeholder="${E(ph || '')}"></div>`;
-  let h = `<div class="hrLabel">Price for a quotation</div><div class="hrNote">Change a number and the price changes. Empty boxes use the Cost settings.</div><div class="hrForm bzPcIn">${I('ct', 'Containers', q.ct, '1')}${I('mb', 'Master batch %', q.mb, String(s.mbPct) + ' (2.5 to 4)')}${I('mbP', 'Master batch SAR/kg', q.mbP, String(s.mbP))}${I('mg', 'Profit %', q.mg, String(s.margin))}<div class="field"><label>Credit days (LC)</label><select data-pq="cr">${['0', '30', '60', '90', '120'].map(d => `<option value="${d}" ${q.cr === d ? 'selected' : ''}>${d === '0' ? 'Cash / at sight' : d + ' days'}</option>`).join('')}</select></div>${I('fr', 'Freight USD per container', q.fr, '0 (FOB)')}</div>`;
+  let h = `<div class="hrLabel">Price for a quotation</div><div class="hrNote">Change a number and the price changes. Empty boxes use the Cost settings.</div><div class="hrForm bzPcIn">${I('ct', 'Containers', q.ct, '1')}${I('mb', 'Master batch %', q.mb, String(s.mbPct) + ' (2.5 to 4)')}<div class="field"><label>Master batch colour</label><select data-pq="mc"><option value="hi">Highest price</option>${mbColours(s).map(c => `<option value="${E(c.n)}" ${q.mc === c.n ? 'selected' : ''}>${E(c.n)} (${c.p})</option>`).join('')}</select></div>${I('mbP', 'Or type SAR/kg', q.mbP, '')}${I('mg', 'Profit %', q.mg, String(s.margin))}<div class="field"><label>Credit days (LC)</label><select data-pq="cr">${['0', '30', '60', '90', '120'].map(d => `<option value="${d}" ${q.cr === d ? 'selected' : ''}>${d === '0' ? 'Cash / at sight' : d + ' days'}</option>`).join('')}</select></div>${I('fr', 'Freight USD per container', q.fr, '0 (FOB)')}</div>`;
   h += `<div id="bzPcRes">${pcRes()}</div><div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="pcord">Make an order with this price</button></div>`;
   h += `<div class="hrLabel">Cost settings</div><div class="hrNote">The numbers behind the price. Machine use per day is taken from Polyspin Stock. PP chip price: Advanced Petrochemical December 2026, SAR 335,971.35 for 55 MT including 15% VAT.</div><div class="hrForm bzPcSet">${PFLD.map(f => `<div class="field"><label>${E(f[1])}${f[2] ? ' <span class="bzDim">' + E(f[2]) + '</span>' : ''}</label><input type="number" step="any" data-ps="${f[0]}" value="${E(s[f[0]])}" ${adm ? '' : 'disabled'}></div>`).join('')}</div>`;
+  h += `<div class="hrForm"><div class="field wide"><label>Master batch colours and prices <span class="bzDim">one per line: Colour | SAR per kg. The highest is used when no colour is chosen.</span></label><textarea rows="5" data-ps="mbList" ${adm ? '' : 'disabled'}>${E(s.mbList || '')}</textarea></div></div>`;
   if(adm) h += `<div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="pcsave">Save settings</button></div>`;
   return h;
 }
@@ -37944,7 +37946,7 @@ const ACT = {
   },
   gen(el){ const g = el.dataset.g; if(g === 'quote' || g === 'pi' || g === 'ci' || g === 'pl') bzDoc(g); else bzGenerate(g); },
   async cosave(){ const o = Object.assign({}, BZ.cp); document.querySelectorAll('#screen-bz-sales [data-co]').forEach(i => { o[i.dataset.co] = i.value.trim(); }); try{ await window.__db.saveConfigObject('bzCo', o); BZ.cp = o; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } },
-  async pcsave(){ const o = Object.assign({}, BZ.pc); document.querySelectorAll('#screen-bz-sales [data-ps]').forEach(i => { o[i.dataset.ps] = i.value === '' ? 0 : num(i.value); }); try{ await window.__db.saveConfigObject('bzPrice', o); BZ.pc = o; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } },
+  async pcsave(){ const o = Object.assign({}, BZ.pc); document.querySelectorAll('#screen-bz-sales [data-ps]').forEach(i => { o[i.dataset.ps] = i.dataset.ps === 'mbList' ? i.value : (i.value === '' ? 0 : num(i.value)); }); try{ await window.__db.saveConfigObject('bzPrice', o); BZ.pc = o; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } },
   pcord(){ const c = pcCalc(BZ.pc, BZ.pq); if(!c.price){ toast('Check the numbers first'); return; } const pr = String(Math.round(c.price / c.fx * 100) / 100); const ct = String(Math.max(1, Math.round(num(BZ.pq.ct)) || 1)); openForm('ord', null, { cont: ct, cur: 'USD', credit: BZ.pq.cr !== '0' ? BZ.pq.cr : '', pay: BZ.pq.cr !== '0' ? 'Usance LC' : '', lines: [{ item: 'Polyspin Yarn', spec: '', qty: String(Math.round(c.qty)), unit: 'kg', price: pr }] }); },
   async fu(){ const { t, id } = BZ.m, d = $('bzFuD').value, tx = $('bzFuT').value.trim(); try{ await bzMut(t, id, (x) => { x.fu = d ? { d, t: tx } : null; addHist(x, d ? 'Follow-up set for ' + fmtDate(d) + (tx ? ': ' + tx : '') : 'Follow-up cleared'); }); toast('Saved'); }catch(e){ toast('Could not save. Check your connection.'); } },
   async fudone(){ const { t, id } = BZ.m; try{ await bzMut(t, id, (x) => { addHist(x, 'Follow-up done' + (x.fu && x.fu.t ? ': ' + x.fu.t : '')); x.fu = null; }); }catch(e){ toast('Could not save. Check your connection.'); } },
