@@ -31235,7 +31235,7 @@ async function sxFsSave(id, k){
     if(ent.length){ if(ent.some(r => !String(r.c).trim())){ toast('Type the colour'); return; } const sm = ent.reduce((a, r) => a + r.p, 0); if(Math.abs(sm - P) > 0.5){ toast('Colours add up to ' + sxN(sm) + ' pcs, but ' + sxN(Q) + ' bundles of ' + bz + ' = ' + sxN(P) + ' pcs'); return; }
       ent.forEach(r => { const c = String(r.c).trim().toUpperCase(), f = lines.find(x => x.col === c); if(f){ f.p += r.p; f.q = f.p / bz; } else lines.push({ col: c, q: r.p / bz, p: r.p }); }); }
   } else { addL($('fsC') ? $('fsC').value : '', sxVal('fsQ')); document.querySelectorAll('#sxModal .fsRow').forEach(r => addL(r.querySelector('.fsCx').value, r.querySelector('.fsQx').value)); q = lines.reduce((a, l) => a + l.q, 0); }
-  if(id === '__new'){ if(!sxVal('fsNn').trim()){ toast('Type the item name'); return; } if(!(q > 0)){ toast('Type a quantity'); return; } if($('fsB') && !Number(sxVal('fsB'))){ toast('Choose the bundle size'); return; } i = await sxFsNewItem(); if(!i) return; id = i.id; }
+  if(id === '__new'){ if(!sxVal('fsNn').trim()){ toast('Type the item name'); return; } if(!(q > 0)){ toast('Type a quantity'); return; } if($('fsB') && !Number(sxVal('fsB'))){ toast('Choose the bundle size'); return; } try{ i = await sxFsNewItem(); }catch(e){ console.error(e); toast('Could not add the item'); return; } if(!i) return; id = i.id; }
   if(!i){ toast('Choose the item'); return; } if(!(q > 0)){ toast('Type a quantity'); return; }
   const QQ = sxQual(), isC = (sxQCat(i) === 'cr' || sxQCat(i) === 'vip') && i.g !== 'q2', bs = isC && k === 'in' ? Number(sxVal('fsB')) : 0;
   if(isC && k === 'in' && !(bs > 0)){ toast('Choose the bundle size'); return; }
@@ -33507,8 +33507,8 @@ document.addEventListener('click', async (ev) => {
 });
 sxFsNewItem = async function(){
   const g = SX.fsub, name = sxVal('fsNn').trim(), size = $('fsNs') ? sxVal('fsNs').trim() : '', th = $('fsNth') ? sxVal('fsNth').trim() : '', cE = $('fsC') && $('fsC').tagName !== 'SELECT' ? $('fsC') : $('fsNcol');
-  const col = cE ? cE.value.trim().toUpperCase() : '';
-  const same = SK.items.find(x => x.g === g && String(x.name).trim().toLowerCase() === name.toLowerCase() && sxSzKey(sxSizeOf(x)) === sxSzKey(size) && String((x.x || {}).thick || '') === th && (g !== 'up' || String(x.col || '').trim().toUpperCase() === col));
+  const col = cE ? cE.value.trim().toUpperCase() : '', q = $('fsNq') ? sxVal('fsNq').trim() : '';
+  const same = SK.items.find(x => x.g === g && String(x.name).trim().toLowerCase() === name.toLowerCase() && sxSzKey(sxSizeOf(x)) === sxSzKey(size) && String((x.x || {}).thick || '') === th && String((x.x || {}).q || '') === q && (g !== 'up' || String(x.col || '').trim().toUpperCase() === col));
   if(same) return same;
   const x = {}; if(size) x.size = size; if(th) x.thick = th; if(sxVal('fsNt')) x.mt = sxVal('fsNt'); if(g === 'cr' && sxVal('fsNt') === 'MR') x.kind = 'mat'; else if(g === 'cr' && sxVal('fsNt') === 'VL') x.kind = 'carpet';
   if(q) x.q = q; if(g === 'up'){ if(Number(sxVal('fsNm')) > 0) x.mpr = Number(sxVal('fsNm')); }
