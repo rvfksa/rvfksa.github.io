@@ -37342,7 +37342,7 @@ const RULES = {
 };
 
 /* ---------- state ---------- */
-const BZ = { page: '', tab: { sales: 'over', ship: 'over' }, D: { party: [], ord: [], po: [], shp: [] }, got: {}, unsub: [], q: '', fl: '', co: '', m: null, ask: '', open: {}, cfg: { target: 4 }, form: null, pc: null, co: null, pq: { ct: '1', mb: '', mbP: '', mg: '', cr: '0', fr: '' }, psk: {} };
+const BZ = { page: '', tab: { sales: 'over', ship: 'over' }, D: { party: [], ord: [], po: [], shp: [] }, got: {}, unsub: [], q: '', fl: '', co: '', m: null, ask: '', open: {}, cfg: { target: 4 }, form: null, pc: null, cp: null, pq: { ct: '1', mb: '', mbP: '', mg: '', cr: '0', fr: '' }, psk: {} };
 window.__bz = BZ;
 
 /* ---------- the data ---------- */
@@ -37352,7 +37352,7 @@ function bzWatchAll(){
     BZ.unsub.push(window.__db.bzWatch(KIND[k], (rows) => { BZ.D[k] = rows; BZ.got[k] = true; bzRefresh(); }));
   });
   BZ.unsub.push(window.__db.bzWatch('psk_cfg', (rows) => { BZ.psk = rows[0] || {}; bzRefresh(); }));
-  window.__db.getConfigObject('bzCo', CODEF).then(c => { BZ.co = Object.assign({}, CODEF, c); bzRefresh(); }).catch(() => { BZ.co = Object.assign({}, CODEF); });
+  window.__db.getConfigObject('bzCo', CODEF).then(c => { BZ.cp = Object.assign({}, CODEF, c); bzRefresh(); }).catch(() => { BZ.cp = Object.assign({}, CODEF); });
   window.__db.getConfigObject('bzPrice', PDEF).then(c => { BZ.pc = Object.assign({}, PDEF, c); bzRefresh(); }).catch(() => { BZ.pc = Object.assign({}, PDEF); });
   window.__db.getConfigObject('bzCfg', { target: 4 }).then(c => { BZ.cfg = Object.assign({ target: 4 }, c); bzRefresh(); }).catch(() => {});
 }
@@ -37689,7 +37689,7 @@ function formHtml(){
     const links = BZ.D.ord.map(o => [o.docId, o.no + ' (sales)']).concat(BZ.D.po.map(o => [o.docId, o.no + ' (purchase)']));
     body = `${fld('Type', sel('dir', v.dir || 'export', [['export', 'Export (Polyspin sales)'], ['import', 'Import (purchase)']]))}${fld('Linked order or purchase', sel('link', v.link, links, 'None'))}${fld('Containers', inp('cont', v.cont))}${fld('Size', sel('size', v.size || '40', ['20', '40', '40HC', 'LCL']))}${fld('Booking no.', inp('bkNo', v.bkNo))}${fld('Shipping line', inp('line', v.line))}${fld('Vessel / voyage', inp('vessel', v.vessel))}${fld('Bill of Lading no.', inp('blNo', v.blNo))}${fld('Port of loading', inp('pol', v.pol))}${fld('Port of discharge', inp('pod', v.pod))}${fld('ETD (leaves)', inp('etd', v.etd, 'date'))}${fld('ETA (arrives)', inp('eta', v.eta, 'date'))}${fld('Packages', inp('pkgs', v.pkgs, 'text', 'e.g. 800 bags'))}${fld('Net weight (kg)', inp('net', v.net))}${fld('Gross weight (kg)', inp('gross', v.gross))}${fld('Consignee', inp('cons', v.cons, 'text', 'Leave empty to use the customer'))}`;
   }
-  if(t === 'ord') body += `${fld('HS code', inp('hs', v.hs, 'text', String(BZ.co ? BZ.co.hs : '')))}${fld('Packing', sel('pack', v.pack, ['Pallets', 'Cartons', 'Bags', 'Rolls'], 'Pallets'))}${fld('LC number', inp('lcNo', v.lcNo, 'text', 'LC orders only'))}${fld('LC date', inp('lcDate', v.lcDate, 'date'))}${fld('LC issuing bank', inp('lcBank', v.lcBank))}`;
+  if(t === 'ord') body += `${fld('HS code', inp('hs', v.hs, 'text', String(BZ.cp ? BZ.cp.hs : '')))}${fld('Packing', sel('pack', v.pack, ['Pallets', 'Cartons', 'Bags', 'Rolls'], 'Pallets'))}${fld('LC number', inp('lcNo', v.lcNo, 'text', 'LC orders only'))}${fld('LC date', inp('lcDate', v.lcDate, 'date'))}${fld('LC issuing bank', inp('lcBank', v.lcBank))}`;
   body += `${fld('Next follow-up date', inp('fud', v.fud, 'date'))}${fld('Follow-up note', inp('fut', v.fut))}${fld('Remarks', `<textarea data-f="rem" rows="2">${E(v.rem || '')}</textarea>`, 1)}`;
   return head((isNew ? 'New ' : 'Edit ') + ({ ord: 'order', po: 'purchase', shp: 'shipment' }[t]), isNew ? 'The number is given automatically: ' + E(v.no) : E(v.no)) + `<div class="hrForm">${body}</div>${formFoot()}`;
 }
@@ -37818,7 +37818,7 @@ const SHIPDOCS = [
   ['LC orders', 'Banks refuse papers for small mistakes. Always show: invoice number and date, LC number and date, signatory name and title, carrier name, and the delivery terms exactly as the LC.']
 ];
 function viewPapers(){
-  const c = BZ.co; if(!c) return '<div class="hrEmpty">Loading&hellip;</div>';
+  const c = BZ.cp; if(!c) return '<div class="hrEmpty">Loading&hellip;</div>';
   const adm = isAdmin(), I = f => `<div class="field"><label>${E(f[1])}</label><input type="text" data-co="${f[0]}" value="${E(c[f[0]])}" ${adm ? '' : 'disabled'}></div>`;
   let h = `<div class="hrNote">Written once here, printed on every quotation, proforma invoice, commercial invoice and packing list. The company name, logo and address come from Admin &rarr; Letterhead. The numbers below were copied from your last commercial invoice. Please check them.</div>`;
   COF.forEach(g => { h += `<div class="hrLabel">${E(g[0])}</div><div class="hrForm bzPcSet">${g[1].map(I).join('')}</div>`; });
@@ -37841,7 +37841,7 @@ async function bzDoc(g){
   const { t, id } = BZ.m, r = find(t, id); if(!r) return;
   const C = ctxFor(t, r), src = C.ord; if(!src || !(src.lines || []).length){ toast('Link an order with goods first'); return; }
   if(!find('ord', src.docId)) return bzGenerate(g);
-  const CO = BZ.co || CODEF, L = await pcLetterhead(), P = C.party || {}, S = C.shp || {}, cur = src.cur || 'USD', F = "font-family:'Inter',sans-serif";
+  const CO = BZ.cp || CODEF, L = await pcLetterhead(), P = C.party || {}, S = C.shp || {}, cur = src.cur || 'USD', F = "font-family:'Inter',sans-serif";
   const dom = /saudi|ksa/i.test(P.country || ''), ct = (P.contacts || [])[0] || {}, vp = dom ? num(CO.vatPc) : 0, fx = num((BZ.pc || PDEF).fx) || 3.75;
   const pk = String(src.pack || 'Pallets'), isP = g === 'pl';
   let ciNo = src.ciNo, ciDate = src.ciDate;
@@ -37891,7 +37891,7 @@ async function bzDoc(g){
   if(ok){
     try{
       await bzMut('ord', src.docId, (x) => { x.gen = x.gen || {}; x.gen[g] = { at: Date.now(), by: me() }; if(ciNo && !x.ciNo){ x.ciNo = ciNo; x.ciDate = ciDate; } addHist(x, NAMES[g][0].charAt(0) + NAMES[g][0].slice(1).toLowerCase() + ' ' + docNo + ' prepared'); });
-      if(ciNo && !src.ciNo){ const o = Object.assign({}, CO, { ciNext: String((Math.round(num(CO.ciNext)) || 1) + 1) }); await window.__db.saveConfigObject('bzCo', o); BZ.co = o; }
+      if(ciNo && !src.ciNo){ const o = Object.assign({}, CO, { ciNext: String((Math.round(num(CO.ciNext)) || 1) + 1) }); await window.__db.saveConfigObject('bzCo', o); BZ.cp = o; }
     }catch(e){ console.error(e); }
   }
 }
@@ -37943,7 +37943,7 @@ const ACT = {
     try{ await bzMut(tt, rid, (x) => { x.docs = (x.docs || []).filter(y => y.id !== d.id); addHist(x, 'File deleted: ' + d.name); }); await bzUnstore(d); toast('File deleted'); }catch(e){ console.error(e); toast('Could not delete. Check your connection.'); }
   },
   gen(el){ const g = el.dataset.g; if(g === 'quote' || g === 'pi' || g === 'ci' || g === 'pl') bzDoc(g); else bzGenerate(g); },
-  async cosave(){ const o = Object.assign({}, BZ.co); document.querySelectorAll('#screen-bz-sales [data-co]').forEach(i => { o[i.dataset.co] = i.value.trim(); }); try{ await window.__db.saveConfigObject('bzCo', o); BZ.co = o; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } },
+  async cosave(){ const o = Object.assign({}, BZ.cp); document.querySelectorAll('#screen-bz-sales [data-co]').forEach(i => { o[i.dataset.co] = i.value.trim(); }); try{ await window.__db.saveConfigObject('bzCo', o); BZ.cp = o; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } },
   async pcsave(){ const o = Object.assign({}, BZ.pc); document.querySelectorAll('#screen-bz-sales [data-ps]').forEach(i => { o[i.dataset.ps] = i.value === '' ? 0 : num(i.value); }); try{ await window.__db.saveConfigObject('bzPrice', o); BZ.pc = o; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } },
   pcord(){ const c = pcCalc(BZ.pc, BZ.pq); if(!c.price){ toast('Check the numbers first'); return; } const pr = String(Math.round(c.price / c.fx * 100) / 100); const ct = String(Math.max(1, Math.round(num(BZ.pq.ct)) || 1)); openForm('ord', null, { cont: ct, cur: 'USD', credit: BZ.pq.cr !== '0' ? BZ.pq.cr : '', pay: BZ.pq.cr !== '0' ? 'Usance LC' : '', lines: [{ item: 'Polyspin Yarn', spec: '', qty: String(Math.round(c.qty)), unit: 'kg', price: pr }] }); },
   async fu(){ const { t, id } = BZ.m, d = $('bzFuD').value, tx = $('bzFuT').value.trim(); try{ await bzMut(t, id, (x) => { x.fu = d ? { d, t: tx } : null; addHist(x, d ? 'Follow-up set for ' + fmtDate(d) + (tx ? ': ' + tx : '') : 'Follow-up cleared'); }); toast('Saved'); }catch(e){ toast('Could not save. Check your connection.'); } },
