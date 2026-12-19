@@ -38220,7 +38220,7 @@ function logRows(list, empty){
   const rows = list.slice(P.a, P.b).map(e => {
     const item = e.t === 'mach' ? E(cfgOf().mach[e.i] || 'Machine ' + (e.i + 1)) : e.t === 'waste' ? E(e.wt || '') : /^fin/.test(e.t) ? E(e.pl || '') : E(MN[e.mat] || '') + (e.pl ? ' · ' + E(e.pl) : '');
     const ty = { in: ['in', 'IN'], out: ['out', 'OUT'], count: ['open', 'COUNT'], waste: ['out', 'WASTE'], fin_in: ['in', 'IN'], fin_out: ['out', 'OUT'], fin_count: ['open', 'COUNT'] }[e.t] || (e.on ? ['in', 'START'] : ['out', 'STOP']);
-    const det = [e.t === 'mach' && e.pl ? 'Colour ' + E(e.pl) : '', e.sup ? 'From ' + E(e.sup) : '', e.to ? 'To ' + E(e.to) : '', (e.t === 'count' || e.t === 'fin_count') && e.was != null ? 'App had ' + f1(e.was) : '', E(e.note || '')].filter(Boolean).join(' · ');
+    const det = [e.t === 'mach' && e.pl ? 'Colour ' + E(e.pl) : '', e.sup ? 'From ' + E(e.sup) : '', e.to ? 'To ' + E(e.to) : '', e.mbp ? 'Master batch ' + f1(e.mbp) + '%' : '', (e.t === 'count' || e.t === 'fin_count') && e.was != null ? 'App had ' + f1(e.was) : '', E(e.note || '')].filter(Boolean).join(' · ');
     return [`${fmtDate(e.d)} <span class="sxSm2">${tOf(e.at)}</span>`, tag(ty[0], ty[1]), item, e.t === 'mach' ? '' : `<b>${f1(e.qty)}</b>`, `<span class="sxSm2">${det}</span>`, `<span class="sxSm2">${E(e.by || '')}</span>`];
   });
   return card(sxTbl(cols, rows, null, empty || 'Nothing recorded for this month.') + P.html);
@@ -38241,7 +38241,8 @@ function vHist(){
 function vFin(){
   const c = cfgOf(), P = S.prods.slice().sort((a, b) => pLabel(a).localeCompare(pLabel(b))), L = S.logs.filter(e => /^fin/.test(e.t));
   const tot = P.reduce((a, p) => a + finOf(p.docId), 0), made = L.filter(e => e.t === 'fin_in').reduce((a, e) => a + num(e.qty), 0), sent = L.filter(e => e.t === 'fin_out').reduce((a, e) => a + num(e.qty), 0);
-  let h = `<div class="sxGrid" style="margin-bottom:12px">${sxTile('Finished yarn', f1(tot) + '<small> kg</small>', P.length + ' products in the warehouse', '', 'pack', 'green')}${sxTile('Made this month', f1(made) + '<small> kg</small>', '', '', 'up', 'purple')}${sxTile('Sent out this month', f1(sent) + '<small> kg</small>', '', '', 'down', 'amber')}</div>`;
+  const MB = L.filter(e => e.t === 'fin_in' && num(e.mbp) > 0), mbQ = MB.reduce((a, e) => a + num(e.qty), 0), mbKg = MB.reduce((a, e) => a + num(e.qty) * num(e.mbp) / 100, 0);
+  let h = `<div class="sxGrid" style="margin-bottom:12px">${sxTile('Finished yarn', f1(tot) + '<small> kg</small>', P.length + ' products in the warehouse', '', 'pack', 'green')}${sxTile('Made this month', f1(made) + '<small> kg</small>', '', '', 'up', 'purple')}${sxTile('Sent out this month', f1(sent) + '<small> kg</small>', '', '', 'down', 'amber')}${sxTile('Master batch used', f1(mbKg) + '<small> kg</small>', mbQ ? 'Real use: ' + f1(mbKg / mbQ * 100) + '% of ' + f1(mbQ) + ' kg made (only entries with the %)' : 'Write the % when you add Made yarn', '', 'pack', 'blue')}</div>`;
   const cols = c.pf.map(f => [E(f), '']).concat([['In stock kg', '', 'r']]);
   h += sxHead('Finished yarn in store') + card(sxTbl(cols, P.map(p => c.pf.map(f => E((p.a || {})[f] || '')).concat([`<b>${f1(finOf(p.docId))}</b>`])), null, 'No product yet. Press Update, choose Made (in) and write the first product.'));
   return h + monthIn() + sxHead('History', 'Finished yarn') + logRows(L);
@@ -38349,6 +38350,7 @@ function formRender(){
     b = fld('Product', sel('prod', v.prod, prods.concat(k === 'fin_in' ? [['__new', '+ New product']] : []), 'Choose product'), 1);
     if(isNew) b += c.pf.map(f => fld(f, `<input type="text" data-fa="${E(f)}" value="${E((v.a || {})[f] || '')}">`, /detail/i.test(f))).join('');
     b += fld(k === 'fin_count' ? 'Real stock now (kg)' : 'Quantity (kg)', inp('qty', v.qty, 'number')) + fld('Date', inp('d', v.d, 'date'));
+    if(k === 'fin_in') b += fld('Master batch used (%) - optional', inp('mbp', v.mbp, 'number', 'Leave empty if not known'));
     if(k === 'fin_out') b += fld('Sent to (customer)', inp('to', v.to));
     b += fld('Note', inp('note', v.note), k !== 'fin_out');
   }
@@ -38415,9 +38417,10 @@ async function save(){
         F.busy = 1; if(same) pid = same.docId; else { pid = 'psk_p_' + uid(); await db().bzSet(pid, 'psk_prod', { a, created: Date.now(), by: me() }); label = pLabel({ a }); }
       } else F.busy = 1;
       if(!label){ const p = S.prods.find(x => x.docId === pid); label = p ? pLabel(p) : ''; }
+      if(k === 'fin_in' && String(v.mbp || '').trim() !== '' && need(!(num(v.mbp) > 0 && num(v.mbp) <= 100), 'Master batch % must be between 0 and 100 (or leave it empty)')) return;
       let was = null;
       await applyBal((b) => { was = b.fin[pid]; if(k === 'fin_in') b.fin[pid] = r2((b.fin[pid] || 0) + q); else if(k === 'fin_out') b.fin[pid] = r2(Math.max(0, (b.fin[pid] || 0) - q)); else b.fin[pid] = r2(q); });
-      await addLog({ t: k, prod: pid, pl: label, qty: q, d: v.d || today(), note: v.note || '', to: v.to || '', was: k === 'fin_count' ? (was == null ? null : r2(was)) : undefined });
+      await addLog({ t: k, prod: pid, pl: label, qty: q, d: v.d || today(), note: v.note || '', to: v.to || '', mbp: k === 'fin_in' && num(v.mbp) > 0 ? num(v.mbp) : undefined, was: k === 'fin_count' ? (was == null ? null : r2(was)) : undefined });
     } else if(k === 'waste'){
       if(need(q <= 0, 'Write the quantity')) return; F.busy = 1;
       await addLog({ t: 'waste', wt: v.wt, qty: q, d: v.d || today() });
