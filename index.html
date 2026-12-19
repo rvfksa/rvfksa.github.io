@@ -37927,20 +37927,44 @@ async function bzDoc(g, X){
     if(src.no) meta.push(['Our order ref.', src.no]); if(src.bpo) meta.push(['Your PO no.', src.bpo + (src.bpod ? ' / ' + fmtDate(src.bpod) : '')]);
     if(g === 'quote' || g === 'pi'){ const cn = [CO.cName, CO.cPhone].filter(Boolean).join(' - '); if(cn) meta.push(['Our contact', cn]); if(CO.cMail) meta.push(['E-mail', CO.cMail]); }
     if(g === 'quote' && num(CO.valid)) meta.push(['Valid until', fmtDate(addD(src.date || today(), Math.round(num(CO.valid))))]);
-    blocks.push(`<div style="${F};display:flex;gap:28px;padding:6px 0 10px;border-top:1.5px solid #0f172a;border-bottom:1px solid #cbd5e1"><div style="flex:1.2;min-width:0"><div style="${lab}">${(g === 'pl') ? 'Consignee' : 'Bill to'}</div><div style="font-size:15px;font-weight:700;color:#0f172a;padding:2px 0">${E(P.name || '-')}</div><div style="font-size:13px;color:#334155;line-height:1.55">${bl.map(E).join('<br>')}</div>${shipTo ? `<div style="${lab};margin-top:8px">Ship to</div><div style="font-size:13px;color:#334155;line-height:1.55">${shipTo.split(/\n/).map(E).join('<br>')}</div>` : ''}</div><div style="flex:1;min-width:0"><table style="width:100%;border-collapse:collapse">${meta.map(m => `<tr><td style="padding:2px 0;${lab}">${E(m[0])}</td><td style="padding:2px 0;font-size:13px;font-weight:700;text-align:right;color:#0f172a">${E(m[1] || '-')}</td></tr>`).join('')}</table></div></div>`);
+    blocks.push(`<div style="${F};display:flex;gap:28px;padding:6px 0 10px;border-top:1.5px solid #0f172a;border-bottom:1px solid #cbd5e1"><div style="flex:1.2;min-width:0"><div style="${lab}">${(g === 'pl') ? 'Consignee' : 'Bill to'}</div><div style="font-size:15px;font-weight:700;color:#0f172a;padding:2px 0">${P.name ? E(P.name) : '<span style="color:#94a3b8">[Buyer name]</span>'}</div><div style="font-size:13px;color:#334155;line-height:1.55">${bl.map(E).join('<br>')}</div>${shipTo ? `<div style="${lab};margin-top:8px">Ship to</div><div style="font-size:13px;color:#334155;line-height:1.55">${shipTo.split(/\n/).map(E).join('<br>')}</div>` : ''}</div><div style="flex:1;min-width:0"><table style="width:100%;border-collapse:collapse">${meta.map(m => `<tr><td style="padding:2px 0;${lab}">${E(m[0])}</td><td style="padding:2px 0;font-size:13px;font-weight:700;text-align:right;color:#0f172a">${E(m[1] || '-')}</td></tr>`).join('')}</table></div></div>`);
     const cells = rows.slice(idr.length ? 2 : 1).reduce((x, y) => x.concat(y), []).filter(c => c[1] !== undefined && c[1] !== null && String(c[1]).trim() !== '');
     let tr2 = ''; for(let i = 0; i < cells.length; i += 2){ const two = [cells[i], cells[i + 1]]; tr2 += '<tr>' + two.map(c => c ? `<td style="width:50%;padding:5px 10px 5px 0;border-bottom:1px solid #e2e8f0;vertical-align:top"><div style="${lab}">${E(c[0])}</div><div style="font-size:13px;color:#0f172a">${E(String(c[1]))}</div></td>` : '<td style="border-bottom:1px solid #e2e8f0"></td>').join('') + '</tr>'; }
     if(tr2) blocks.push(`<div style="${F};padding:4px 0 8px"><table style="width:100%;border-collapse:collapse;table-layout:fixed">${tr2}</table></div>`);
   }
   const fxc = cur === 'EUR' ? (num((BZ.pc || PDEF).fxe) || 4.4) : fx, m2 = (v) => num(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), mp = (v) => num(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   const sub = total(src), vat = sub * vp / 100, gr = sub + vat, grS = cur === 'SAR' ? gr : gr * fxc;
-  const ln = src.lines.map((l, i) => g === 'pl'
-    ? `<tr>${td(i + 1, 'center', '5%')}${td('<b>' + E(l.item) + '</b>' + (l.spec ? '<br><span style="color:#64748b">' + E(l.spec) + '</span>' : ''))}${td(money(l.qty) + ' ' + E(l.unit || 'kg'), 'right', '18%')}${td(i === 0 ? E(pkT) : '', 'right', '16%')}</tr>`
-    : `<tr>${td(i + 1, 'center', '5%')}${td('<b>' + E(l.item) + '</b>' + (l.spec ? '<br><span style="color:#64748b">' + E(l.spec) + '</span>' : ''))}${td(money(l.qty) + ' ' + E(l.unit || 'kg'), 'right', '16%')}${td(mp(l.price), 'right', '14%')}${td(m2(num(l.qty) * num(l.price)), 'right', '16%')}</tr>`).join('');
-  const tr = (k, v, b) => `<tr><td colspan="4" style="padding:7px 9px;border:0;border-bottom:1px solid #e2e8f0;font-size:13px;text-align:right;${b ? 'font-weight:700;background:#f1f5f9' : ''}">${k}</td>${td(v, 'right').replace('border-bottom:1px solid #e2e8f0;', 'border-bottom:1px solid #e2e8f0;' + (b ? 'font-weight:700;background:#f1f5f9;' : ''))}</tr>`;
-  if(g === 'pl') blocks.push(`<div style="${F};padding:4px 0"><table style="width:100%;border-collapse:collapse"><thead><tr>${th('#', 'center')}${th('Description')}${th('Net quantity', 'right')}${th('Packages', 'right')}</tr></thead><tbody>${ln}</tbody></table></div>`);
-  else blocks.push(`<div style="${F};padding:4px 0"><table style="width:100%;border-collapse:collapse"><thead><tr>${th('#', 'center')}${th('Description')}${th('Quantity', 'right')}${th('Unit price (' + E(cur) + ' per ' + E(((src.lines || [])[0] || {}).unit || 'kg') + ')', 'right')}${th('Amount (' + E(cur) + ')', 'right')}</tr></thead><tbody>${ln}${tr('Total ' + E(cur), m2(sub), 1)}${dom ? tr('VAT ' + vp + '%', m2(vat)) + tr('Grand total ' + E(cur), m2(gr), 1) + (cur === 'USD' || cur === 'EUR' ? tr('Grand total SAR (1 ' + cur + ' = ' + fxc + ' SAR)', m2(grS), 1) : '') : tr('VAT: export of goods, 0%', '0.00')}</tbody></table></div>`);
-  if(g === 'ci' || g === 'pi' || g === 'quote') blocks.push(`<div style="${F};padding:2px 0 6px;font-size:13px;font-weight:700;color:#0f172a">VALUE: ${E(amtWords(dom ? grS : sub, dom ? 'SAR' : cur))}</div>`);
+  const GL = (src.lines || []).filter(l => l.item || num(l.qty) > 0), okL = GL.some(l => num(l.qty) > 0), noCountry = !String(P.country || '').trim();
+  const rowH = GL.map((l, i) => g === 'pl'
+    ? `<tr>${td(i + 1, 'center')}${td('<b>' + E(l.item) + '</b>' + (l.spec ? '<br><span style="color:#64748b">' + E(l.spec) + '</span>' : ''))}${td(money(l.qty) + ' ' + E(l.unit || 'kg'), 'right')}${td(i === 0 ? E(pkT) : '', 'right')}</tr>`
+    : `<tr>${td(i + 1, 'center')}${td('<b>' + E(l.item) + '</b>' + (l.spec ? '<br><span style="color:#64748b">' + E(l.spec) + '</span>' : ''))}${td(money(l.qty) + ' ' + E(l.unit || 'kg'), 'right')}${td(mp(l.price), 'right')}${td(m2(num(l.qty) * num(l.price)), 'right')}</tr>`);
+  const nc = g === 'pl' ? 4 : 5, cgW = g === 'pl' ? ['6%', '', '20%', '18%'] : ['6%', '', '17%', '15%', '17%'];
+  const cg = '<colgroup>' + cgW.map(w => `<col${w ? ` style="width:${w}"` : ''}>`).join('') + '</colgroup>';
+  const tr = (k, v, b) => `<tr><td colspan="${nc - 1}" style="padding:7px 9px;border:0;border-bottom:1px solid #e2e8f0;font-size:13px;text-align:right;${b ? 'font-weight:700;background:#f1f5f9' : ''}">${k}</td>${td(v, 'right').replace('border-bottom:1px solid #e2e8f0;', 'border-bottom:1px solid #e2e8f0;' + (b ? 'font-weight:700;background:#f1f5f9;' : ''))}</tr>`;
+  const thead = g === 'pl' ? `<tr>${th('#', 'center')}${th('Description')}${th('Net quantity', 'right')}${th('Packages', 'right')}</tr>` : `<tr>${th('#', 'center')}${th('Description')}${th('Quantity', 'right')}${th('Unit price (' + E(cur) + ' per ' + E((GL[0] || {}).unit || 'kg') + ')', 'right')}${th('Amount (' + E(cur) + ')', 'right')}</tr>`;
+  const vatRows = noCountry ? '' : (dom ? tr('VAT ' + vp + '%', m2(vat)) + tr('Grand total ' + E(cur), m2(gr), 1) + (cur === 'USD' || cur === 'EUR' ? tr('Grand total SAR (1 ' + cur + ' = ' + fxc + ' SAR)', m2(grS), 1) : '') : tr('VAT: export of goods, 0%', '0.00'));
+  const totH = g === 'pl' ? '' : tr('Total ' + E(cur), m2(sub), 1) + vatRows;
+  const tbl = (inner) => `<div style="${F};padding:4px 0"><table style="width:100%;border-collapse:collapse;table-layout:fixed">${cg}${inner}</table></div>`;
+  if(!okL && X && X.preview){
+    blocks.push(`<div style="${F};padding:18px 14px;border:1px dashed #94a3b8;color:#64748b;font-size:13px;text-align:center;margin:6px 0">Add the goods (item, quantity and price) to see the table and the total.</div>`);
+  } else {
+    /* many items: the table is cut into pieces that fit the A4 page, and every page repeats the column headings */
+    const mm = Math.max(8, Math.min(14, L.page.mL || 10)), kk = (210 - 2 * mm) / 760, avail = (297 - 2 * mm) / kk - 4, gap = 1.5 / kk;
+    const meas = (arr) => { const w = document.createElement('div'); w.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;'; w.innerHTML = arr.map(h => `<div>${h}</div>`).join(''); document.body.appendChild(w); const o = Array.from(w.children).map(c => c.offsetHeight); w.remove(); return o; };
+    const pre = meas(blocks), hh = meas([tbl(`<thead>${thead}</thead>`)])[0], rh = meas(rowH.map(r => tbl(`<tbody>${r}</tbody>`))), th2 = totH ? meas([tbl(`<tbody>${totH}</tbody>`)])[0] : 0;
+    let y = 0; pre.forEach(h => { if(y + h > avail && y > 0) y = 0; y += h + gap; });
+    const chunks = []; let cur = [], curH = 0;
+    const flush = (withTot) => { chunks.push(tbl(`<thead>${thead}</thead><tbody>${cur.join('')}${withTot ? totH : ''}</tbody>`)); y += curH + (withTot ? th2 : 0) + gap; cur = []; curH = 0; };
+    for(let k = 0; k < rowH.length; k++){
+      if(!cur.length){ if(y + hh + rh[k] > avail && y > 0) y = 0; curH = hh; }
+      else if(y + curH + rh[k] > avail){ flush(false); y = 0; curH = hh; }
+      cur.push(rowH[k]); curH += rh[k];
+    }
+    if(totH && y + curH + th2 > avail && cur.length > 1){ const last = cur.pop(), lh = rh[rowH.indexOf(last)] || 0; curH -= lh; flush(false); y = 0; cur = [last]; curH = hh + lh; }
+    flush(true);
+    chunks.forEach(c => blocks.push(c));
+  }
+  if((g === 'ci' || g === 'pi' || g === 'quote') && sub > 0) blocks.push(`<div style="${F};padding:2px 0 6px;font-size:13px;font-weight:700;color:#0f172a">VALUE: ${E(amtWords(dom ? grS : sub, dom ? 'SAR' : cur))}</div>`);
   if(g === 'ci' || g === 'pl') blocks.push(`<div style="${F};padding:4px 0">${grid([[['Packages', pkT], ['Net weight (kg)', S.net ? money(S.net) : ''], ['Gross weight (kg)', S.gross ? money(S.gross) : ''], ['Tare (kg)', S.net && S.gross ? money(num(S.gross) - num(S.net)) : '']]])}</div>`);
   if(String(src.rem || '').trim()) blocks.push(`<div style="${F};padding:6px 0;font-size:12.5px;color:#334155;line-height:1.6"><b style="color:#0f172a">Remarks</b><br>${String(src.rem).split(/\n/).map(E).join('<br>')}</div>`);
   if(g === 'ci' || g === 'pi' || g === 'quote') blocks.push(`<div style="${F};padding:6px 0;font-size:12.5px;color:#334155;line-height:1.6"><b style="color:#0f172a">Bank details</b><br>Payable to: ${E(CO.payable)}<br>Bank: ${E(CO.bank)}${CO.bankAddr ? ', ' + E(CO.bankAddr) : ''}<br>Account no.: ${E(CO.acct)}<br>IBAN: ${E(CO.iban)}<br>SWIFT: ${E(CO.swift)}</div>`);
@@ -37951,7 +37975,7 @@ async function bzDoc(g, X){
 blocks.push(`<div style="${F};padding:18px 0 0"><div style="font-size:11px;color:#64748b">For and on behalf of ${E(L.company)}</div><div style="display:flex;padding-top:46px"><div style="width:280px;border-top:1px solid #0f172a;padding-top:5px;font-size:13px;color:#0f172a"><b>${E(CO.signName)}</b><br><span style="color:#475569">${E(CO.signTitle)}, ${E(L.company)}</span><br><span style="color:#64748b;font-size:10.5px">Signature and company stamp</span></div></div></div>`);
   if(X && X.preview){ BZ.lhc = L; return blocks; }
   toast('Making the PDF…');
-  const ok = await rvfMakePdf(blocks, (NAMES[g][1] + '-' + (docNo || 'doc')).toLowerCase() + '.pdf', { format: 'a4', m: Math.max(8, Math.min(14, L.page.mL || 10)) });
+  const ok = await rvfMakePdf(blocks, (NAMES[g][1] + '-' + (docNo || 'doc')).toLowerCase() + '.pdf', { format: 'a4', m: Math.max(8, Math.min(14, L.page.mL || 10)), footer: NAMES[g][0].charAt(0) + NAMES[g][0].slice(1).toLowerCase() + ' ' + (docNo || '') + '  |  ' + L.company });
   if(ok && X){
     try{
       await bzMut('doc', X.id, (x) => { x.gen = { at: Date.now(), by: me() }; });
