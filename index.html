@@ -2340,6 +2340,7 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
 
   button.a2GrpB{ border:0; background:none; padding:0 0 0 6px; font:inherit; font-size:10px; color:var(--muted); cursor:pointer; text-decoration:underline dotted; } button.a2GrpB.man{ color:#4f46e5; font-weight:600; } button.a2GrpB:hover{ color:var(--accent,#4f46e5); }
 .a2Vio .a2VioR .pillBtn[disabled]{opacity:.4;cursor:default;pointer-events:none;}
+button.a2RvB{ border:0; background:none; padding:0; margin-top:2px; font:inherit; font-size:10.5px; color:#4f46e5; cursor:pointer; text-decoration:underline; }
 /* Unrolling month chips (one line) and plain day links; My Status month chips on one line */
 .sxMonBar .pkmChip, #screen-mystatus .pkmChip{ flex-direction:row; align-items:center; gap:8px; padding:8px 14px; }
 .sxDayLk{ color:inherit; text-decoration:none; cursor:pointer; } .sxDayLk:hover{ text-decoration:underline; }
@@ -24624,7 +24625,7 @@ function a2DrawSheet0(){
       <div class="a2Fl a2MnW"><span class="a2Mn"><button type="button" class="iconBtn" data-a2="prev" title="Previous month">&lsaquo;</button><b class="a2Month">${acYmLabel(A2.ym)}</b>${op && ed ? `<button type="button" class="a2Cyc a2CycB" data-a2="dates" title="Salary month. The picks are counted between these dates. Click to change.">${cyc}</button>` : `<span class="a2Cyc" title="Salary month">${cyc}</span>`}<button type="button" class="iconBtn" data-a2="next" title="Next month">&rsaquo;</button></span>${datesPop}</div>
       ${full ? `<input type="text" id="a2Q" class="acQ a2Srch" placeholder="Search name or ID" value="${acEsc(A2.q)}" autocomplete="off">
       <div class="a2Fl"><button type="button" class="pillBtn${fCnt ? ' ok' : ''}" data-a2="filt" title="Filter the list">${a2Svg('filter', 13)}Filter${fCnt ? ' ' + fCnt : ''}</button>${panel}</div>` : ''}
-      ${ed && op ? `<span class="a2Grp"><button type="button" class="pillBtn${needCalc ? ' ok' : ' ok'}" data-a2="calc" ${A2.busy ? 'disabled' : ''} title="${d && d.calcAt ? 'Picks counted ' + a2Stamp(d.calcAt) + '. ' : ''}Count the picks again for the dates shown">${A2.busy ? 'Calculating…' : (d && d.calcAt ? 'Recalculate' : 'Calculate picks')}</button>${full ? `<button type="button" class="pillBtn" data-a2="recalc" title="Apply the latest settings to the saved picks and amounts">Update rates</button>` : ''}${full ? `<button type="button" class="pillBtn a2Ic" data-a2="refresh" title="Refresh: add new operators" aria-label="Refresh">${a2Svg('refresh', 14)}</button>` : ''}</span>` : ''}
+      ${ed && op ? `<span class="a2Grp"><button type="button" class="pillBtn${needCalc ? ' ok' : ' ok'}" data-a2="calc" ${A2.busy ? 'disabled' : ''} title="${d && d.calcAt ? 'Picks counted ' + a2Stamp(d.calcAt) + '. ' : ''}Count the picks again for the dates shown">${A2.busy ? 'Calculating…' : (d && d.calcAt ? 'Recalculate' : 'Calculate picks')}</button>${full ? `<button type="button" class="pillBtn" data-a2="recalc" title="Apply the latest settings to the saved picks and amounts">Update rates</button>` : ''}${full ? `<button type="button" class="pillBtn" data-a2="refresh" title="Add new operators and update from profiles">${a2Svg('refresh', 13)}Refresh</button>` : ''}</span>` : ''}
       ${ed && full && !op ? `<span class="a2Grp"><button type="button" class="pillBtn" data-a2="refresh" title="Add new people and update from profiles">${a2Svg('refresh', 13)}Refresh</button>${sec === 'sponsor' ? `<button type="button" class="pillBtn${A2.tyOpen ? ' ok' : ''}" data-ty="toggle" title="Beaming / Tying commission">Tying commission</button>` : ''}</span>` : ''}
       <span class="a2StW">${full ? `<span class="a2Stat">${status}</span>` : ''}</span>
       ${full ? `<div class="a2Sv"><div class="a2SvRow"><button type="button" class="pillBtn" data-a2="dl" title="Download PDF or Excel" aria-label="Download">${DL_ICON}<span class="a2Lbl">Download</span></button><button type="button" class="pillBtn" data-a2="bank" title="Bank transfer list (PDF or Excel for the bank)" aria-label="Bank transfer">${a2Svg('wallet', 14)}<span class="a2Lbl">Bank</span></button>${ed ? `<button type="button" class="pillBtn ok" data-a2="save" ${d.dirty && !A2.busy ? '' : 'disabled'}>Save sheet</button>` : ''}</div></div>` : ''}</div>`; }
@@ -26105,7 +26106,7 @@ function a2ColsB(sec, all){
   cols.forEach(c => { if(c.k === 'rm'){
     const t0 = c.text, h0 = c.html;
     c.text = (r, i) => [t0(r, i), (r.ilt || []).join(', ')].filter(Boolean).join(', ');
-    c.html = (r, e, i) => { const x = h0(r, e, i) || '', l = r.ilt || []; return x + (l.length ? (x ? '<br>' : '') + `<span class="a2Jn">${l.map(acEsc).join('<br>')}</span>` : ''); };
+    c.html = (r, e, i) => { const x = h0(r, e, i) || '', l = r.ilt || [], dd = a2Doc(), rv = !A2.pdf && acCanEdit() && dd && dd.keep && dd.keep[r.id] === 1 && /vacation/i.test(r.jdt || '') ? `<br><button type="button" class="a2RvB" data-a2x="takeout" data-id="${acEsc(r.id)}" title="Take him out of this sheet">Remove from sheet</button>` : ''; return x + (l.length ? (x ? '<br>' : '') + `<span class="a2Jn">${l.map(acEsc).join('<br>')}</span>` : '') + rv; };
   } });
   return cols;
 }
@@ -26589,6 +26590,7 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest && e.target.closest('[data-a2x="keep"],[data-a2x="keep2"]'); if(!t || !acCanEdit()) return; const d = a2Doc(); if(!d) return;
   const id = t.dataset.id, u = (state.users || []).find(x => x.loginId === id); if(!u) return;
   d.keep = d.keep || {}; d.keep[id] = 1;
+  delete d.keep[a2HKey('vac', id)];
   if(t.dataset.a2x === 'keep' && !d.rows.some(r => r.id === id)){ d.rows.push(a2NewRow(d.sec, u)); d.rows.sort((a, b) => a2Num(a.id, b.id)); }
   a2Touch(); a2Draw();
 });
@@ -29527,12 +29529,12 @@ function a2VacNote(){ const l = a2VacList(); return l.length ? `<div class="hrNo
 function a2OtherNote(){ const o = a2OtherList(); return o.length ? `<div class="hrNote a2VacN" style="margin:8px 0;"><b>Not in this sheet, paid another way (Pay desk):</b> ${o.map(acEsc).join(', ')}.</div>` : ''; }
 function a2NtRows(){
   const it = a2HItems(), rows = [];
-  it.vac.forEach(x => { const kp = a2Doc() && a2Doc().keep && a2Doc().keep[x.id] === 1; rows.push(`<div class="ntRow"><span class="ntTag v">On vacation${kp ? ' \u00B7 in sheet' : ''}</span><span class="ntTx">${acEsc(x.t)}${kp ? ' <i>(paid only the days he worked)</i>' : ''}</span><span class="ntAct">${acCanEdit() ? `<button type="button" class="ntAdd" data-a2x="keep" data-id="${acEsc(x.id)}"${kp ? ' disabled' : ''}>Add to sheet</button><button type="button" class="pillBtn" data-a2x="takeout" data-id="${acEsc(x.id)}"${kp ? '' : ' disabled'}>Remove from sheet</button>` : ''}</span></div>`); });
+  it.vac.forEach(x => { const kp = a2Doc() && a2Doc().keep && a2Doc().keep[x.id] === 1; if(kp || a2Hid('vac', x.id)) return; rows.push(`<div class="ntRow"><span class="ntTag v">On vacation</span><span class="ntTx">${acEsc(x.t)}</span><span class="ntAct">${acCanEdit() ? `<button type="button" class="ntAdd" data-a2x="keep" data-id="${acEsc(x.id)}">Add to sheet</button>` : ''}${a2HBtn('vac', x.id, 'On vacation: ' + x.t)}</span></div>`); });
   it.oth.forEach(x => { if(!a2Hid('oth', x.id)) rows.push(`<div class="ntRow"><span class="ntTag o">Paid another way</span><span class="ntTx">${acEsc(x.t)} <i>(Pay desk)</i></span><span class="ntAct">${a2HBtn('oth', x.id, 'Paid another way: ' + x.t)}</span></div>`); });
   it.dec.forEach(x => { if(!a2Hid('dec', x.id)) rows.push(`<div class="ntRow"><span class="ntTag d">Decide</span><span class="ntTx">${acEsc(x.t)}</span><span class="ntAct">${acCanEdit() ? `<button type="button" class="ntAdd" data-a2x="keep" data-id="${acEsc(x.id)}">Add to sheet</button>` : ''}${a2HBtn('dec', x.id, 'After the salary month: ' + x.t)}</span></div>`); });
   return rows;
 }
-function a2HidList(){ const d = a2Doc(); if(!d || !d.keep) return []; return Object.keys(d.keep).filter(k => k.indexOf('h|') === 0 && d.keep[k] && typeof d.keep[k] === 'object').filter(k => k.indexOf('h|vac|') !== 0).map(k => ({ k, v: d.keep[k] })); }
+function a2HidList(){ const d = a2Doc(); if(!d || !d.keep) return []; return Object.keys(d.keep).filter(k => k.indexOf('h|') === 0 && d.keep[k] && typeof d.keep[k] === 'object').filter(k => !(k.indexOf('h|vac|') === 0 && d.keep[k.slice(6)] === 1)).map(k => ({ k, v: d.keep[k] })); }
 function a2HidBox(){
   const l = a2HidList(); if(!l.length) return '';
   return `<details class="ntHid"${A2.hidOpen ? ' open' : ''}><summary>Hidden notices (${l.length})</summary>${l.map(x => `<div class="ntRow"><span class="ntTx">${acEsc(x.v.t || x.k)}</span><span class="ntAct">${acCanEdit() ? `<button type="button" class="ntHide" data-a2h="show" data-k="${encodeURIComponent(x.k)}">Show again</button>` : ''}</span></div>`).join('')}</details>`;
