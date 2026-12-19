@@ -2344,7 +2344,9 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
 .sxFitT th, .sxFitT td{ padding:7px 4px !important; font-size:10.5px; white-space:nowrap !important; line-height:1.2; }
 .sxFitT td *, .sxFitT th *{ white-space:nowrap !important; }
 .sxFitT th{ font-size:8.5px; letter-spacing:.02em; } .sxFitT td small, .sxFitT .sxSm2{ font-size:9.5px; }
-.sxFitT td:nth-child(4){ width:100%; max-width:0; overflow:hidden; text-overflow:ellipsis; }
+.sxFitT td:nth-child(4){ width:100%; max-width:0; overflow:hidden; text-overflow:ellipsis; text-align:left !important; }
+.sxFitT th:nth-child(4){ text-align:left !important; }
+.sxFitT td:nth-child(2){ padding-right:14px !important; } .sxFitT td:nth-child(3){ padding-left:6px !important; padding-right:10px !important; }
 .sxActs{ display:inline-flex; gap:2px; }
 .sxIcB{ border:0; background:none; padding:3px; cursor:pointer; color:var(--muted); display:inline-flex; align-items:center; opacity:.7; } .sxIcB:hover{ opacity:1; color:var(--text,#222); }
 @media (max-width:1000px){ .sxFitT .sxHd{ display:none; } }
@@ -31044,7 +31046,7 @@ function sxFinHtml(){
   const dayBar = `<div class="sxDayBar"><button type="button" class="mini-icon-btn sxDayB" data-sx="fday" data-v="1" title="Older day" aria-label="Older day">&lsaquo;</button><input type="date" class="sxDayIn" data-ff="fin" data-fn="day" value="${skEsc(sel)}" aria-label="Day"><button type="button" class="mini-icon-btn sxDayB" data-sx="fday" data-v="-1" title="Newer day" aria-label="Newer day">&rsaquo;</button><select class="sxDaySel" data-ff="fin" data-fn="dept" aria-label="Department">${sxOpt(o.depts, f.dept, 'All departments')}</select><select class="sxDaySel" data-ff="fin" data-fn="mc" aria-label="Machine">${sxOpt(o.ms.map(m => [m.id, m.name || m.id]), f.mc, 'All machines')}</select><span class="sxSm2 sxDayN">${dayRows.length} ${dayRows.length === 1 ? 'entry' : 'entries'} on ${skEsc(fmtDate(sel))}</span></div>`;
   const wh = (e) => { const x = new Date(Number(e.t) || 0), p = (n) => String(n).padStart(2, '0'), full = skEsc(fmtDate(e.d)) + (e.t ? ' ' + p(x.getHours()) + ':' + p(x.getMinutes()) : ''); return `<span title="${full}">${skEsc(String(e.d).slice(5))}${e.t ? ' <span class="sxSm2">' + p(x.getHours()) + ':' + p(x.getMinutes()) + '</span>' : ''}</span>`; };
   const fn1 = (e) => `<span class="sxSm2" title="${skEsc(e.by || '')}">${skEsc(String(e.by || '').trim().split(/\s+/)[0])}</span>`;
-  const tb = dayRows.map(e => [wh(e), `<b>${skEsc(e.mcn)}</b>`, `<span title="${skEsc((e.item || '') + (e.col ? ' · ' + e.col : ''))}">` + skEsc(e.item || '') + (e.col ? ' <span class="sxSm2">· ' + skEsc(e.col) + '</span>' : '') + '</span>', `<span class="sxSm2">${e.size ? skEsc(e.size) : '<b style="color:#c0392b;">No size</b>'} ${skEsc(e.type || '')}</span>`, skEsc(e.dept || ''), fn1(e), fqc(fq1(e), e), fqc(fq2(e), e), sxM2c(fm2(e), 'a'), sxM2c(fm2(e), 'b'), `<b>${sxN(e.qty)}</b> <small>${fu(e)}</small>`].concat(act ? [`<span class="sxActs"><button type="button" class="sxIcB" data-sx="fedit" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Edit this entry" aria-label="Edit this entry">${sxIc('pen', 12)}</button>${adm ? `<button type="button" class="sxIcB" data-sx="undo" data-p="f" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 12)}</button>` : ''}</span>`] : []));
+  const tb = dayRows.map(e => [wh(e), `<b>${skEsc(e.mcn)}</b>`, `<span title="${skEsc((e.item || '') + (e.col ? ' · ' + e.col : ''))}">` + skEsc(e.item || '') + (e.col ? ' <span class="sxSm2">· ' + skEsc(e.col) + '</span>' : '') + '</span>', `<span class="sxSm2">${e.size ? skEsc(e.size) : '<b style="color:#c0392b;">No size</b>'} ${skEsc(e.type || '')}</span>`, skEsc(e.dept || ''), fn1(e), fqc(fq1(e), e), fqc(fq2(e), e), sxM2c(fm2(e), 'a'), sxM2c(fm2(e), 'b'), `<b>${sxN(e.qty)}</b> <small>${fu(e)}</small>`].concat(act ? [`<button type="button" class="sxIcB" data-sx="fmenu" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Edit or delete" aria-label="Edit or delete this entry"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`] : []));
   const fsum = (fn) => [['m', 'm'], ['pcs', 'pcs'], ['roll', 'rolls']].map(x => { const t = dayRows.filter(e => e.u === x[0]).reduce((a, e) => a + fn(e), 0); return t ? `<b>${sxN(t)}</b> ${x[1]}` : ''; }).filter(Boolean).join('<br>');
   const ft = ['', '<b>Total</b>', '', '', '', '', fsum(fq1), fsum(fq2), `<b>${sxN(dayRows.reduce((a, e) => a + fm2(e).a, 0))}</b> m&sup2;`, `<b>${sxN(dayRows.reduce((a, e) => a + fm2(e).b, 0))}</b> m&sup2;`, fsum(e => Number(e.qty) || 0)].concat(act ? [''] : []), ftOld = ['', '<b>Total</b>', '', '', '', '', (vm ? `<b>${sxN(vm)}</b> m` : '') + (vm && vr ? '<br>' : '') + (vr ? `<b>${sxN(vr)}</b> rolls` : '')].concat(adm ? [''] : []); void ftOld;
   h += sxFinDay(vis, m2bad, M2.filter(o => !o.x.ok).map(o => o.e)) + '<div class="card sxCard sxLg sxFitT">' + dayBar + sxTbl(cols, tb, ft, 'No entries on this day.') + '</div>' + sxFinHist();
@@ -31294,6 +31296,7 @@ document.addEventListener('click', async (ev) => {
   else if(a === 'saveraw') sxSaveRaw(); else if(a === 'saverw') sxSaveRw(); else if(a === 'savereq') sxSaveReq(); else if(a === 'reqdone') sxReqDone(v); else if(a === 'savefin') sxSaveFin();
   else if(a === 'undo') sxUndo(el.dataset.p, el.dataset.ym, v);
   else if(a === 'fedit') sxEditFin(el.dataset.ym, v);
+  else if(a === 'fmenu') sxFinMenu(el.dataset.ym, v);
   else if(a === 'fsx'){ SX.fsx = SX.fsx || {}; SX.fsx[v] = !SX.fsx[v]; skRender(); } else if(a === 'fsaddc'){ const mo = $('fsMore'); if(mo){ const inM = !!$('fsP'), r = document.createElement('div'); r.className = 'sxF fsRow'; r.innerHTML = sxField('Colour', '<input class="fsCx" list="fsCL" type="text" autocomplete="off" placeholder="e.g. GRY">') + sxField(inM ? 'Pieces' : 'Quantity (bundles)', '<input class="' + (inM ? 'fsPx' : 'fsQx') + '" type="number" inputmode="decimal" min="0" step="any" placeholder="0">'); mo.appendChild(r); const c = r.querySelector('.fsCx'); if(c) c.focus(); } } else if(a === 'fsm') sxFsModal(v, el.dataset.k); else if(a === 'fssave') sxFsSave($('fsI') ? $('fsI').value : v, SX.fsk || 'in');
   else if(a === 'unas'){ const s = el.dataset.s; SX.cfg.assign[s] = (SX.cfg.assign[s] || []).filter(x => x !== v); if(await sxPutCfg()){ await sxSyncPage(v, s); skRender(); } }
   else if(a === 'ladd'){ const i = $('sxAdd_' + v), t = i ? i.value.trim() : ''; if(!t){ toast('Type a name first'); return; } SX.cfg[v] = SX.cfg[v] || []; if(SX.cfg[v].some(x => x.toLowerCase() === t.toLowerCase())){ toast('Already in the list'); return; } SX.cfg[v].push(t); SX.open = SX.open || {}; SX.open[v] = 1; if(await sxPutCfg()) skRender(); }
@@ -31345,6 +31348,17 @@ async function sxSaveFin(){
     return;
   }
   if(await sxSaveMove('f', e, false)){ sxColRemember(e.col); sxItemRemember(e.item); sxKeep({ mc: String(m.id), size: e.size, type: e.type, dept: e.dept, unit: e.u }); toast('Saved'); sxClose(); skRender(); }
+}
+function sxFinMenu(ym, id){
+  const e = sxEnt('f', ym).find(x => x.id === id); if(!e) return;
+  const b = document.createElement('div'); b.className = 'row-actions-backdrop';
+  b.innerHTML = `<div class="row-actions-sheet"><h2 style="margin-top:0;">${skEsc(e.mcn)} \u2014 ${skEsc(fmtDate(e.d))}</h2><p class="sub">${skEsc(e.item || '')}</p>${sxCan('fin') ? '<button class="btn btn-ghost" id="fmEdit">Edit Entry</button>' : ''}${sxAdmin() ? '<button class="btn btn-danger" id="fmDel">Delete Entry</button>' : ''}<button class="btn btn-primary" id="fmCancel" style="margin-bottom:0;">Cancel</button></div>`;
+  b.addEventListener('click', (ev) => { if(ev.target === b) b.remove(); });
+  document.body.appendChild(b);
+  const g = (x) => b.querySelector(x);
+  g('#fmCancel').onclick = () => b.remove();
+  if(g('#fmEdit')) g('#fmEdit').onclick = () => { b.remove(); sxEditFin(ym, id); };
+  if(g('#fmDel')) g('#fmDel').onclick = () => { b.remove(); sxUndo('f', ym, id); };
 }
 function sxEditFin(ym, id){
   if(!sxCan('fin')) return; const e = sxEnt('f', ym).find(x => x.id === id); if(!e){ toast('Entry not found'); return; }
