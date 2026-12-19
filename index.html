@@ -37843,7 +37843,7 @@ async function bzDoc(g){
   if(!find('ord', src.docId)) return bzGenerate(g);
   const CO = BZ.cp || CODEF, L = await pcLetterhead(), P = C.party || {}, S = C.shp || {}, cur = src.cur || 'USD', F = "font-family:'Inter',sans-serif";
   const dom = /saudi|ksa/i.test(P.country || ''), ct = (P.contacts || [])[0] || {}, vp = dom ? num(CO.vatPc) : 0, fx = num((BZ.pc || PDEF).fx) || 3.75;
-  const pk = String(src.pack || 'Pallets'), isP = g === 'pl';
+  const pk = String(src.pack || 'Pallets'), pkT = /^\s*\d+\s*$/.test(String(S.pkgs || '')) ? S.pkgs + ' ' + pk.toLowerCase() : String(S.pkgs || '');
   let ciNo = src.ciNo, ciDate = src.ciDate;
   if((g === 'ci' || g === 'pl') && !ciNo){ ciNo = 'CI-' + String(Math.round(num(CO.ciNext)) || 1).padStart(3, '0'); ciDate = today(); }
   const piNo = src.piNo || 'PI-' + String(src.no || '').replace(/^PS-/, '');
@@ -37874,13 +37874,13 @@ async function bzDoc(g){
   blocks.push(`<div style="${F};padding:2px 0 8px">${grid(rows)}</div>`);
   const sub = total(src), vat = sub * vp / 100, gr = sub + vat, grS = cur === 'SAR' ? gr : gr * fx;
   const ln = src.lines.map((l, i) => g === 'pl'
-    ? `<tr>${td(i + 1, 'center', '5%')}${td('<b>' + E(l.item) + '</b>' + (l.spec ? '<br><span style="color:#64748b">' + E(l.spec) + '</span>' : ''))}${td(money(l.qty) + ' ' + E(l.unit || 'kg'), 'right', '18%')}${td(i === 0 && S.pkgs ? E(S.pkgs) + ' ' + E(pk.toLowerCase()) : '', 'right', '16%')}</tr>`
+    ? `<tr>${td(i + 1, 'center', '5%')}${td('<b>' + E(l.item) + '</b>' + (l.spec ? '<br><span style="color:#64748b">' + E(l.spec) + '</span>' : ''))}${td(money(l.qty) + ' ' + E(l.unit || 'kg'), 'right', '18%')}${td(i === 0 ? E(pkT) : '', 'right', '16%')}</tr>`
     : `<tr>${td(i + 1, 'center', '5%')}${td('<b>' + E(l.item) + '</b>' + (l.spec ? '<br><span style="color:#64748b">' + E(l.spec) + '</span>' : ''))}${td(money(l.qty) + ' ' + E(l.unit || 'kg'), 'right', '16%')}${td(money(l.price), 'right', '14%')}${td(money(num(l.qty) * num(l.price)), 'right', '16%')}</tr>`).join('');
   const tr = (k, v, b) => `<tr><td colspan="4" style="padding:5px 8px;border:1px solid #cbd5e1;font-size:11.5px;text-align:right;${b ? 'font-weight:700;background:#f8fafc' : ''}">${k}</td>${td(v, 'right')}</tr>`;
   if(g === 'pl') blocks.push(`<div style="${F};padding:4px 0"><table style="width:100%;border-collapse:collapse"><thead><tr>${th('#', 'center')}${th('Description')}${th('Net quantity', 'right')}${th('Packages', 'right')}</tr></thead><tbody>${ln}</tbody></table></div>`);
   else blocks.push(`<div style="${F};padding:4px 0"><table style="width:100%;border-collapse:collapse"><thead><tr>${th('#', 'center')}${th('Description')}${th('Quantity', 'right')}${th('Unit price (' + E(cur) + ')', 'right')}${th('Amount (' + E(cur) + ')', 'right')}</tr></thead><tbody>${ln}${tr('Total ' + E(cur), money(sub), 1)}${dom ? tr('VAT ' + vp + '%', money(vat)) + tr('Grand total ' + E(cur), money(gr), 1) + (cur !== 'SAR' ? tr('Grand total SAR (1 USD = ' + fx + ' SAR)', money(grS), 1) : '') : tr('VAT: export of goods, 0%', '0.00')}</tbody></table></div>`);
   if(g === 'ci' || g === 'pi' || g === 'quote') blocks.push(`<div style="${F};padding:2px 0 6px;font-size:11.5px;font-weight:700;color:#0f172a">VALUE: ${E(amtWords(dom ? grS : sub, dom ? 'SAR' : cur))}</div>`);
-  if(g === 'ci' || g === 'pl') blocks.push(`<div style="${F};padding:4px 0">${grid([[['Packages', S.pkgs ? S.pkgs + ' ' + pk.toLowerCase() : ''], ['Net weight (kg)', S.net ? money(S.net) : ''], ['Gross weight (kg)', S.gross ? money(S.gross) : ''], ['Tare (kg)', S.net && S.gross ? money(num(S.gross) - num(S.net)) : '']]])}</div>`);
+  if(g === 'ci' || g === 'pl') blocks.push(`<div style="${F};padding:4px 0">${grid([[['Packages', pkT], ['Net weight (kg)', S.net ? money(S.net) : ''], ['Gross weight (kg)', S.gross ? money(S.gross) : ''], ['Tare (kg)', S.net && S.gross ? money(num(S.gross) - num(S.net)) : '']]])}</div>`);
   if(g === 'ci' || g === 'pi') blocks.push(`<div style="${F};padding:6px 0;font-size:11px;color:#334155;line-height:1.6"><b style="color:#0f172a">Bank details</b><br>Payable to: ${E(CO.payable)}<br>Bank: ${E(CO.bank)}${CO.bankAddr ? ', ' + E(CO.bankAddr) : ''}<br>Account no.: ${E(CO.acct)}<br>IBAN: ${E(CO.iban)}<br>SWIFT: ${E(CO.swift)}</div>`);
   const tx = { quote: CO.tQuote, pi: CO.tPI, ci: CO.tCI, pl: CO.tPL }[g] || '';
   const lines = String(tx).split(/\n/).map(x => x.trim()).filter(Boolean).map(x => x.replace(/\{valid\}/g, CO.valid).replace(/\{pack\}/g, pk.toLowerCase()).replace(/\{PACK\}/g, pk.toUpperCase()).replace(/\{ORIGIN\}/g, String(CO.origin).toUpperCase()));
