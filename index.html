@@ -2416,6 +2416,8 @@ button.a2RvB{ border:0; background:none; padding:0; margin-top:2px; font:inherit
   .bzNo{ width:22px; height:22px; flex:none; border-radius:50%; background:var(--panel-2); color:var(--muted); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; }
   .bzRule{ background:var(--panel-2); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--text-strong); line-height:1.5; margin-bottom:12px; }
   .bzTbl td, .bzTbl th{ font-size:12px; }
+  .bzPcBig{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:14px 10px; margin-bottom:12px; border-radius:14px; background:var(--panel-2); } .bzPcBig b{ font-size:30px; color:var(--text-strong); letter-spacing:-.01em; } .bzPcBig span{ font-size:11.5px; color:var(--muted,#64748b); }
+  .bzPcIn, .bzPcSet{ display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin-bottom:12px; } .bzTbl .r, .bzTbl th.r{ text-align:right; } .bzPcSet .bzDim{ display:block; font-size:10.5px; font-weight:400; }
   .bzTarget{ display:flex; align-items:center; gap:10px; font-size:12.5px; } .bzTarget input{ width:80px; padding:7px 9px; }
   @media (max-width:560px){
     .bzBar2{ flex-wrap:wrap; } .bzBar2 .hrSearch{ flex:1 1 100%; } .bzSel{ flex:1 1 auto; max-width:none; } .bzAdd{ margin-left:auto; }
@@ -37254,6 +37256,7 @@ const isAdmin = () => !!(state.user && state.user.role === 'admin');
 
 /* ---------- icons ---------- */
 const IC = {
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="12" x2="8.01" y2="12"/><line x1="12" y1="12" x2="12.01" y2="12"/><line x1="16" y1="12" x2="16.01" y2="12"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="12" y1="16" x2="16" y2="16"/>',
   over: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   ord: '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/>',
   cus: '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>',
@@ -37284,7 +37287,7 @@ const svg = (k, s) => `<svg width="${s || 16}" height="${s || 16}" viewBox="0 0 
 /* ---------- what each page holds ---------- */
 const PAGES = {
   sales: { name: 'Sales', eyebrow: 'Polyspin', sub: 'Customers and orders for Polyspin Yarn, step by step from quotation to delivery.',
-    tabs: [['over', 'over', 'Overview'], ['ord', 'ord', 'Orders'], ['cus', 'cus', 'Customers'], ['rul', 'rul', 'How it works']] },
+    tabs: [['over', 'over', 'Overview'], ['ord', 'ord', 'Orders'], ['cus', 'cus', 'Customers'], ['prc', 'calc', 'Price'], ['rul', 'rul', 'How it works']] },
   ship: { name: 'Purchase & Shipping', eyebrow: 'International', sub: 'Suppliers, international purchases and shipments, with every document kept in one place.',
     tabs: [['over', 'over', 'Overview'], ['po', 'po', 'Purchases'], ['shp', 'shp', 'Shipments'], ['sup', 'sup', 'Suppliers'], ['cus', 'cus', 'Customers'], ['rul', 'rul', 'How it works']] }
 };
@@ -37303,10 +37306,10 @@ const STAGES = {
   ord: [
     { k: 'quo', t: 'Quotation', d: 'Agree the quotation with the customer.', items: [{ k: 'pay', l: 'Payment method final' }, { k: 'price', l: 'Price negotiation done' }, { k: 'terms', l: 'Delivery terms agreed' }, { k: 'avail', l: 'Copy sent to the Polyspin Department to check availability' }], docs: [{ k: 'quote', c: 'Quotation', l: 'Quotation', gen: 'quote' }, { k: 'pi', c: 'Proforma invoice', l: 'Proforma invoice', gen: 'pi' }, { k: 'order', c: 'Customer order', l: 'Customer order or confirmation' }] },
     { k: 'pc', t: 'Payment check', wait: 1, d: 'A waiting line, not a step. Production does not start before this is clear.', items: [{ k: 'adv', l: 'Advance received', only: 'cash', h: 'Cash: wait for the advance (the % is not fixed)' }, { k: 'lc', l: 'Bank LC verified', only: 'lc', h: 'LC: wait for the bank to verify the LC' }], docs: [{ k: 'pay', c: 'Payment proof', l: 'Payment proof or LC copy' }] },
-    { k: 'app', t: 'Approval', d: 'Check the raw materials and get the Boss to sign the approval to start production.', items: [{ k: 'chips', l: 'PP chips available' }, { k: 'mb', l: 'Master batch available' }, { k: 'oil', l: 'Oil available' }, { k: 'boss', l: 'Approval signed by the Boss' }], docs: [{ k: 'appr', c: 'Production approval', l: 'Production approval (product and quantity only, no price)', gen: 'appr' }] },
+    { k: 'app', t: 'Approval', d: 'Check the raw materials and get the Boss to sign the approval to start production.', items: [{ k: 'chips', l: 'PP chips available' }, { k: 'mb', l: 'Master batch available' }, { k: 'oil', l: 'Oil available' }, { k: 'boss', l: 'Approval signed by the Boss' }], docs: [{ k: 'appr', c: 'Production approval', l: 'Production approval (product and quantity only, no price)', gen: 'appr' }, { k: 'wo', c: 'Production approval', l: 'Work order for the Polyspin Department (no price)', gen: 'wo' }] },
     { k: 'prod', t: 'Production', d: 'The factory makes the yarn.', items: [{ k: 'pst', l: 'Production started' }, { k: 'pdn', l: 'Production completed' }], docs: [] },
     { k: 'dc', t: 'Dispatch clearance', wait: 1, d: 'A waiting line, not a step. Goods do not leave before this is clear.', items: [{ k: 'cash', l: 'Full cash confirmation from Accounts', only: 'cash', h: 'Cash: wait for the full payment' }], none: 'LC: the LC is already verified, so there is no wait.', docs: [] },
-    { k: 'del', t: 'Delivery', d: 'Book the container and prepare the shipping papers.', items: [{ k: 'bk', l: 'Container booked' }, { k: 'bl', l: 'Bill of Lading received' }, { k: 'pl', l: 'Packing list ready' }, { k: 'ci', l: 'Commercial invoice ready' }, { k: 'snt', l: 'Papers sent to the customer' }], docs: [{ k: 'bkc', c: 'Booking confirmation', l: 'Booking confirmation' }, { k: 'bl', c: 'Bill of Lading', l: 'Bill of Lading' }, { k: 'pl', c: 'Packing list', l: 'Packing list', gen: 'pl' }, { k: 'ci', c: 'Commercial invoice', l: 'Commercial invoice', gen: 'ci' }] }
+    { k: 'del', t: 'Delivery', d: 'Book the container and prepare the shipping papers.', items: [{ k: 'bk', l: 'Container booked' }, { k: 'bl', l: 'Bill of Lading received' }, { k: 'pl', l: 'Packing list ready' }, { k: 'ci', l: 'Commercial invoice ready' }, { k: 'snt', l: 'Papers sent to the customer' }], docs: [{ k: 'bkc', c: 'Booking confirmation', l: 'Booking confirmation' }, { k: 'bl', c: 'Bill of Lading', l: 'Bill of Lading' }, { k: 'pl', c: 'Packing list', l: 'Packing list', gen: 'pl' }, { k: 'ci', c: 'Commercial invoice', l: 'Commercial invoice', gen: 'ci' }, { k: 'lbl', c: 'Other', l: 'Shipping marks and label', gen: 'lbl' }] }
   ],
   po: [
     { k: 'inq', t: 'Inquiry and quotation', d: 'Ask the suppliers and agree price and terms.', items: [{ k: 'q', l: 'Quotations received' }, { k: 'cmp', l: 'Prices compared and the supplier chosen' }, { k: 'trm', l: 'Price and terms agreed' }], docs: [{ k: 'quo', c: 'Proforma invoice', l: 'Supplier quotation or proforma invoice' }] },
@@ -37329,7 +37332,7 @@ const STAGES = {
 const RULES = {
   sales: {
     steps: ['Quotation: fix the payment method, negotiate the price and agree the delivery terms. Then send a copy to the Polyspin Department to check availability.', 'Waiting line (payment check): Cash, wait for the advance. LC, wait for the bank to verify the LC. This is not a step.', 'Approval: check PP chips, master batch and oil. The Boss signs the approval to start production. It shows product details and quantity only, no price.', 'Production: the factory makes the yarn.', 'Waiting line (dispatch clearance): Cash, wait for the full cash confirmation from Accounts. LC, no wait, because the LC is already verified.', 'Delivery: book the container, get the Bill of Lading, and prepare the packing list and the commercial invoice.'],
-    note: 'All Cash orders need 100% payment before delivery. For Usance LC orders (30 / 60 / 90 / 120 days after the payment or shipment cycle), longer credit days need a higher unit price to cover the delay in payment.',
+    note: 'The Price tab works out the cost of 1 kg of yarn from the PP chip, master batch, oil, waste and factory costs, then gives the price to quote. "Make an order with this price" puts it straight into a new order, and the quotation, work order and other papers are made from that order. All Cash orders need 100% payment before delivery. For Usance LC orders (30 / 60 / 90 / 120 days after the payment or shipment cycle), longer credit days need a higher unit price to cover the delay in payment.',
     reorder: [['PP chips', 'Within 30 days', 'Order before 30 days of stock remains'], ['Master batch (colour)', '1 month', 'Order at least 1 month ahead'], ['Oil', '3 months', 'Order at least 3 months ahead']]
   },
   ship: {
@@ -37339,7 +37342,7 @@ const RULES = {
 };
 
 /* ---------- state ---------- */
-const BZ = { page: '', tab: { sales: 'over', ship: 'over' }, D: { party: [], ord: [], po: [], shp: [] }, got: {}, unsub: [], q: '', fl: '', co: '', m: null, ask: '', open: {}, cfg: { target: 4 }, form: null };
+const BZ = { page: '', tab: { sales: 'over', ship: 'over' }, D: { party: [], ord: [], po: [], shp: [] }, got: {}, unsub: [], q: '', fl: '', co: '', m: null, ask: '', open: {}, cfg: { target: 4 }, form: null, pc: null, pq: { ct: '1', mb: '', mbP: '', mg: '', cr: '0', fr: '' }, psk: {} };
 window.__bz = BZ;
 
 /* ---------- the data ---------- */
@@ -37348,6 +37351,8 @@ function bzWatchAll(){
   Object.keys(KIND).forEach(k => {
     BZ.unsub.push(window.__db.bzWatch(KIND[k], (rows) => { BZ.D[k] = rows; BZ.got[k] = true; bzRefresh(); }));
   });
+  BZ.unsub.push(window.__db.bzWatch('psk_cfg', (rows) => { BZ.psk = rows[0] || {}; bzRefresh(); }));
+  window.__db.getConfigObject('bzPrice', PDEF).then(c => { BZ.pc = Object.assign({}, PDEF, c); bzRefresh(); }).catch(() => { BZ.pc = Object.assign({}, PDEF); });
   window.__db.getConfigObject('bzCfg', { target: 4 }).then(c => { BZ.cfg = Object.assign({ target: 4 }, c); bzRefresh(); }).catch(() => {});
 }
 function bzLeave(){ BZ.unsub.forEach(u => { try{ u(); }catch(e){} }); BZ.unsub = []; BZ.got = {}; BZ.page = ''; }
@@ -37427,7 +37432,7 @@ function bzRender(){
   const page = BZ.page; if(!page) return; const P = PAGES[page], tab = BZ.tab[page];
   const tabs = $('bzTabs-' + page), body = $('bzBody-' + page); if(!tabs || !body) return;
   tabs.innerHTML = P.tabs.map(t => `<button type="button" data-bz="tab" data-v="${t[0]}" class="${tab === t[0] ? 'active' : ''}">${svg(t[1], 15)}<span class="hrLbl">${E(t[2])}</span></button>`).join('');
-  const need = tab === 'over' ? ['party', 'ord', 'po', 'shp'] : (tab === 'ord' ? ['ord', 'party'] : (tab === 'po' ? ['po', 'party'] : (tab === 'shp' ? ['shp', 'party', 'ord', 'po'] : (tab === 'rul' ? [] : ['party']))));
+  const need = tab === 'over' ? ['party', 'ord', 'po', 'shp'] : (tab === 'ord' ? ['ord', 'party'] : (tab === 'po' ? ['po', 'party'] : (tab === 'shp' ? ['shp', 'party', 'ord', 'po'] : ((tab === 'rul' || tab === 'prc') ? [] : ['party']))));
   if(need.some(k => !BZ.got[k])){ body.innerHTML = '<div class="hrEmpty">Loading&hellip;</div>'; return; }
   let h = '';
   try{
@@ -37435,6 +37440,7 @@ function bzRender(){
     else if(tab === 'ord') h = viewRecs('ord');
     else if(tab === 'po') h = viewRecs('po');
     else if(tab === 'shp') h = viewRecs('shp');
+    else if(tab === 'prc') h = viewPrice();
     else if(tab === 'cus') h = viewParties('cus');
     else if(tab === 'sup') h = viewParties('sup');
     else h = viewRules(page);
@@ -37528,6 +37534,52 @@ function viewParties(pt){
 }
 
 /* ---------- how it works ---------- */
+
+/* ---------- quotation price: cost of 1 kg of yarn, then the price ---------- */
+const PDEF = { ppP: 5.31, mbP: 9, oilP: 0, mbPct: 3.25, waste: 300, scrapP: 0, power: 0, labour: 0, pack: 0, ovh: 0, fin: 8, margin: 15, fx: 3.75, ask: 2.4, cap: 15648 };
+const PFLD = [
+  ['ppP', 'PP chip price', 'SAR per kg, without VAT'], ['mbP', 'Master batch price', 'SAR per kg (black was 9)'], ['oilP', 'Oil price', 'SAR per kg'],
+  ['mbPct', 'Master batch use', '% of the PP chip (2.5 to 4)'], ['waste', 'Waste every day', 'kg per day, all machines'], ['scrapP', 'Waste sold for', 'SAR per kg (0 if not sold)'],
+  ['power', 'Power', 'SAR per kg of yarn'], ['labour', 'Labour', 'SAR per kg of yarn'], ['pack', 'Packing', 'SAR per kg of yarn'], ['ovh', 'Other factory cost', 'SAR per kg of yarn'],
+  ['fin', 'Cost of waiting for money', '% per year (for LC days)'], ['margin', 'Profit wanted', '% of the selling price'], ['fx', 'SAR for 1 USD', ''], ['ask', 'Price we ask now', 'USD per kg'], ['cap', 'Yarn in 1 container', 'kg']
+];
+function pcCalc(s, q){
+  const R = (BZ.psk && BZ.psk.rate) || {}, sum = a => (a || []).reduce((x, y) => x + num(y), 0);
+  const pp = sum(R.pp) || 11000, oil = sum(R.oil);
+  const mbPct = q.mb !== '' ? num(q.mb) : num(s.mbPct), mbP = q.mbP !== '' ? num(q.mbP) : num(s.mbP), mg = q.mg !== '' ? num(q.mg) : num(s.margin);
+  const mb = pp * mbPct / 100, feed = pp + mb, waste = num(s.waste), good = Math.max(1, feed - waste);
+  const cPP = pp * num(s.ppP) / good, cMB = mb * mbP / good, cOil = oil * num(s.oilP) / good, cScrap = -(waste * num(s.scrapP)) / good;
+  const cConv = num(s.power) + num(s.labour) + num(s.pack) + num(s.ovh);
+  const cap = num(s.cap) || 15648, cFr = num(q.fr) * num(s.fx) / cap;
+  const cost = cPP + cMB + cOil + cScrap + cConv + cFr, days = num(q.cr), finK = num(s.fin) / 100 * days / 360;
+  const den = 1 - mg / 100 - finK, price = den > 0.05 ? cost / den : 0, fx = num(s.fx) || 3.75;
+  const askS = num(s.ask) * fx, mgAsk = askS ? (1 - cost / askS - finK) * 100 : 0;
+  const miss = [['oilP', 'Oil price'], ['power', 'Power'], ['labour', 'Labour'], ['pack', 'Packing']].filter(m => !num(s[m[0]])).map(m => m[1]);
+  return { pp, mb, feed, good, wastePc: feed ? waste / feed * 100 : 0, rows: [['PP chip', cPP], ['Master batch', cMB], ['Oil', cOil], ['Waste (lost yarn, minus what it is sold for)', 0], ['Power, labour, packing, other', cConv], ['Freight', cFr]], cost, finK, price, fx, askS, mgAsk, miss, mbPct, mg, cap, days, qty: num(q.ct) * cap, cWaste: 0 };
+}
+function pcRes(){
+  const s = BZ.pc || PDEF, q = BZ.pq, c = pcCalc(s, q), u = v => (v / c.fx).toFixed(3), f2 = v => (Math.round(v * 100) / 100).toFixed(2);
+  const base = c.rows.filter(r => r[0].indexOf('Waste') !== 0);
+  const rows = base.map(r => `<tr><td>${E(r[0])}</td><td class="r">${f2(r[1])}</td><td class="r">${u(r[1])}</td></tr>`).join('');
+  const fin = c.price ? c.price * c.finK : 0, mgv = c.price ? c.price * c.mg / 100 : 0;
+  const tot = c.price * c.qty;
+  let h = `<div class="bzPrice"><div class="bzPcBig"><span>Price to quote</span><b>USD ${c.price ? u(c.price) : '—'}</b><span>per kg &middot; SAR ${c.price ? f2(c.price) : '—'}</span></div>`;
+  h += `<div class="hrScroll"><table class="hrTbl bzTbl"><thead><tr><th>Cost of 1 kg of yarn</th><th class="r">SAR</th><th class="r">USD</th></tr></thead><tbody>${rows}<tr><td><b>Total cost</b></td><td class="r"><b>${f2(c.cost)}</b></td><td class="r"><b>${u(c.cost)}</b></td></tr>${c.finK ? `<tr><td>Waiting for money (${c.days} days)</td><td class="r">${f2(fin)}</td><td class="r">${u(fin)}</td></tr>` : ''}<tr><td>Profit (${c.mg}%)</td><td class="r">${f2(mgv)}</td><td class="r">${u(mgv)}</td></tr><tr><td><b>Price</b></td><td class="r"><b>${f2(c.price)}</b></td><td class="r"><b>${u(c.price)}</b></td></tr></tbody></table></div>`;
+  h += `<div class="hrNote">Every day: ${money(Math.round(c.pp))} kg PP chip + ${money(Math.round(c.mb))} kg master batch (${c.mbPct}%) = ${money(Math.round(c.feed))} kg. Waste ${money(num(s.waste))} kg (${c.wastePc.toFixed(1)}%). Good yarn ${money(Math.round(c.good))} kg.</div>`;
+  h += `<div class="hrNote">At our asking price of USD ${num(s.ask).toFixed(2)} the profit would be <b>${c.mgAsk.toFixed(1)}%</b>.${c.price ? ' This order: ' + money(Math.round(c.qty)) + ' kg &middot; USD ' + money(Math.round(tot / c.fx)) + '.' : ''}</div>`;
+  if(c.miss.length) h += `<div class="bzRule">Not filled in yet: ${E(c.miss.join(', '))}. Until they are filled, the price is only the cost of material, so it is too low. Please fill them in Cost settings below.</div>`;
+  return h + '</div>';
+}
+function viewPrice(){
+  const s = BZ.pc; if(!s) return '<div class="hrEmpty">Loading&hellip;</div>';
+  const q = BZ.pq, adm = isAdmin();
+  const I = (k, l, v, ph) => `<div class="field"><label>${E(l)}</label><input type="number" step="any" data-pq="${k}" value="${E(v)}" placeholder="${E(ph || '')}"></div>`;
+  let h = `<div class="hrLabel">Price for a quotation</div><div class="hrNote">Change a number and the price changes. Empty boxes use the Cost settings.</div><div class="hrForm bzPcIn">${I('ct', 'Containers', q.ct, '1')}${I('mb', 'Master batch %', q.mb, String(s.mbPct) + ' (2.5 to 4)')}${I('mbP', 'Master batch SAR/kg', q.mbP, String(s.mbP))}${I('mg', 'Profit %', q.mg, String(s.margin))}<div class="field"><label>Credit days (LC)</label><select data-pq="cr">${['0', '30', '60', '90', '120'].map(d => `<option value="${d}" ${q.cr === d ? 'selected' : ''}>${d === '0' ? 'Cash / at sight' : d + ' days'}</option>`).join('')}</select></div>${I('fr', 'Freight USD per container', q.fr, '0 (FOB)')}</div>`;
+  h += `<div id="bzPcRes">${pcRes()}</div><div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="pcord">Make an order with this price</button></div>`;
+  h += `<div class="hrLabel">Cost settings</div><div class="hrNote">The numbers behind the price. Machine use per day is taken from Polyspin Stock. PP chip price: Advanced Petrochemical December 2026, SAR 335,971.35 for 55 MT including 15% VAT.</div><div class="hrForm bzPcSet">${PFLD.map(f => `<div class="field"><label>${E(f[1])}${f[2] ? ' <span class="bzDim">' + E(f[2]) + '</span>' : ''}</label><input type="number" step="any" data-ps="${f[0]}" value="${E(s[f[0]])}" ${adm ? '' : 'disabled'}></div>`).join('')}</div>`;
+  if(adm) h += `<div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="pcsave">Save settings</button></div>`;
+  return h;
+}
 function viewRules(page){
   const R = RULES[page];
   let h = `<div class="hrLabel">The steps</div><div class="bzSteps">${R.steps.map((s, i) => `<div class="bzStep"><span class="bzNo">${i + 1}</span><div>${E(s)}</div></div>`).join('')}</div>`;
@@ -37699,7 +37751,7 @@ function ctxFor(t, r){
   else { o.ord = r; o.shp = BZ.D.shp.find(s => s.link === r.docId) || null; o.party = find('party', r.party); }
   return o;
 }
-const NAMES = { quote: ['QUOTATION', 'quotation'], pi: ['PROFORMA INVOICE', 'proforma-invoice'], appr: ['PRODUCTION APPROVAL', 'production-approval'], pl: ['PACKING LIST', 'packing-list'], ci: ['COMMERCIAL INVOICE', 'commercial-invoice'], po: ['PURCHASE ORDER', 'purchase-order'] };
+const NAMES = { quote: ['QUOTATION', 'quotation'], pi: ['PROFORMA INVOICE', 'proforma-invoice'], appr: ['PRODUCTION APPROVAL', 'production-approval'], wo: ['WORK ORDER', 'work-order'], lbl: ['SHIPPING MARKS', 'shipping-marks'], pl: ['PACKING LIST', 'packing-list'], ci: ['COMMERCIAL INVOICE', 'commercial-invoice'], po: ['PURCHASE ORDER', 'purchase-order'] };
 async function bzGenerate(g){
   const { t, id } = BZ.m, r = find(t, id); if(!r) return;
   const C = ctxFor(t, r), src = C.ord; if(!src || !(src.lines || []).length){ toast('Link an order or purchase with goods first'); return; }
@@ -37711,8 +37763,17 @@ async function bzGenerate(g){
   const dt = fmtDate(src.date || today()), title = NAMES[g][0], who = g === 'po' ? 'Supplier' : (t === 'shp' && S.dir === 'import' ? 'Consignee' : 'Customer');
   const pay = (src.pay || '') + (/usance/i.test(src.pay || '') && src.credit ? ' ' + src.credit + ' days' : '');
   const blocks = [lhHeaderHtml(L, L.company, '4px 0 12px', 760)];
+  if(g === 'lbl'){
+    const big = (k, v) => `<div style="border:2px solid #0f172a;padding:10px 14px;margin-bottom:10px"><div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#64748b;font-weight:600">${E(k)}</div><div style="font-size:22px;font-weight:700;color:#0f172a;margin-top:2px;line-height:1.25">${E(v || '—')}</div></div>`;
+    const l0 = src.lines[0] || {}, pk = num(S.pkgs) || 0;
+    blocks.push(`<div style="padding:10px 0;${F}"><div style="text-align:center;font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;letter-spacing:.06em;margin-bottom:12px">SHIPPING MARKS</div>${big('Consignee', (S.cons || P.name || '') + (P.addr ? ', ' + P.addr : ''))}${big('Destination', [src.dest || S.pod, P.country].filter(Boolean).join(', '))}${big('Product', l0.item + (l0.spec ? ' - ' + l0.spec : ''))}<table style="width:100%;border-collapse:collapse;table-layout:fixed"><tr><td style="width:50%;padding-right:5px;vertical-align:top">${big('Order no.', src.no)}</td><td style="width:50%;padding-left:5px;vertical-align:top">${big('Container', S.cont ? S.cont + ' x ' + (S.size || '40') : src.cont)}</td></tr><tr><td style="padding-right:5px;vertical-align:top">${big('Net weight (kg)', S.net ? money(S.net) : '')}</td><td style="padding-left:5px;vertical-align:top">${big('Gross weight (kg)', S.gross ? money(S.gross) : '')}</td></tr></table>${big('Packages', pk ? 'Package ___ of ' + pk : '')}<div style="text-align:center;font-size:13px;font-weight:700;letter-spacing:.08em;margin-top:6px">MADE IN SAUDI ARABIA</div></div>`);
+    toast('Making the PDF…');
+    const ok2 = await rvfMakePdf(blocks, (NAMES[g][1] + '-' + (src.no || 'doc')).toLowerCase() + '.pdf', { format: L.page.fmt, m: Math.max(4, L.page.mL) });
+    if(ok2){ try{ await bzMut(t, id, (x) => { x.gen = x.gen || {}; x.gen[g] = { at: Date.now(), by: me() }; addHist(x, 'Shipping marks prepared'); }); }catch(e){} }
+    return;
+  }
   const meta = [['Reference', src.no || ''], ['Date', dt], [who, P.name || ''], ['Country', P.country || '']];
-  let row2 = g === 'appr' ? [['Containers', src.cont || ''], ['Delivery terms', [src.inco, src.dest].filter(Boolean).join(' ')]] : (g === 'pl' || g === 'ci' ? [['Booking no.', S.bkNo], ['Bill of Lading', S.blNo], ['Vessel', S.vessel], ['Loading to discharge', (S.pol || '') + (S.pod ? ' to ' + S.pod : '')]] : [['Payment', pay], ['Delivery terms', [src.inco, src.dest].filter(Boolean).join(' ')], ['Containers', src.cont || '']]);
+  let row2 = (g === 'appr' || g === 'wo') ? [['Containers', src.cont || ''], ['Delivery terms', [src.inco, src.dest].filter(Boolean).join(' ')]] : (g === 'pl' || g === 'ci' ? [['Booking no.', S.bkNo], ['Bill of Lading', S.blNo], ['Vessel', S.vessel], ['Loading to discharge', (S.pol || '') + (S.pod ? ' to ' + S.pod : '')]] : [['Payment', pay], ['Delivery terms', [src.inco, src.dest].filter(Boolean).join(' ')], ['Containers', src.cont || '']]);
   const pad4 = row2.map(m => kv(m[0], m[1])).join('') + '<td style="border:0"></td>'.repeat(Math.max(0, 4 - row2.length));
   blocks.push(`<div style="padding:12px 0 6px;${F}"><div style="text-align:center;font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;color:#0f172a;letter-spacing:.06em;margin-bottom:10px">${title}</div><table style="width:100%;border-collapse:collapse;table-layout:fixed"><tr>${meta.map(m => kv(m[0], m[1])).join('')}</tr><tr>${pad4}</tr></table></div>`);
   if(g !== 'appr' && (ct.name || P.addr)) blocks.push(`<div style="${F};font-size:11.5px;color:#334155;padding:2px 0 8px">${E(P.name || '')}${P.addr ? ', ' + E(P.addr) : ''}${ct.name ? '<br>Attention: ' + E(ct.name) + (ct.phone ? ' &middot; ' + E(ct.phone) : '') : ''}${S.cons && (g === 'ci' || g === 'pl') ? '<br>Consignee: ' + E(S.cons) : ''}</div>`);
@@ -37720,9 +37781,9 @@ async function bzGenerate(g){
   const tot = total(src);
   blocks.push(`<div style="${F};padding:4px 0"><table style="width:100%;border-collapse:collapse"><thead><tr>${th('#', 'center')}${th('Description')}${th('Quantity', 'right')}${pr ? th('Unit price (' + E(cur) + ')', 'right') + th('Amount (' + E(cur) + ')', 'right') : ''}</tr></thead><tbody>${rows}${pr ? `<tr><td colspan="4" style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;font-size:12px;font-weight:700">Total ${E(cur)}${E(src.inco ? ' ' + src.inco : '')}</td>${td('<b>' + money(tot) + '</b>', 'right')}</tr>` : `<tr><td colspan="2" style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;font-size:12px;font-weight:700">Total</td>${td('<b>' + E(linesQty(src)) + '</b>', 'right')}</tr>`}</tbody></table></div>`);
   if(g === 'pl' || g === 'ci') blocks.push(`<div style="${F};padding:6px 0"><table style="width:100%;border-collapse:collapse;table-layout:fixed"><tr>${kv('Packages', S.pkgs)}${kv('Net weight (kg)', S.net ? money(S.net) : '')}${kv('Gross weight (kg)', S.gross ? money(S.gross) : '')}${kv('Containers', S.cont ? S.cont + ' × ' + (S.size || '40') : '')}</tr></table></div>`);
-  const terms = g === 'appr' ? ['This approval covers the product details and quantity only.', 'Production may start once the approval is signed.'] : (g === 'po' ? ['Payment: ' + (pay || '—'), 'Please confirm this order and the ready date by return.'] : (g === 'quote' || g === 'pi' ? ['Payment: ' + (pay || '—'), 'Delivery terms: ' + ([src.inco, src.dest].filter(Boolean).join(' ') || '—'), 'Prices are in ' + cur + '.'] : []));
+  const terms = g === 'wo' ? ['Work order for the Polyspin Department. No prices are shown.', 'Product, colour and quantity as above. Packing as agreed with the customer.', 'Please report any shortage of PP chips, master batch or oil before starting.'] : g === 'appr' ? ['This approval covers the product details and quantity only.', 'Production may start once the approval is signed.'] : (g === 'po' ? ['Payment: ' + (pay || '—'), 'Please confirm this order and the ready date by return.'] : (g === 'quote' || g === 'pi' ? ['Payment: ' + (pay || '—'), 'Delivery terms: ' + ([src.inco, src.dest].filter(Boolean).join(' ') || '—'), 'Prices are in ' + cur + '.'].concat(g === 'quote' ? ['This offer is valid for 7 days. Raw material prices can change.'] : []) : []));
   if(terms.length) blocks.push(`<div style="${F};padding:8px 0;font-size:11.5px;color:#334155;line-height:1.6"><b style="color:#0f172a">Terms</b><br>${terms.map(E).join('<br>')}</div>`);
-  const sg = g === 'appr' ? ['Prepared by', 'Approved by (Boss)'] : (g === 'po' ? ['Prepared by', 'Approved by'] : (g === 'pl' || g === 'ci' ? ['Authorised signature'] : ['Authorised signature']));
+  const sg = (g === 'appr' || g === 'wo') ? ['Prepared by', 'Approved by (Boss)'] : (g === 'po' ? ['Prepared by', 'Approved by'] : (g === 'pl' || g === 'ci' ? ['Authorised signature'] : ['Authorised signature']));
   blocks.push(`<div style="${F};display:flex;gap:40px;padding:34px 0 0">${sg.map(s => `<div style="flex:1;border-top:1px solid #0f172a;padding-top:4px;font-size:10.5px;color:#475569">${E(s)}</div>`).join('')}</div>`);
   toast('Making the PDF…');
   const ok = await rvfMakePdf(blocks, (NAMES[g][1] + '-' + (src.no || 'doc')).toLowerCase() + '.pdf', { format: L.page.fmt, m: Math.max(4, L.page.mL) });
@@ -37776,6 +37837,8 @@ const ACT = {
     try{ await bzMut(tt, rid, (x) => { x.docs = (x.docs || []).filter(y => y.id !== d.id); addHist(x, 'File deleted: ' + d.name); }); await bzUnstore(d); toast('File deleted'); }catch(e){ console.error(e); toast('Could not delete. Check your connection.'); }
   },
   gen(el){ bzGenerate(el.dataset.g); },
+  async pcsave(){ const o = Object.assign({}, BZ.pc); document.querySelectorAll('#screen-bz-sales [data-ps]').forEach(i => { o[i.dataset.ps] = i.value === '' ? 0 : num(i.value); }); try{ await window.__db.saveConfigObject('bzPrice', o); BZ.pc = o; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } },
+  pcord(){ const c = pcCalc(BZ.pc, BZ.pq); if(!c.price){ toast('Check the numbers first'); return; } const pr = String(Math.round(c.price / c.fx * 100) / 100); const ct = String(Math.max(1, Math.round(num(BZ.pq.ct)) || 1)); openForm('ord', null, { cont: ct, cur: 'USD', credit: BZ.pq.cr !== '0' ? BZ.pq.cr : '', pay: BZ.pq.cr !== '0' ? 'Usance LC' : '', lines: [{ item: 'Polyspin Yarn', spec: '', qty: String(Math.round(c.qty)), unit: 'kg', price: pr }] }); },
   async fu(){ const { t, id } = BZ.m, d = $('bzFuD').value, tx = $('bzFuT').value.trim(); try{ await bzMut(t, id, (x) => { x.fu = d ? { d, t: tx } : null; addHist(x, d ? 'Follow-up set for ' + fmtDate(d) + (tx ? ': ' + tx : '') : 'Follow-up cleared'); }); toast('Saved'); }catch(e){ toast('Could not save. Check your connection.'); } },
   async fudone(){ const { t, id } = BZ.m; try{ await bzMut(t, id, (x) => { addHist(x, 'Follow-up done' + (x.fu && x.fu.t ? ': ' + x.fu.t : '')); x.fu = null; }); }catch(e){ toast('Could not save. Check your connection.'); } },
   async cancel(){ const { t, id } = BZ.m; if(!confirm('Cancel this? It stays in the list under Cancelled and can be reopened.')) return; try{ await bzMut(t, id, (x) => { x.st = 'cancelled'; addHist(x, 'Cancelled'); }); }catch(e){ toast('Could not save. Check your connection.'); } },
@@ -37799,6 +37862,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => {
   const el = e.target; if(!el.closest) return;
   if(el.id === 'bzQ'){ BZ.q = el.value; bzRender(); return; }
+  if(el.dataset && el.dataset.pq && el.closest('#screen-bz-sales')){ BZ.pq[el.dataset.pq] = el.value; const r = $('bzPcRes'); if(r) r.innerHTML = pcRes(); return; }
   if(BZ.form && el.closest('#bzModal')) bzInput(el);
 });
 function bzInput(el){
