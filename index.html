@@ -37540,17 +37540,17 @@ function viewParties(pt){
 /* ---------- how it works ---------- */
 
 /* ---------- quotation price: cost of 1 kg of yarn, then the price. Raw material prices come from the purchases in Polyspin Stock ---------- */
-const PDEF = { mbPct: 3.25, waste: 300, conv: 0, margin: 15, fin: 8, fx: 3.75, ask: 2.4, cap: 15648 };
+const PDEF = { mbPct: 3.25, waste: 300, conv: 0, margin: 15, fin: 8, fx: 3.75, fxe: 4.4, ask: 2.4, cap: 15648 };
 const PFLD = [
   ['mbPct', 'Master batch %', 'Use, 2.5 to 4'], ['waste', 'Waste kg per day', 'All machines'], ['conv', 'Other cost SAR/kg', 'Power, labour, packing'], ['margin', 'Profit %', 'Of the selling price'],
-  ['fin', 'Waiting cost %', 'Per year, for credit days'], ['fx', 'SAR for 1 USD', ''], ['ask', 'Price we ask now', 'USD per kg'], ['cap', 'Container load kg', 'Yarn in 1 container']
+  ['fin', 'Waiting cost %', 'Per year, for credit days'], ['fx', 'SAR for 1 USD', ''], ['fxe', 'SAR for 1 EUR', 'For the oil price'], ['ask', 'Price we ask now', 'USD per kg'], ['cap', 'Container load kg', 'Yarn in 1 container']
 ];
 /* latest purchase price per kg in SAR: PP chip, oil, and each master batch colour */
 function pcBuy(){
   const fx = num((BZ.pc || PDEF).fx) || 3.75, out = { pp: null, oil: null, mb: {} };
-  const L = (BZ.pord || []).filter(o => o.status !== 'cancelled' && num(o.price) > 0 && (o.cur === 'SAR' || o.cur === 'USD' || !o.cur)).sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  const L = (BZ.pord || []).filter(o => o.status !== 'cancelled' && num(o.price) > 0 && (o.cur === 'SAR' || o.cur === 'USD' || o.cur === 'EUR' || !o.cur)).sort((a, b) => String(b.d).localeCompare(String(a.d)));
   L.forEach(o => {
-    const p = { p: num(o.price) * (o.cur === 'USD' ? fx : 1), d: o.d, s: o.supName || '' };
+    const p = { p: num(o.price) * (o.cur === 'USD' ? fx : o.cur === 'EUR' ? (num((BZ.pc || PDEF).fxe) || 4.4) : 1), d: o.d, s: o.supName || '' };
     if(o.mat === 'mb'){ const k = String(o.col || 'Master batch').trim(); if(!out.mb[k]) out.mb[k] = p; }
     else if(!out[o.mat]) out[o.mat] = p;
   });
