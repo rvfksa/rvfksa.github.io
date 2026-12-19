@@ -37561,12 +37561,13 @@ function pcWaste(){
   return { avg: ds.reduce((a, d) => a + by[d], 0) / ds.length, n: ds.length, from: ds[0], to: ds[ds.length - 1] };
 }
 /* latest purchase price per kg in SAR: PP chip, oil, and each master batch colour */
+const PVAT = 1.15; /* we pay 15% VAT on every purchase, so costs use the price with VAT */
 function pcBuy(){
   const fx = num((BZ.pc || PDEF).fx) || 3.75, out = { pp: null, oil: null, mb: {} };
   const L = (BZ.pord || []).filter(o => o.status !== 'cancelled' && (num(o.price) > 0 || (o.lines && o.lines.length)) && (o.cur === 'SAR' || o.cur === 'USD' || o.cur === 'EUR' || !o.cur)).sort((a, b) => String(b.d).localeCompare(String(a.d)));
   const X = []; L.forEach(o => { if(o.lines && o.lines.length){ o.lines.forEach(l => { if(num(l.price) > 0) X.push(Object.assign({}, o, { mat: 'mb', col: l.col, price: l.price })); }); } else X.push(o); });
   X.forEach(o => {
-    const p = { p: num(o.price) * (o.cur === 'USD' ? fx : o.cur === 'EUR' ? (num((BZ.pc || PDEF).fxe) || 4.4) : 1), d: o.d, s: o.supName || '' };
+    const p = { p: PVAT * num(o.price) * (o.cur === 'USD' ? fx : o.cur === 'EUR' ? (num((BZ.pc || PDEF).fxe) || 4.4) : 1), d: o.d, s: o.supName || '' };
     if(o.mat === 'mb'){ const k = String(o.col || 'Master batch').trim(); if(!out.mb[k]) out.mb[k] = p; }
     else if(!out[o.mat]) out[o.mat] = p;
   });
@@ -37592,7 +37593,7 @@ function pcRes(){
   let h = `<div class="bzPcBig"><span>Price to quote</span><b>USD ${c.price ? u(c.price) : '-'}</b><span>per kg &middot; SAR ${c.price ? f2(c.price) : '-'}</span></div>`;
   h += `<div class="hrScroll"><table class="hrTbl bzTbl"><thead><tr><th>Cost of 1 kg of yarn</th><th class="r">SAR</th><th class="r">USD</th></tr></thead><tbody>${rows.map(r => `<tr><td>${E(r[0])}</td><td class="r">${f2(r[1])}</td><td class="r">${u(r[1])}</td></tr>`).join('')}<tr><td><b>Total cost</b></td><td class="r"><b>${f2(c.cost)}</b></td><td class="r"><b>${u(c.cost)}</b></td></tr>${c.finK ? `<tr><td>Waiting for money (${c.days} days)</td><td class="r">${f2(fin)}</td><td class="r">${u(fin)}</td></tr>` : ''}<tr><td>Profit (${c.mg}%)</td><td class="r">${f2(mgv)}</td><td class="r">${u(mgv)}</td></tr><tr><td><b>Price</b></td><td class="r"><b>${f2(c.price)}</b></td><td class="r"><b>${u(c.price)}</b></td></tr></tbody></table></div>`;
   h += `<div class="hrNote">At USD ${num(s.ask).toFixed(2)} (our asking price) the profit would be <b>${c.mgAsk.toFixed(1)}%</b>. Waste is ${c.wastePc.toFixed(1)}% of the material (${Math.round(c.waste)} kg per day${c.W ? ', average of ' + c.W.n + ' days from ' + fmtDate(c.W.from) + ' to ' + fmtDate(c.W.to) : ', default: add the daily waste in Polyspin Stock'}).${c.price ? ' This order: ' + money(Math.round(c.qty)) + ' kg, USD ' + money(Math.round(c.price * c.qty / c.fx)) + '.' : ''}</div>`;
-  if(c.miss.length) h += `<div class="bzRule">Missing: ${E(c.miss.join(', '))}. The price is too low until they are filled. Raw material prices come from the orders in Polyspin Stock. Power, labour and packing are in Cost settings.</div>`;
+  if(c.miss.length) h += `<div class="bzRule">Missing: ${E(c.miss.join(', '))}. The price is too low until they are filled. Raw material prices include 15% VAT and come from the orders in Polyspin Stock. Power, labour and packing are in Cost settings.</div>`;
   return h;
 }
 function viewPrice(){
@@ -37603,8 +37604,8 @@ function viewPrice(){
   let h = `<div class="hrLabel">Quote calculator</div><div class="bzG">${I('ct', 'Containers', q.ct, '1')}<div class="field"><label>Master batch colour</label><select data-pq="mc"><option value="">Highest price</option>${mbs.map(k => `<option value="${E(k)}" ${q.mc === k ? 'selected' : ''}>${E(k)}</option>`).join('')}</select></div>${I('mb', 'Master batch %', q.mb, String(s.mbPct))}<div class="field"><label>Credit days</label><select data-pq="cr">${['0', '30', '60', '90', '120'].map(d => `<option value="${d}" ${q.cr === d ? 'selected' : ''}>${d === '0' ? 'Cash / at sight' : d + ' days'}</option>`).join('')}</select></div>${I('mg', 'Profit %', q.mg, String(s.margin))}${I('fr', 'Freight USD per container', q.fr, '0')}</div>`;
   h += `<div id="bzPcRes">${pcRes()}</div><div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="pcord">Make an order with this price</button></div>`;
   const rowsB = []; if(buy.pp) rowsB.push(['PP chip', buy.pp]); mbs.forEach(k => rowsB.push(['Master batch ' + k, buy.mb[k]])); if(buy.oil) rowsB.push(['Oil', buy.oil]);
-  h += `<div class="hrLabel">Raw material prices</div><div class="hrNote">Taken from the latest order of each material in Polyspin Stock. To change a price, add a new order there.</div>`;
-  h += rowsB.length ? `<div class="hrScroll"><table class="hrTbl bzTbl"><thead><tr><th>#</th><th>Material</th><th class="r">SAR per kg</th><th>Supplier</th><th>Date</th></tr></thead><tbody>${rowsB.map((r, i) => `<tr><td>${i + 1}</td><td>${E(r[0])}</td><td class="r">${(Math.round(r[1].p * 100) / 100).toFixed(2)}</td><td>${E(r[1].s)}</td><td>${fmtDate(r[1].d)}</td></tr>`).join('')}</tbody></table></div>` : `<div class="hrEmpty">No purchase with a price yet.</div>`;
+  h += `<div class="hrLabel">Raw material prices</div><div class="hrNote">Taken from the latest order of each material in Polyspin Stock, with 15% VAT added. To change a price, add a new order there.</div>`;
+  h += rowsB.length ? `<div class="hrScroll"><table class="hrTbl bzTbl"><thead><tr><th>#</th><th>Material</th><th class="r">SAR per kg with VAT</th><th>Supplier</th><th>Date</th></tr></thead><tbody>${rowsB.map((r, i) => `<tr><td>${i + 1}</td><td>${E(r[0])}</td><td class="r">${(Math.round(r[1].p * 100) / 100).toFixed(2)}</td><td>${E(r[1].s)}</td><td>${fmtDate(r[1].d)}</td></tr>`).join('')}</tbody></table></div>` : `<div class="hrEmpty">No purchase with a price yet.</div>`;
   h += `<div class="bzFoot"><button type="button" class="btn btn-ghost btn-sm" data-bz="gopsk">Open Polyspin Stock</button></div>`;
   h += `<div class="hrLabel">Cost settings</div><div class="bzG">${PFLD.map(f => `<div class="field"><label>${E(f[1])}</label><input type="number" step="any" inputmode="decimal" data-ps="${f[0]}" value="${E(s[f[0]])}" ${adm ? '' : 'disabled'}><div class="bzHint">${f[2] ? E(f[2]) : '&nbsp;'}</div></div>`).join('')}</div>`;
   if(adm) h += `<div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="pcsave">Save settings</button></div>`;
