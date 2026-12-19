@@ -37898,7 +37898,7 @@ async function bzDoc(g, X){
   const grid = (rows) => `<table style="width:100%;border-collapse:collapse;table-layout:fixed">${rows.map(rw => `<tr>${rw.map(c => kv(c[0], c[1], c[2])).join('')}</tr>`).join('')}</table>`;
   const title = { quote: 'QUOTATION', pi: 'PROFORMA INVOICE', ci: 'COMMERCIAL INVOICE', pl: 'PACKING LIST' }[g];
   const blocks = [lhHeaderHtml(L, L.company, '4px 0 12px', 760)];
-  blocks.push(`<div style="padding:10px 0 6px;${F}"><div style="text-align:center;font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;color:#0f172a;letter-spacing:.06em;margin-bottom:10px">${title}</div>${grid([[[g === 'quote' ? 'Quotation no.' : (g === 'pi' ? 'Proforma invoice no.' : (g === 'ci' ? 'Commercial invoice no.' : 'Packing list no.')), docNo, 2], [g === 'ci' ? 'Invoice date' : 'Date', dt, 1], ['Our order ref.', src.no, 1]]])}</div>`);
+  blocks.push(`<div style="padding:8px 0 8px;${F}"><div style="text-align:center;font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;color:#0f172a;letter-spacing:.06em">${title}</div></div>`);
   const buyer = [P.name, P.addr, P.city, P.country].filter(Boolean).join(', ');
   const rows = [[['Buyer', buyer, 4]]];
   const idr = []; if(ct.name) idr.push(['Contact', ct.name + (ct.phone ? ' - ' + ct.phone : ''), 2]); if(dom && (P.cr || P.vat)) idr.push(['Buyer CR / VAT', [P.cr ? 'CR ' + P.cr : '', P.vat ? 'VAT ' + P.vat : ''].filter(Boolean).join('  '), 2]); if(idr.length) rows.push(idr);
@@ -37912,7 +37912,16 @@ async function bzDoc(g, X){
   }
   if(g === 'ci') rows.push((piNo ? [['Reference proforma invoice', piNo + (X ? '' : ' dated ' + fmtDate(src.date || today())), 2]] : []).concat([['Packing', pk, piNo ? 2 : 4]]));
   if(g === 'pi' || g === 'quote') rows.push([['Delivery time', CO.lead, 2], ['Packing', pk, 2]]);
-  blocks.push(`<div style="${F};padding:2px 0 8px">${grid(rows)}</div>`);
+  {
+    const lab = 'font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;font-weight:600';
+    const bl = [P.addr, [P.city, P.country].filter(Boolean).join(', '), ct.name ? 'Attention: ' + ct.name + (ct.phone ? ' - ' + ct.phone : '') : '', dom && P.cr ? 'CR ' + P.cr : '', dom && P.vat ? 'VAT ' + P.vat : ''].filter(Boolean);
+    const meta = [[{ quote: 'Quotation no.', pi: 'Proforma invoice no.', ci: 'Invoice no.', pl: 'Packing list no.' }[g], docNo], [g === 'ci' ? 'Invoice date' : 'Date', dt]];
+    if(src.no) meta.push(['Our order ref.', src.no]); if(g === 'quote' && CO.valid) meta.push(['Valid for', CO.valid + ' days']);
+    blocks.push(`<div style="${F};display:flex;gap:28px;padding:6px 0 10px;border-top:1.5px solid #0f172a;border-bottom:1px solid #cbd5e1"><div style="flex:1.2;min-width:0"><div style="${lab}">${(g === 'pl') ? 'Consignee' : 'Bill to'}</div><div style="font-size:13px;font-weight:700;color:#0f172a;padding:2px 0">${E(P.name || '-')}</div><div style="font-size:11.5px;color:#334155;line-height:1.55">${bl.map(E).join('<br>')}</div></div><div style="flex:1;min-width:0"><table style="width:100%;border-collapse:collapse">${meta.map(m => `<tr><td style="padding:2px 0;${lab}">${E(m[0])}</td><td style="padding:2px 0;font-size:11.5px;font-weight:700;text-align:right;color:#0f172a">${E(m[1] || '-')}</td></tr>`).join('')}</table></div></div>`);
+    const cells = rows.slice(idr.length ? 2 : 1).reduce((x, y) => x.concat(y), []).filter(c => c[1] !== undefined && c[1] !== null && String(c[1]).trim() !== '');
+    let tr2 = ''; for(let i = 0; i < cells.length; i += 2){ const two = [cells[i], cells[i + 1]]; tr2 += '<tr>' + two.map(c => c ? `<td style="width:50%;padding:5px 10px 5px 0;border-bottom:1px solid #e2e8f0;vertical-align:top"><div style="${lab}">${E(c[0])}</div><div style="font-size:11.5px;color:#0f172a">${E(String(c[1]))}</div></td>` : '<td style="border-bottom:1px solid #e2e8f0"></td>').join('') + '</tr>'; }
+    if(tr2) blocks.push(`<div style="${F};padding:4px 0 8px"><table style="width:100%;border-collapse:collapse;table-layout:fixed">${tr2}</table></div>`);
+  }
   const sub = total(src), vat = sub * vp / 100, gr = sub + vat, grS = cur === 'SAR' ? gr : gr * fx;
   const ln = src.lines.map((l, i) => g === 'pl'
     ? `<tr>${td(i + 1, 'center', '5%')}${td('<b>' + E(l.item) + '</b>' + (l.spec ? '<br><span style="color:#64748b">' + E(l.spec) + '</span>' : ''))}${td(money(l.qty) + ' ' + E(l.unit || 'kg'), 'right', '18%')}${td(i === 0 ? E(pkT) : '', 'right', '16%')}</tr>`
