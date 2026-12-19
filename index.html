@@ -6814,6 +6814,7 @@ function route(){
 }
 
 function goTo(key){
+  if(key !== 'accounts') state._accRet = null;
   clearCaptureDraft();   // they chose to leave the camera step
   markNavActive(key);
   if(key === 'admin'){ showScreen('screen-admin'); loadUsersForAdmin(); loadMachinesForAdmin(); loadConfigLists(); }
@@ -24273,7 +24274,7 @@ function a2People(sec, withExited){ return (state.users || []).filter(u => u.rol
 /* ---------- columns (screen, PDF and Excel all come from this list) ---------- */
 const a2In = (r, k, val, ph, cls) => `<input class="a2In${cls ? ' ' + cls : ''}" data-a2="in" data-id="${acEsc(r.id)}" data-k="${k}" value="${acEsc(val == null ? '' : val)}" inputmode="${cls === 'a2Rm' ? 'text' : 'decimal'}"${ph ? ` placeholder="${acEsc(ph)}"` : ''}>`;
 function a2Common(){
-  return [{ k: 'id', l: 'ID', g: 'Person', def: 1, rep: 1, text: r => r.id, html: r => acEsc(r.id) }, { k: 'name', l: 'Name', g: 'Person', def: 1, rep: 1, text: r => r.name, html: r => acEsc(r.name) }];
+  return [{ k: 'id', l: 'ID', g: 'Person', def: 1, rep: 1, text: r => r.id, html: r => acEsc(r.id) }, { k: 'name', l: 'Name', g: 'Person', def: 1, rep: 1, text: r => r.name, html: r => A2.pdf || !profCanEdit() ? acEsc(r.name) : `<button type="button" class="a2NameB a2PfB" data-acp="${acEsc(r.id)}" title="Open the profile">${acEsc(r.name)}</button>` }];
 }
 function a2CutPct(){ const d = a2Doc(); const f = d && d.rows.find(r => r.cutPct > 0); return f ? f.cutPct : (acNum(AC.set && AC.set.premCut) || 15); }
 function a2ShowDed(){ return true; }
@@ -24293,7 +24294,7 @@ const a2Screen = (sec) => a2Cols(sec).filter(c => c.def && !(sec === 'saudi' && 
 function a2Cols0(sec, all){
   const ed = acCanEdit();
   if(sec === 'operator'){
-    const c = a2Common(); c[1].l = 'Operator';
+    const c = a2Common(); c[1].l = 'Operator'; c[0].html = r => A2.pdf || !profCanEdit() ? acEsc(r.id) : `<button type="button" class="a2NameB a2PfB" data-acp="${acEsc(r.id)}" title="Open the profile">${acEsc(r.id)}</button>`;
     c[1].html = (r, e) => { const nm = acEsc(r.name); if(A2.pdf) return nm + (r.gm && r.gm !== 'any' ? ` <span class="mVipT">${acEsc(r.grp)}</span>` : '');
       const pill = r.gid ? `<span class="mGrp${r.gid ? ' man' : ''}" title="${r.gid ? 'Group chosen by hand for this month' : 'Group found from the picks'}">${acEsc(r.grp || 'No group')}</span>` : '';
       return `<button type="button" class="a2NameB" data-a2="grp" data-id="${acEsc(r.id)}" title="Pay group for this month">${nm}</button>${pill}`; };
@@ -28130,7 +28131,21 @@ function plWrap(){
 { const iv = setInterval(() => { if(window.__db){ clearInterval(iv); plWrap(); } }, 250); }
 // Employee ID stays Admin-only (it moves the whole record)
 $('editCoreInfoBtn').addEventListener('click', () => { const i = $('coreEditId'); if(i) i.disabled = !(state.user && state.user.role === 'admin'); });
-$('accProfBack').addEventListener('click', () => { A2.view = 'users'; goTo('accounts'); });
+$('accProfBack').addEventListener('click', () => { if(state._accRet){ if(history.state && history.state.accProf) history.back(); else accBackToSheet(); return; } A2.view = 'users'; goTo('accounts'); });
+/* Accounts sheet: click a name to read the profile, then come back to the same place (button, or the browser Back) */
+function accBackToSheet(){
+  const r = state._accRet; state._accRet = null; if(!r) return;
+  const cb = $('accProfBack'); if(cb) cb.innerHTML = '&larr; Back to Accounts &middot; Users';
+  goTo('accounts');
+  let n = 0; const t = setInterval(() => { n++; if($('a2Tbl') && document.querySelector('#a2Tbl tbody tr')){ window.scrollTo(0, r.y || 0); clearInterval(t); } else if(n > 40) clearInterval(t); }, 100);
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest && e.target.closest('[data-acp]'); if(!t || !profCanEdit()) return;
+  state._accRet = { y: window.scrollY }; try{ history.pushState({ accProf: 1 }, ''); }catch(er){}
+  state._accOpen = t.dataset.acp; state.execViewTarget = null; markNavActive('accounts'); showScreen('screen-profile'); loadProfile(t.dataset.acp, true);
+  const cb = $('accProfBack'); if(cb) cb.innerHTML = '&larr; Back to Accounts';
+});
+window.addEventListener('popstate', () => { if(state._accRet && $('screen-profile') && $('screen-profile').classList.contains('active')) accBackToSheet(); });
 
 /* ---- the Users page inside Accounts ---- */
 const ACU = { q: '', dept: '', old: false };
