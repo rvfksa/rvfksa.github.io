@@ -2339,6 +2339,7 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
   .hrThin{ height:6px; background:#eceef5; border-radius:999px; overflow:hidden; margin:10px 0; } .hrThin > i{ display:block; height:100%; background:var(--amber); border-radius:999px; }
 
   button.a2GrpB{ border:0; background:none; padding:0 0 0 6px; font:inherit; font-size:10px; color:var(--muted); cursor:pointer; text-decoration:underline dotted; } button.a2GrpB.man{ color:#4f46e5; font-weight:600; } button.a2GrpB:hover{ color:var(--accent,#4f46e5); }
+.a2Vio .a2VioR .pillBtn[disabled]{opacity:.4;cursor:default;pointer-events:none;}
 /* Unrolling month chips (one line) and plain day links; My Status month chips on one line */
 .sxMonBar .pkmChip, #screen-mystatus .pkmChip{ flex-direction:row; align-items:center; gap:8px; padding:8px 14px; }
 .sxDayLk{ color:inherit; text-decoration:none; cursor:pointer; } .sxDayLk:hover{ text-decoration:underline; }
@@ -29526,12 +29527,12 @@ function a2VacNote(){ const l = a2VacList(); return l.length ? `<div class="hrNo
 function a2OtherNote(){ const o = a2OtherList(); return o.length ? `<div class="hrNote a2VacN" style="margin:8px 0;"><b>Not in this sheet, paid another way (Pay desk):</b> ${o.map(acEsc).join(', ')}.</div>` : ''; }
 function a2NtRows(){
   const it = a2HItems(), rows = [];
-  it.vac.forEach(x => { const kp = a2Doc() && a2Doc().keep && a2Doc().keep[x.id] === 1; if(kp || !a2Hid('vac', x.id)) rows.push(`<div class="ntRow"><span class="ntTag v">On vacation${kp ? ' \u00B7 in sheet' : ''}</span><span class="ntTx">${acEsc(x.t)}${kp ? ' <i>(paid only the days he worked)</i>' : ''}</span><span class="ntAct">${acCanEdit() ? (kp ? `<button type="button" class="ntAdd" data-a2x="takeout" data-id="${acEsc(x.id)}">Take out of sheet</button>` : `<button type="button" class="ntAdd" data-a2x="keep" data-id="${acEsc(x.id)}">Add to sheet</button>`) : ''}${kp ? '' : a2HBtn('vac', x.id, 'On vacation: ' + x.t)}</span></div>`); });
+  it.vac.forEach(x => { const kp = a2Doc() && a2Doc().keep && a2Doc().keep[x.id] === 1; rows.push(`<div class="ntRow"><span class="ntTag v">On vacation${kp ? ' \u00B7 in sheet' : ''}</span><span class="ntTx">${acEsc(x.t)}${kp ? ' <i>(paid only the days he worked)</i>' : ''}</span><span class="ntAct">${acCanEdit() ? `<button type="button" class="ntAdd" data-a2x="keep" data-id="${acEsc(x.id)}"${kp ? ' disabled' : ''}>Add to sheet</button><button type="button" class="pillBtn" data-a2x="takeout" data-id="${acEsc(x.id)}"${kp ? '' : ' disabled'}>Remove from sheet</button>` : ''}</span></div>`); });
   it.oth.forEach(x => { if(!a2Hid('oth', x.id)) rows.push(`<div class="ntRow"><span class="ntTag o">Paid another way</span><span class="ntTx">${acEsc(x.t)} <i>(Pay desk)</i></span><span class="ntAct">${a2HBtn('oth', x.id, 'Paid another way: ' + x.t)}</span></div>`); });
   it.dec.forEach(x => { if(!a2Hid('dec', x.id)) rows.push(`<div class="ntRow"><span class="ntTag d">Decide</span><span class="ntTx">${acEsc(x.t)}</span><span class="ntAct">${acCanEdit() ? `<button type="button" class="ntAdd" data-a2x="keep" data-id="${acEsc(x.id)}">Add to sheet</button>` : ''}${a2HBtn('dec', x.id, 'After the salary month: ' + x.t)}</span></div>`); });
   return rows;
 }
-function a2HidList(){ const d = a2Doc(); if(!d || !d.keep) return []; return Object.keys(d.keep).filter(k => k.indexOf('h|') === 0 && d.keep[k] && typeof d.keep[k] === 'object').map(k => ({ k, v: d.keep[k] })); }
+function a2HidList(){ const d = a2Doc(); if(!d || !d.keep) return []; return Object.keys(d.keep).filter(k => k.indexOf('h|') === 0 && d.keep[k] && typeof d.keep[k] === 'object').filter(k => k.indexOf('h|vac|') !== 0).map(k => ({ k, v: d.keep[k] })); }
 function a2HidBox(){
   const l = a2HidList(); if(!l.length) return '';
   return `<details class="ntHid"${A2.hidOpen ? ' open' : ''}><summary>Hidden notices (${l.length})</summary>${l.map(x => `<div class="ntRow"><span class="ntTx">${acEsc(x.v.t || x.k)}</span><span class="ntAct">${acCanEdit() ? `<button type="button" class="ntHide" data-a2h="show" data-k="${encodeURIComponent(x.k)}">Show again</button>` : ''}</span></div>`).join('')}</details>`;
