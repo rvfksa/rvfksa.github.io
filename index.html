@@ -2417,7 +2417,7 @@ button.a2RvB{ border:0; background:none; padding:0; margin-top:2px; font:inherit
   .bzRule{ background:var(--panel-2); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--text-strong); line-height:1.5; margin-bottom:12px; }
   .bzTbl td, .bzTbl th{ font-size:12px; }
   .bzPcBig{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:14px 10px; margin-bottom:12px; border-radius:14px; background:var(--panel-2); } .bzPcBig b{ font-size:30px; color:var(--text-strong); letter-spacing:-.01em; } .bzPcBig span{ font-size:11.5px; color:var(--muted,#64748b); }
-  .bzG{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:14px; } .bzG .field{ margin:0; min-width:0; } .bzG .field label{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; } .bzG .field input, .bzG .field select{ width:100%; box-sizing:border-box; height:40px; }
+  .bzG{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:14px; } .bzG .field{ margin:0; min-width:0; } .bzG .field label{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; } .bzG .bzHint{ font-size:11px; color:#8a90a6; margin-top:4px; min-height:14px; } .bzG .field select{ padding-top:0; padding-bottom:0; line-height:38px; } .bzG .field input, .bzG .field select{ width:100%; box-sizing:border-box; height:40px; }
   .bzPcIn, .bzPcSet{ display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin-bottom:12px; } .bzTbl .r, .bzTbl th.r{ text-align:right; } .bzPcSet .bzDim{ display:block; font-size:10.5px; font-weight:400; }
   .bzTarget{ display:flex; align-items:center; gap:10px; font-size:12.5px; } .bzTarget input{ width:80px; padding:7px 9px; }
   @media (max-width:560px){
@@ -37542,8 +37542,8 @@ function viewParties(pt){
 /* ---------- quotation price: cost of 1 kg of yarn, then the price. Raw material prices come from the purchases in Polyspin Stock ---------- */
 const PDEF = { mbPct: 3.25, waste: 300, conv: 0, margin: 15, fin: 8, fx: 3.75, ask: 2.4, cap: 15648 };
 const PFLD = [
-  ['mbPct', 'Master batch use %', '2.5 to 4'], ['waste', 'Waste kg per day', 'All machines'], ['conv', 'Power, labour, packing', 'SAR per kg of yarn'], ['margin', 'Profit %', 'Of the selling price'],
-  ['fin', 'Cost of waiting %', 'Per year, for LC days'], ['fx', 'SAR for 1 USD', ''], ['ask', 'Price we ask now', 'USD per kg'], ['cap', 'Yarn in 1 container', 'kg']
+  ['mbPct', 'Master batch %', 'Use, 2.5 to 4'], ['waste', 'Waste kg per day', 'All machines'], ['conv', 'Other cost SAR/kg', 'Power, labour, packing'], ['margin', 'Profit %', 'Of the selling price'],
+  ['fin', 'Waiting cost %', 'Per year, for credit days'], ['fx', 'SAR for 1 USD', ''], ['ask', 'Price we ask now', 'USD per kg'], ['cap', 'Container load kg', 'Yarn in 1 container']
 ];
 /* latest purchase price per kg in SAR: PP chip, oil, and each master batch colour */
 function pcBuy(){
@@ -37588,7 +37588,7 @@ function viewPrice(){
   h += `<div class="hrLabel">Raw material prices</div><div class="hrNote">Taken from the latest order of each material in Polyspin Stock. To change a price, add a new order there.</div>`;
   h += rowsB.length ? `<div class="hrScroll"><table class="hrTbl bzTbl"><thead><tr><th>#</th><th>Material</th><th class="r">SAR per kg</th><th>Supplier</th><th>Date</th></tr></thead><tbody>${rowsB.map((r, i) => `<tr><td>${i + 1}</td><td>${E(r[0])}</td><td class="r">${(Math.round(r[1].p * 100) / 100).toFixed(2)}</td><td>${E(r[1].s)}</td><td>${fmtDate(r[1].d)}</td></tr>`).join('')}</tbody></table></div>` : `<div class="hrEmpty">No purchase with a price yet.</div>`;
   h += `<div class="bzFoot"><button type="button" class="btn btn-ghost btn-sm" data-bz="gopsk">Open Polyspin Stock</button></div>`;
-  h += `<div class="hrLabel">Cost settings</div><div class="bzG">${PFLD.map(f => `<div class="field"><label>${E(f[1])}${f[2] ? ' <span class="bzDim">' + E(f[2]) + '</span>' : ''}</label><input type="number" step="any" inputmode="decimal" data-ps="${f[0]}" value="${E(s[f[0]])}" ${adm ? '' : 'disabled'}></div>`).join('')}</div>`;
+  h += `<div class="hrLabel">Cost settings</div><div class="bzG">${PFLD.map(f => `<div class="field"><label>${E(f[1])}</label><input type="number" step="any" inputmode="decimal" data-ps="${f[0]}" value="${E(s[f[0]])}" ${adm ? '' : 'disabled'}><div class="bzHint">${f[2] ? E(f[2]) : '&nbsp;'}</div></div>`).join('')}</div>`;
   if(adm) h += `<div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="pcsave">Save settings</button></div>`;
   return h;
 }
