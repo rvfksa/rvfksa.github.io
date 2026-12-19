@@ -1497,6 +1497,20 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
         return b;
       });
     },
+    async sxEdit(mk, id, set, by) {   // change one entry in place (only entries that do not touch the stock balances); the old values are kept in the entry
+      if (!dbReady) throw new Error('NOT_CONFIGURED');
+      const mref = doc(db, 'config', 'inv_sx_' + mk);
+      return runTransaction(db, async (tx) => {
+        const ms = await tx.get(mref);
+        const entries = ms.exists() ? (ms.data().entries || []) : [];
+        const e = entries.find(x => x.id === id); if (!e) throw new Error('GONE');
+        if (e.dl && Object.keys(e.dl).length) throw new Error('HAS_STOCK');
+        const was = {}; Object.keys(set).forEach(k => { was[k] = e[k] === undefined ? null : e[k]; });
+        Object.assign(e, set); e.ed = (e.ed || []).concat([{ at: Date.now(), by: by || '', was }]);
+        tx.set(mref, { entries });
+        return e;
+      });
+    },
     async sxUndo(mk, id) {
       if (!dbReady) throw new Error('NOT_CONFIGURED');
       const mref = doc(db, 'config', 'inv_sx_' + mk), bref = doc(db, 'config', 'inv_sxbal');
@@ -2324,6 +2338,15 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
   .hrStepBox{ background:var(--panel-2); border-radius:16px; padding:14px; margin:12px 0; }
   .hrThin{ height:6px; background:#eceef5; border-radius:999px; overflow:hidden; margin:10px 0; } .hrThin > i{ display:block; height:100%; background:var(--amber); border-radius:999px; }
 
+  /* Unrolling report: the day table fits the screen, no sideways scroll */
+.sxFitT .table-scroll{ overflow-x:visible !important; }
+.sxFitT table{ width:100% !important; min-width:0 !important; table-layout:auto; }
+.sxFitT th, .sxFitT td{ padding:8px 5px !important; font-size:11.5px; white-space:normal; line-height:1.25; }
+.sxFitT th{ font-size:9px; letter-spacing:.02em; } .sxFitT td small{ font-size:9.5px; }
+.sxFitT td:nth-child(n+8), .sxFitT th:nth-child(n+8){ white-space:nowrap; }
+.sxActs{ display:inline-flex; gap:4px; }
+@media (max-width:1000px){ .sxFitT .sxHd{ display:none; } }
+@media (max-width:640px){ .sxFitT th:nth-child(n+10), .sxFitT td:nth-child(n+10){ display:none; } .sxFitT th:last-child, .sxFitT td:last-child{ display:table-cell; } }
   /* Sales and Purchase & Shipping */
   .bzCard{ padding:16px; }
   .bzCard .hrTabs{ margin-bottom:14px; }
@@ -31011,16 +31034,16 @@ function sxFinHtml(){
   const vis = f.u ? rows.filter(e => e.u === f.u) : rows, vm = vis.filter(e => e.u === 'm').reduce((a, e) => a + e.qty, 0), vr = vis.filter(e => e.u === 'roll').reduce((a, e) => a + e.qty, 0), pgi = sxPgInfo('fin', vis.length, 10);
   const M2 = rows.map(e => ({ e, x: fm2(e) })), m2a = M2.reduce((a, o) => a + o.x.a, 0), m2b = M2.reduce((a, o) => a + o.x.b, 0), m2bad = M2.filter(o => !o.x.ok).length;
   h += `<div class="card sxCard"><div class="sxGrid">${sxTile('Entries', rows.length, f.from || f.to ? 'in this list' : 'this month', '', 'fin', 'blue')}${sxTile('Square meters', sxN(m2a + m2b) + '<small> m&sup2;</small>', '1st ' + sxN(m2a) + ' · 2nd ' + sxN(m2b), '', 'fin', 'amber')}${sxTileF('fin', 'u', 'm', 'Meters', sxN(tm) + '<small> m</small>', fqS(rows, 'm'), '', 'roll', 'green')}${tr > 0 || f.u === 'roll' ? sxTileF('fin', 'u', 'roll', 'Rolls', sxN(tr) + '<small> rolls</small>', fqS(rows, 'roll'), '', 'pack', 'purple') : ''}${tp > 0 || f.u === 'pcs' ? sxTileF('fin', 'u', 'pcs', 'Pcs', sxN(tp) + '<small> pcs</small>', fqS(rows, 'pcs'), '', 'pack', 'cyan') : ''}</div></div>`;
-  const cols = [['When', '92px'], ['Machine', 'minmax(120px,1.2fr)', 'k'], ['Item', 'minmax(140px,1.8fr)'], ['Size · type', '110px'], ['Department', '90px'], ['By', '90px'], ['1st quality', '88px', 'r'], ['2nd quality', '88px', 'r'], ['1st m²', '80px', 'r'], ['2nd m²', '80px', 'r'], ['Total', '96px', 'r']].concat(adm ? [['', '78px', 'a']] : []);
+  const act = adm || sxCan('fin'), cols = [['When', '92px'], ['Machine', 'minmax(120px,1.2fr)', 'k'], ['Item', 'minmax(140px,1.8fr)'], ['Size · type', '110px'], ['Department', '90px', 'sxHd'], ['By', '90px', 'sxHd'], ['1st quality', '88px', 'r'], ['2nd quality', '88px', 'r'], ['1st m²', '80px', 'r'], ['2nd m²', '80px', 'r'], ['Total', '96px', 'r']].concat(act ? [['', '78px', 'a']] : []);
   const fu = (e) => e.u === 'm' ? 'm' : e.u === 'pcs' ? 'pcs' : 'rolls', fqc = (v, e) => v ? `${sxN(v)} <small>${fu(e)}</small>` : '<span class="sxSm2">–</span>';
   const dAll = sxFinRows(1).filter(e => !f.u || e.u === f.u), days = Array.from(new Set(dAll.map(e => e.d))).sort().reverse(), sel = f.day || days[0] || td, dayRows = dAll.filter(e => e.d === sel);
   if(fsm === 'old') dayRows.reverse(); else if(fsm === 'mbig') dayRows.sort((a, b) => b.qty - a.qty); else if(fsm === 'mc') dayRows.sort((a, b) => String(a.mcn).localeCompare(String(b.mcn), undefined, { numeric: true }) || String(b.t).localeCompare(String(a.t)));
   SX.dLd = SX.dLd || {}; if(!SX.mc['f_' + sel.slice(0, 7)] && !SX.dLd[sel.slice(0, 7)]){ SX.dLd[sel.slice(0, 7)] = 1; sxMonth('f', sel.slice(0, 7)).then(() => { if(SX.tab === 'fin') skRender(); }); }
   const dayBar = `<div class="sxDayBar"><button type="button" class="mini-icon-btn sxDayB" data-sx="fday" data-v="1" title="Older day" aria-label="Older day">&lsaquo;</button><input type="date" class="sxDayIn" data-ff="fin" data-fn="day" value="${skEsc(sel)}" aria-label="Day"><button type="button" class="mini-icon-btn sxDayB" data-sx="fday" data-v="-1" title="Newer day" aria-label="Newer day">&rsaquo;</button><select class="sxDaySel" data-ff="fin" data-fn="dept" aria-label="Department">${sxOpt(o.depts, f.dept, 'All departments')}</select><select class="sxDaySel" data-ff="fin" data-fn="mc" aria-label="Machine">${sxOpt(o.ms.map(m => [m.id, m.name || m.id]), f.mc, 'All machines')}</select><span class="sxSm2 sxDayN">${dayRows.length} ${dayRows.length === 1 ? 'entry' : 'entries'} on ${skEsc(fmtDate(sel))}</span></div>`;
-  const tb = dayRows.map(e => [sxWhen(e), `<b>${skEsc(e.mcn)}</b>`, skEsc(e.item || '') + (e.col ? ' <span class="sxSm2">· ' + skEsc(e.col) + '</span>' : ''), `<span class="sxSm2">${e.size ? skEsc(e.size) : '<b style="color:#c0392b;">No size</b>'} ${skEsc(e.type || '')}</span>`, skEsc(e.dept || ''), sxByC(e), fqc(fq1(e), e), fqc(fq2(e), e), sxM2c(fm2(e), 'a'), sxM2c(fm2(e), 'b'), `<b>${sxN(e.qty)}</b> <small>${fu(e)}</small>`].concat(adm ? [`<button type="button" class="mini-icon-btn" data-sx="undo" data-p="f" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>`] : []));
+  const tb = dayRows.map(e => [sxWhen(e), `<b>${skEsc(e.mcn)}</b>`, skEsc(e.item || '') + (e.col ? ' <span class="sxSm2">· ' + skEsc(e.col) + '</span>' : ''), `<span class="sxSm2">${e.size ? skEsc(e.size) : '<b style="color:#c0392b;">No size</b>'} ${skEsc(e.type || '')}</span>`, skEsc(e.dept || ''), sxByC(e), fqc(fq1(e), e), fqc(fq2(e), e), sxM2c(fm2(e), 'a'), sxM2c(fm2(e), 'b'), `<b>${sxN(e.qty)}</b> <small>${fu(e)}</small>`].concat(act ? [`<span class="sxActs"><button type="button" class="mini-icon-btn" data-sx="fedit" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Edit this entry" aria-label="Edit this entry">${sxIc('pen', 13)}</button>${adm ? `<button type="button" class="mini-icon-btn" data-sx="undo" data-p="f" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>` : ''}</span>`] : []));
   const fsum = (fn) => [['m', 'm'], ['pcs', 'pcs'], ['roll', 'rolls']].map(x => { const t = dayRows.filter(e => e.u === x[0]).reduce((a, e) => a + fn(e), 0); return t ? `<b>${sxN(t)}</b> ${x[1]}` : ''; }).filter(Boolean).join('<br>');
-  const ft = ['', '<b>Total</b>', '', '', '', '', fsum(fq1), fsum(fq2), `<b>${sxN(dayRows.reduce((a, e) => a + fm2(e).a, 0))}</b> m&sup2;`, `<b>${sxN(dayRows.reduce((a, e) => a + fm2(e).b, 0))}</b> m&sup2;`, fsum(e => Number(e.qty) || 0)].concat(adm ? [''] : []), ftOld = ['', '<b>Total</b>', '', '', '', '', (vm ? `<b>${sxN(vm)}</b> m` : '') + (vm && vr ? '<br>' : '') + (vr ? `<b>${sxN(vr)}</b> rolls` : '')].concat(adm ? [''] : []); void ftOld;
-  h += sxFinDay(vis, m2bad, M2.filter(o => !o.x.ok).map(o => o.e)) + '<div class="card sxCard sxLg">' + dayBar + sxTbl(cols, tb, ft, 'No entries on this day.') + '</div>' + sxFinHist();
+  const ft = ['', '<b>Total</b>', '', '', '', '', fsum(fq1), fsum(fq2), `<b>${sxN(dayRows.reduce((a, e) => a + fm2(e).a, 0))}</b> m&sup2;`, `<b>${sxN(dayRows.reduce((a, e) => a + fm2(e).b, 0))}</b> m&sup2;`, fsum(e => Number(e.qty) || 0)].concat(act ? [''] : []), ftOld = ['', '<b>Total</b>', '', '', '', '', (vm ? `<b>${sxN(vm)}</b> m` : '') + (vm && vr ? '<br>' : '') + (vr ? `<b>${sxN(vr)}</b> rolls` : '')].concat(adm ? [''] : []); void ftOld;
+  h += sxFinDay(vis, m2bad, M2.filter(o => !o.x.ok).map(o => o.e)) + '<div class="card sxCard sxLg sxFitT">' + dayBar + sxTbl(cols, tb, ft, 'No entries on this day.') + '</div>' + sxFinHist();
   return h;
 }
 const SX_FS = [['cr', 'Carpets & Rugs'], ['vip', 'VIP Prayer Mats'], ['up', 'Upholstery']];
@@ -31266,6 +31289,7 @@ document.addEventListener('click', async (ev) => {
   else if(a === 'rwsub'){ SX.rwsub = v; skRender(); } else if(a === 'editsel'){ const id = $('sxEdSel') ? $('sxEdSel').value : ''; if(!id){ toast('Choose an item first'); return; } skItemForm(id); } else if(a === 'isub'){ SX.isub = v; SX.open = SX.open || {}; SX.open.items = 1; skRender(); } else if(a === 'fqual'){ SX.fqual = v; if(SX.ff.fst) SX.ff.fst.ql = ''; SX.fq = ''; skRender(); } else if(a === 'fsql'){ const sn = sxSnap(); SX.fqual = v; sxFsModal($('fsI') ? $('fsI').value : '', SX.fsk); sxRestore(sn); sxNewTog(); } else if(a === 'fsub'){ SX.fsub = v; SK.grp = v; SX.fq = ''; SX.ff.fst = {}; skRender(); } else if(a === 'dmsub'){ SX.dmsub = v; skRender(); }
   else if(a === 'saveraw') sxSaveRaw(); else if(a === 'saverw') sxSaveRw(); else if(a === 'savereq') sxSaveReq(); else if(a === 'reqdone') sxReqDone(v); else if(a === 'savefin') sxSaveFin();
   else if(a === 'undo') sxUndo(el.dataset.p, el.dataset.ym, v);
+  else if(a === 'fedit') sxEditFin(el.dataset.ym, v);
   else if(a === 'fsx'){ SX.fsx = SX.fsx || {}; SX.fsx[v] = !SX.fsx[v]; skRender(); } else if(a === 'fsaddc'){ const mo = $('fsMore'); if(mo){ const inM = !!$('fsP'), r = document.createElement('div'); r.className = 'sxF fsRow'; r.innerHTML = sxField('Colour', '<input class="fsCx" list="fsCL" type="text" autocomplete="off" placeholder="e.g. GRY">') + sxField(inM ? 'Pieces' : 'Quantity (bundles)', '<input class="' + (inM ? 'fsPx' : 'fsQx') + '" type="number" inputmode="decimal" min="0" step="any" placeholder="0">'); mo.appendChild(r); const c = r.querySelector('.fsCx'); if(c) c.focus(); } } else if(a === 'fsm') sxFsModal(v, el.dataset.k); else if(a === 'fssave') sxFsSave($('fsI') ? $('fsI').value : v, SX.fsk || 'in');
   else if(a === 'unas'){ const s = el.dataset.s; SX.cfg.assign[s] = (SX.cfg.assign[s] || []).filter(x => x !== v); if(await sxPutCfg()){ await sxSyncPage(v, s); skRender(); } }
   else if(a === 'ladd'){ const i = $('sxAdd_' + v), t = i ? i.value.trim() : ''; if(!t){ toast('Type a name first'); return; } SX.cfg[v] = SX.cfg[v] || []; if(SX.cfg[v].some(x => x.toLowerCase() === t.toLowerCase())){ toast('Already in the list'); return; } SX.cfg[v].push(t); SX.open = SX.open || {}; SX.open[v] = 1; if(await sxPutCfg()) skRender(); }
@@ -31310,7 +31334,22 @@ async function sxSaveFin(){
   if(!m){ toast('Choose the machine'); return; } if(!(qty > 0)){ toast('Type the quantity'); return; }
   const un = sxVal('sxUnit') || 'm', szv = sxSizeVal(); if(sxVal('sxSize') === '__o'){ if(!(Number(sxVal('sxOw')) > 0)){ toast('Type the width'); return; } if(un === 'pcs' && !(Number(sxVal('sxOl')) > 0)){ toast('Type the length'); return; } }
   const e = { id: sxId(), t: Date.now(), d, mc: String(m.id), mcn: m.name || m.id, item: sxVal('sxItem'), col: sxColPick(), size: szv, type: sxVal('sxType'), dept: m.department || '', q1, q2, qty, u: sxVal('sxUnit') || 'm', by: sxMe(), uid: String(state.user.loginId), dl: {} };
+  if(SX.fedit){
+    const fe = SX.fedit; if(sxYm(d) !== fe.ym){ toast('Choose a date in the same month as the entry'); return; }
+    const set = { d, mc: e.mc, mcn: e.mcn, item: e.item, col: e.col, size: e.size, type: e.type, dept: e.dept, q1, q2, qty, u: e.u };
+    try{ const ne = await window.__db.sxEdit('f_' + fe.ym, fe.id, set, sxMe()); SX.mc['f_' + fe.ym] = sxEnt('f', fe.ym).map(x => x.id === fe.id ? ne : x); sxColRemember(e.col); sxItemRemember(e.item); SX.fedit = null; toast('Saved'); sxClose(); skRender(); }catch(err){ console.error(err); toast('Could not save the change. Check your connection'); }
+    return;
+  }
   if(await sxSaveMove('f', e, false)){ sxColRemember(e.col); sxItemRemember(e.item); sxKeep({ mc: String(m.id), size: e.size, type: e.type, dept: e.dept, unit: e.u }); toast('Saved'); sxClose(); skRender(); }
+}
+function sxEditFin(ym, id){
+  if(!sxCan('fin')) return; const e = sxEnt('f', ym).find(x => x.id === id); if(!e){ toast('Entry not found'); return; }
+  SX.fedit = null; sxOpenForm('fin'); SX.fedit = { id, ym };
+  const set = (k, v) => { const i = $(k); if(i) i.value = v == null ? '' : v; };
+  set('sxD', e.d); set('sxM', e.mc); if($('sxM')) sxMachFill(e.mc); set('sxItem', e.item); set('sxCol', e.col); set('sxType', e.type); set('sxQ1', e.q1 || ''); set('sxQ2', e.q2 || ''); set('sxUnit', e.u);
+  const sz = $('sxSize'); if(sz){ const has = sz.tagName === 'SELECT' ? Array.from(sz.options).some(o => o.value === e.size) : true; if(has || !e.size) sz.value = e.size || ''; else { sz.value = '__o'; sz.dispatchEvent(new Event('change', { bubbles: true })); const m = String(e.size).match(/(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)/), w = m ? m[1] : (String(e.size).match(/\d+(?:\.\d+)?/) || [''])[0]; set('sxOw', w); set('sxOl', m ? m[2] : ''); } }
+  const mt = document.querySelector('#sxModal .sxMT'); if(mt) mt.textContent = 'Edit unrolling entry';
+  const sb = document.querySelector('#sxModal [data-sx="savefin"]'); if(sb) sb.textContent = 'Save changes';
 }
 async function sxItemRemember(c){ c = String(c || '').trim(); if(!c) return; SX.cfg.fitems = SX.cfg.fitems || []; if(SX.cfg.fitems.some(x => x.toLowerCase() === c.toLowerCase())) return; SX.cfg.fitems.push(c); if(SX.cfg.fitems.length > 600) SX.cfg.fitems = SX.cfg.fitems.slice(-600); await sxPutCfg(); }
 function sxItems(){ const seen = {}, out = []; const add = (c) => { c = String(c || '').trim(); const k = c.toLowerCase(); if(c && !seen[k]){ seen[k] = 1; out.push(c); } }; Object.keys(SX.mc || {}).filter(k => k.indexOf('f_') === 0).forEach(k => (SX.mc[k] || []).slice().reverse().forEach(e => add(e.item))); (SX.cfg.fitems || []).slice().reverse().forEach(add); return out; }
