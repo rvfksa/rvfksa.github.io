@@ -2338,7 +2338,8 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
   .hrStepBox{ background:var(--panel-2); border-radius:16px; padding:14px; margin:12px 0; }
   .hrThin{ height:6px; background:#eceef5; border-radius:999px; overflow:hidden; margin:10px 0; } .hrThin > i{ display:block; height:100%; background:var(--amber); border-radius:999px; }
 
-  /* Unrolling month chips (one line) and plain day links; My Status month chips on one line */
+  button.a2GrpB{ border:0; background:none; padding:0 0 0 6px; font:inherit; font-size:10px; color:var(--muted); cursor:pointer; text-decoration:underline dotted; } button.a2GrpB.man{ color:#4f46e5; font-weight:600; } button.a2GrpB:hover{ color:var(--accent,#4f46e5); }
+/* Unrolling month chips (one line) and plain day links; My Status month chips on one line */
 .sxMonBar .pkmChip, #screen-mystatus .pkmChip{ flex-direction:row; align-items:center; gap:8px; padding:8px 14px; }
 .sxDayLk{ color:inherit; text-decoration:none; cursor:pointer; } .sxDayLk:hover{ text-decoration:underline; }
 /* Unrolling report: one line per entry, fits the screen, no sideways scroll */
@@ -24296,8 +24297,8 @@ function a2Cols0(sec, all){
   if(sec === 'operator'){
     const c = a2Common(); c[1].l = 'Operator'; c[0].html = r => A2.pdf || !profCanEdit() ? acEsc(r.id) : `<button type="button" class="a2NameB a2PfB" data-acp="${acEsc(r.id)}" title="Open the profile">${acEsc(r.id)}</button>`;
     c[1].html = (r, e) => { const nm = acEsc(r.name); if(A2.pdf) return nm + (r.gm && r.gm !== 'any' ? ` <span class="mVipT">${acEsc(r.grp)}</span>` : '');
-      const pill = r.gid ? `<span class="mGrp${r.gid ? ' man' : ''}" title="${r.gid ? 'Group chosen by hand for this month' : 'Group found from the picks'}">${acEsc(r.grp || 'No group')}</span>` : '';
-      return `<button type="button" class="a2NameB" data-a2="grp" data-id="${acEsc(r.id)}" title="Pay group for this month">${nm}</button>${pill}`; };
+      const gb = `<button type="button" class="a2GrpB${r.gid ? ' man' : ''}" data-a2="grp" data-id="${acEsc(r.id)}" title="${r.gid ? 'Group chosen by hand for this month. Click to change.' : 'Pay group for this month (for example 2 loom, 3 loom). Click to change.'}">${r.gid ? acEsc(r.grp || 'No group') : 'group'}</button>`;
+      return `<button type="button" class="a2NameB a2PfB" data-acp="${acEsc(r.id)}" title="Open the profile">${nm}</button>${profCanEdit() ? gb : ''}`; };
     const ds = (r) => (r.dept || '') + (r.sh ? '/' + r.sh : '');
     return c.concat([
       { k: 'ds', l: 'Dept', g: 'Person', def: 1, rep: 1, text: ds, html: r => (r.dept || r.sh) ? acEsc(r.dept || '') + (r.sh ? `<span class="a2Sh">/${r.sh}</span>` : '') : '' },
@@ -25925,7 +25926,7 @@ const a2OffWhy = (u) => a2OtherWhy(u) || ((a2Kept(u) && (a2Decide(u) || isExited
 const a2Off = (u) => !!a2OffWhy(u);
 function a2JoinRefresh(d){   // the joining date on the profile counts at once
   let ch = false; const sec = d.sec;
-  if(!(sec === 'operator' || sec === 'sponsor' || sec === 'nonsponsor')) return;
+  if(!(sec === 'operator' || sec === 'sponsor' || sec === 'nonsponsor' || sec === 'saudi')) return;
   A2.jym = d.ym;
   try{ d.rows.forEach(r => { const a = r.jd || 0, b = r.jded || 0; a2Calc(sec, r); if((r.jd || 0) !== a || (r.jded || 0) !== b) ch = true; }); }catch(e){ console.error(e); }
   A2.jym = ''; if(ch) a2Touch();
@@ -27778,7 +27779,7 @@ function pdDrawBody(){
     return `<div class="pdRow${pd ? (pd.h === 'hold' ? ' hold' : ' paid') : ''}" data-id="${acEsc(u.loginId)}">
       <input type="checkbox" data-pd="tick" data-id="${acEsc(u.loginId)}" ${PD.sel.has(u.loginId) ? 'checked' : ''}>
       <div class="pdPh${p.photoDataUrl ? '' : ' none'}" ${p.photoDataUrl ? 'data-pd="big"' : ''} data-id="${acEsc(u.loginId)}">${p.photoDataUrl ? `<img src="${p.photoDataUrl}" alt="">` : acEsc(ini)}${PD.edit && ed ? `<label class="pdCam" title="Take or change the photo">${pdSvg('cam', 11)}<input type="file" accept="image/*" capture="environment" data-pd="photo" data-id="${acEsc(u.loginId)}"></label>` : ''}</div>
-      <div style="min-width:0;"><div class="pdNm">${acEsc(u.name)}<span class="pdCat">${acEsc(pdCatOf(u) || '-')}</span></div><div class="pdMeta">ID ${acEsc(u.loginId)} &middot; ${acEsc(u.department || '-')} &middot; ${acEsc(p.position || '-')}</div></div>
+      <div style="min-width:0;"><div class="pdNm">${profCanEdit() ? `<button type="button" class="a2NameB a2PfB" style="display:inline;max-width:none;font:inherit;font-weight:inherit;" data-acp="${acEsc(u.loginId)}" title="Open the profile">${acEsc(u.name)}</button>` : acEsc(u.name)}<span class="pdCat">${acEsc(pdCatOf(u) || '-')}</span></div><div class="pdMeta">ID ${acEsc(u.loginId)} &middot; ${acEsc(u.department || '-')} &middot; ${acEsc(p.position || '-')}</div></div>
       <div class="pdDocs">${doc('iqama', 'Iqama')}${doc('passport', 'Passport')}</div>
       <div class="pdAct">${pdAmtHtml(u, pd)}${ed && !pd ? `<button type="button" class="pdIc" data-pd="hold" data-id="${acEsc(u.loginId)}" title="Hold this month: he leaves this month's sheet and the amount is added to next month as due" aria-label="Hold this month">${pdSvg('hold', 15)}</button>` : ''}
 ${ed ? (pd && pd.h === 'hold' ? `<button type="button" class="pdBtn hold" data-pd="unhold" data-id="${acEsc(u.loginId)}" title="On hold. Tap to release the hold.">On hold${pd.amt ? ' · ' + pdNum(pd.amt) : ''}</button>` : `<button type="button" class="pdBtn${pd ? ' done' : ''}" data-pd="pay" data-id="${acEsc(u.loginId)}" title="${pd ? 'Tap to undo' : 'Mark as paid (' + pdMethodOf(u) + ')'}">${pd ? 'Paid · ' + pdHow(pd.h) + ' · ' + pdDayTxt(pd.d) : 'Mark paid'}</button>`) : `<span class="pdBtn done" style="cursor:default;">${pd ? (pd.h === 'hold' ? 'On hold' : 'Paid · ' + pdHow(pd.h)) : 'Not paid'}</span>`}</div>
