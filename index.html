@@ -37358,7 +37358,7 @@ function bzWatchAll(){
   window.__db.getConfigObject('bzPrice', PDEF).then(c => { BZ.pc = Object.assign({}, PDEF, c); bzRefresh(); }).catch(() => { BZ.pc = Object.assign({}, PDEF); });
   window.__db.getConfigObject('bzCfg', { target: 4 }).then(c => { BZ.cfg = Object.assign({ target: 4 }, c); bzRefresh(); }).catch(() => {});
 }
-function bzLeave(){ BZ.unsub.forEach(u => { try{ u(); }catch(e){} }); BZ.unsub = []; BZ.got = {}; BZ.page = ''; }
+function bzLeave(){ BZ.unsub.forEach(u => { try{ u(); }catch(e){} }); BZ.unsub = []; BZ.wst = false; BZ.got = {}; BZ.page = ''; }
 let rT = 0;
 function bzRefresh(){ clearTimeout(rT); rT = setTimeout(() => { if(!BZ.page) return; bzRender(); if(BZ.m && !BZ.form && !($('bzSheet') && $('bzSheet').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) bzSheetRender(); }, 60); }
 const find = (t, id) => BZ.D[t].find(r => r.docId === id);
@@ -37542,9 +37542,23 @@ function viewParties(pt){
 /* ---------- quotation price: cost of 1 kg of yarn, then the price. Raw material prices come from the purchases in Polyspin Stock ---------- */
 const PDEF = { mbPct: 3.25, waste: 300, conv: 0, margin: 15, fin: 8, fx: 3.75, fxe: 4.4, ask: 2.4, cap: 15648 };
 const PFLD = [
-  ['mbPct', 'Master batch %', 'Use, 2.5 to 4'], ['waste', 'Waste kg per day', 'All machines'], ['conv', 'Other cost SAR/kg', 'Power, labour, packing'], ['margin', 'Profit %', 'Of the selling price'],
+  ['mbPct', 'Master batch %', 'Use, 2.5 to 4'], ['conv', 'Other cost SAR/kg', 'Power, labour, packing'], ['margin', 'Profit %', 'Of the selling price'],
   ['fin', 'Waiting cost %', 'Per year, for credit days'], ['fx', 'SAR for 1 USD', ''], ['fxe', 'SAR for 1 EUR', 'For the oil price'], ['ask', 'Price we ask now', 'USD per kg'], ['cap', 'Container load kg', 'Yarn in 1 container']
 ];
+/* waste per day: average of the last 90 days that have waste written in Polyspin Stock (looks back 6 months). Starts when the Price tab opens. */
+function pcWatchWaste(){
+  if(BZ.wst || !window.__db || !window.__db.bzWatch) return; BZ.wst = true; BZ.wm = {};
+  const n = new Date();
+  for(let i = 0; i < 6; i++){
+    const d = new Date(n.getFullYear(), n.getMonth() - i, 1), m = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    BZ.unsub.push(window.__db.bzWatch('psk_l_' + m, (rows) => { BZ.wm[m] = rows.filter(e => e.t === 'waste'); bzRefresh(); }));
+  }
+}
+function pcWaste(){
+  const by = {}; Object.keys(BZ.wm || {}).forEach(m => BZ.wm[m].forEach(e => { if(e.d && num(e.qty) > 0) by[e.d] = (by[e.d] || 0) + num(e.qty); }));
+  const ds = Object.keys(by).sort().slice(-90); if(ds.length < 5) return null;
+  return { avg: ds.reduce((a, d) => a + by[d], 0) / ds.length, n: ds.length, from: ds[0], to: ds[ds.length - 1] };
+}
 /* latest purchase price per kg in SAR: PP chip, oil, and each master batch colour */
 function pcBuy(){
   const fx = num((BZ.pc || PDEF).fx) || 3.75, out = { pp: null, oil: null, mb: {} };
@@ -37557,28 +37571,30 @@ function pcBuy(){
   return out;
 }
 function pcCalc(s, q){
+  const W = pcWaste();
   const R = (BZ.psk && BZ.psk.rate) || {}, sum = a => (a || []).reduce((x, y) => x + num(y), 0), buy = pcBuy();
   const pp = sum(R.pp) || 11000, oil = sum(R.oil), mbs = Object.keys(buy.mb);
   const mbPct = q.mb !== '' ? num(q.mb) : num(s.mbPct), mg = q.mg !== '' ? num(q.mg) : num(s.margin);
   const mbP = buy.mb[q.mc] ? buy.mb[q.mc].p : (mbs.length ? Math.max.apply(null, mbs.map(k => buy.mb[k].p)) : 0);
-  const mb = pp * mbPct / 100, feed = pp + mb, waste = num(s.waste), good = Math.max(1, feed - waste);
+  const mb = pp * mbPct / 100, feed = pp + mb, waste = W ? W.avg : num(s.waste), good = Math.max(1, feed - waste);
   const cPP = pp * (buy.pp ? buy.pp.p : 0) / good, cMB = mb * mbP / good, cOil = oil * (buy.oil ? buy.oil.p : 0) / good, cConv = num(s.conv);
   const cap = num(s.cap) || 15648, fx = num(s.fx) || 3.75, cFr = num(q.fr) * fx / cap;
   const cost = cPP + cMB + cOil + cConv + cFr, days = num(q.cr), finK = num(s.fin) / 100 * days / 360;
   const den = 1 - mg / 100 - finK, price = den > 0.05 ? cost / den : 0, askS = num(s.ask) * fx, mgAsk = askS ? (1 - cost / askS - finK) * 100 : 0;
   const miss = []; if(!buy.pp) miss.push('PP chip'); if(!mbs.length) miss.push('master batch'); if(oil && !buy.oil) miss.push('oil'); if(!cConv) miss.push('power, labour and packing cost');
-  return { pp, mb, feed, good, wastePc: feed ? waste / feed * 100 : 0, rows: [['PP chip', cPP], ['Master batch', cMB], ['Oil', cOil], ['Power, labour, packing', cConv], ['Freight', cFr]], cost, finK, price, fx, askS, mgAsk, miss, mbPct, mg, cap, days, qty: num(q.ct) * cap, buy };
+  return { pp, mb, feed, good, wastePc: feed ? waste / feed * 100 : 0, W, waste, rows: [['PP chip', cPP], ['Master batch', cMB], ['Oil', cOil], ['Power, labour, packing', cConv], ['Freight', cFr]], cost, finK, price, fx, askS, mgAsk, miss, mbPct, mg, cap, days, qty: num(q.ct) * cap, buy };
 }
 function pcRes(){
   const s = BZ.pc || PDEF, q = BZ.pq, c = pcCalc(s, q), u = v => (v / c.fx).toFixed(2), f2 = v => (Math.round(v * 100) / 100).toFixed(2);
   const fin = c.price ? c.price * c.finK : 0, mgv = c.price ? c.price * c.mg / 100 : 0, rows = c.rows.filter(r => r[1] > 0 || r[0] === 'PP chip');
   let h = `<div class="bzPcBig"><span>Price to quote</span><b>USD ${c.price ? u(c.price) : '-'}</b><span>per kg &middot; SAR ${c.price ? f2(c.price) : '-'}</span></div>`;
   h += `<div class="hrScroll"><table class="hrTbl bzTbl"><thead><tr><th>Cost of 1 kg of yarn</th><th class="r">SAR</th><th class="r">USD</th></tr></thead><tbody>${rows.map(r => `<tr><td>${E(r[0])}</td><td class="r">${f2(r[1])}</td><td class="r">${u(r[1])}</td></tr>`).join('')}<tr><td><b>Total cost</b></td><td class="r"><b>${f2(c.cost)}</b></td><td class="r"><b>${u(c.cost)}</b></td></tr>${c.finK ? `<tr><td>Waiting for money (${c.days} days)</td><td class="r">${f2(fin)}</td><td class="r">${u(fin)}</td></tr>` : ''}<tr><td>Profit (${c.mg}%)</td><td class="r">${f2(mgv)}</td><td class="r">${u(mgv)}</td></tr><tr><td><b>Price</b></td><td class="r"><b>${f2(c.price)}</b></td><td class="r"><b>${u(c.price)}</b></td></tr></tbody></table></div>`;
-  h += `<div class="hrNote">At USD ${num(s.ask).toFixed(2)} (our asking price) the profit would be <b>${c.mgAsk.toFixed(1)}%</b>. Waste is ${c.wastePc.toFixed(1)}% of the material.${c.price ? ' This order: ' + money(Math.round(c.qty)) + ' kg, USD ' + money(Math.round(c.price * c.qty / c.fx)) + '.' : ''}</div>`;
+  h += `<div class="hrNote">At USD ${num(s.ask).toFixed(2)} (our asking price) the profit would be <b>${c.mgAsk.toFixed(1)}%</b>. Waste is ${c.wastePc.toFixed(1)}% of the material (${Math.round(c.waste)} kg per day${c.W ? ', average of ' + c.W.n + ' days from ' + fmtDate(c.W.from) + ' to ' + fmtDate(c.W.to) : ', default: add the daily waste in Polyspin Stock'}).${c.price ? ' This order: ' + money(Math.round(c.qty)) + ' kg, USD ' + money(Math.round(c.price * c.qty / c.fx)) + '.' : ''}</div>`;
   if(c.miss.length) h += `<div class="bzRule">Missing: ${E(c.miss.join(', '))}. The price is too low until they are filled. Raw material prices come from the orders in Polyspin Stock. Power, labour and packing are in Cost settings.</div>`;
   return h;
 }
 function viewPrice(){
+  pcWatchWaste();
   const s = BZ.pc; if(!s) return '<div class="hrEmpty">Loading&hellip;</div>';
   const q = BZ.pq, adm = isAdmin(), buy = pcBuy(), mbs = Object.keys(buy.mb);
   const I = (k, l, v, ph) => `<div class="field"><label>${E(l)}</label><input type="number" step="any" inputmode="decimal" data-pq="${k}" value="${E(v)}" placeholder="${E(ph || '')}"></div>`;
