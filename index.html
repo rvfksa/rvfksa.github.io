@@ -2338,15 +2338,15 @@ const usersCache = makeCachedCollection('users', { includeId: false, rowFilter: 
   .hrStepBox{ background:var(--panel-2); border-radius:16px; padding:14px; margin:12px 0; }
   .hrThin{ height:6px; background:#eceef5; border-radius:999px; overflow:hidden; margin:10px 0; } .hrThin > i{ display:block; height:100%; background:var(--amber); border-radius:999px; }
 
-  /* Unrolling report: the day table fits the screen, no sideways scroll */
+  /* Unrolling report: one line per entry, fits the screen, no sideways scroll */
 .sxFitT .table-scroll{ overflow-x:visible !important; }
-.sxFitT table{ width:100% !important; min-width:0 !important; table-layout:auto; }
-.sxFitT th, .sxFitT td{ padding:8px 5px !important; font-size:11.5px; white-space:normal !important; overflow-wrap:anywhere; line-height:1.25; }
-.sxFitT td *{ white-space:normal !important; }
-.sxFitT td:nth-child(2),.sxFitT td:nth-child(n+8){ overflow-wrap:normal; }
-.sxFitT th{ font-size:9px; letter-spacing:.02em; } .sxFitT td small{ font-size:9.5px; }
-.sxFitT td:nth-child(n+8), .sxFitT th:nth-child(n+8){ white-space:nowrap !important; } .sxFitT td:nth-child(n+8) *{ white-space:nowrap !important; }
-.sxActs{ display:inline-flex; gap:4px; }
+.sxFitT table{ width:100% !important; min-width:0 !important; }
+.sxFitT th, .sxFitT td{ padding:7px 4px !important; font-size:10.5px; white-space:nowrap !important; line-height:1.2; }
+.sxFitT td *, .sxFitT th *{ white-space:nowrap !important; }
+.sxFitT th{ font-size:8.5px; letter-spacing:.02em; } .sxFitT td small, .sxFitT .sxSm2{ font-size:9.5px; }
+.sxFitT td:nth-child(4){ width:100%; max-width:0; overflow:hidden; text-overflow:ellipsis; }
+.sxActs{ display:inline-flex; gap:2px; }
+.sxIcB{ border:0; background:none; padding:3px; cursor:pointer; color:var(--muted); display:inline-flex; align-items:center; opacity:.7; } .sxIcB:hover{ opacity:1; color:var(--text,#222); }
 @media (max-width:1000px){ .sxFitT .sxHd{ display:none; } }
 @media (max-width:640px){ .sxFitT th:nth-child(n+10), .sxFitT td:nth-child(n+10){ display:none; } .sxFitT th:last-child, .sxFitT td:last-child{ display:table-cell; } }
   /* Sales and Purchase & Shipping */
@@ -31042,7 +31042,9 @@ function sxFinHtml(){
   if(fsm === 'old') dayRows.reverse(); else if(fsm === 'mbig') dayRows.sort((a, b) => b.qty - a.qty); else if(fsm === 'mc') dayRows.sort((a, b) => String(a.mcn).localeCompare(String(b.mcn), undefined, { numeric: true }) || String(b.t).localeCompare(String(a.t)));
   SX.dLd = SX.dLd || {}; if(!SX.mc['f_' + sel.slice(0, 7)] && !SX.dLd[sel.slice(0, 7)]){ SX.dLd[sel.slice(0, 7)] = 1; sxMonth('f', sel.slice(0, 7)).then(() => { if(SX.tab === 'fin') skRender(); }); }
   const dayBar = `<div class="sxDayBar"><button type="button" class="mini-icon-btn sxDayB" data-sx="fday" data-v="1" title="Older day" aria-label="Older day">&lsaquo;</button><input type="date" class="sxDayIn" data-ff="fin" data-fn="day" value="${skEsc(sel)}" aria-label="Day"><button type="button" class="mini-icon-btn sxDayB" data-sx="fday" data-v="-1" title="Newer day" aria-label="Newer day">&rsaquo;</button><select class="sxDaySel" data-ff="fin" data-fn="dept" aria-label="Department">${sxOpt(o.depts, f.dept, 'All departments')}</select><select class="sxDaySel" data-ff="fin" data-fn="mc" aria-label="Machine">${sxOpt(o.ms.map(m => [m.id, m.name || m.id]), f.mc, 'All machines')}</select><span class="sxSm2 sxDayN">${dayRows.length} ${dayRows.length === 1 ? 'entry' : 'entries'} on ${skEsc(fmtDate(sel))}</span></div>`;
-  const tb = dayRows.map(e => [sxWhen(e), `<b>${skEsc(e.mcn)}</b>`, skEsc(e.item || '') + (e.col ? ' <span class="sxSm2">· ' + skEsc(e.col) + '</span>' : ''), `<span class="sxSm2">${e.size ? skEsc(e.size) : '<b style="color:#c0392b;">No size</b>'} ${skEsc(e.type || '')}</span>`, skEsc(e.dept || ''), sxByC(e), fqc(fq1(e), e), fqc(fq2(e), e), sxM2c(fm2(e), 'a'), sxM2c(fm2(e), 'b'), `<b>${sxN(e.qty)}</b> <small>${fu(e)}</small>`].concat(act ? [`<span class="sxActs"><button type="button" class="mini-icon-btn" data-sx="fedit" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Edit this entry" aria-label="Edit this entry">${sxIc('pen', 13)}</button>${adm ? `<button type="button" class="mini-icon-btn" data-sx="undo" data-p="f" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 13)}</button>` : ''}</span>`] : []));
+  const wh = (e) => { const x = new Date(Number(e.t) || 0), p = (n) => String(n).padStart(2, '0'), full = skEsc(fmtDate(e.d)) + (e.t ? ' ' + p(x.getHours()) + ':' + p(x.getMinutes()) : ''); return `<span title="${full}">${skEsc(String(e.d).slice(5))}${e.t ? ' <span class="sxSm2">' + p(x.getHours()) + ':' + p(x.getMinutes()) + '</span>' : ''}</span>`; };
+  const fn1 = (e) => `<span class="sxSm2" title="${skEsc(e.by || '')}">${skEsc(String(e.by || '').trim().split(/\s+/)[0])}</span>`;
+  const tb = dayRows.map(e => [wh(e), `<b>${skEsc(e.mcn)}</b>`, `<span title="${skEsc((e.item || '') + (e.col ? ' · ' + e.col : ''))}">` + skEsc(e.item || '') + (e.col ? ' <span class="sxSm2">· ' + skEsc(e.col) + '</span>' : '') + '</span>', `<span class="sxSm2">${e.size ? skEsc(e.size) : '<b style="color:#c0392b;">No size</b>'} ${skEsc(e.type || '')}</span>`, skEsc(e.dept || ''), fn1(e), fqc(fq1(e), e), fqc(fq2(e), e), sxM2c(fm2(e), 'a'), sxM2c(fm2(e), 'b'), `<b>${sxN(e.qty)}</b> <small>${fu(e)}</small>`].concat(act ? [`<span class="sxActs"><button type="button" class="sxIcB" data-sx="fedit" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Edit this entry" aria-label="Edit this entry">${sxIc('pen', 12)}</button>${adm ? `<button type="button" class="sxIcB" data-sx="undo" data-p="f" data-v="${skEsc(e.id)}" data-ym="${sxYm(e.d)}" title="Remove this entry" aria-label="Remove this entry">${sxIc('del', 12)}</button>` : ''}</span>`] : []));
   const fsum = (fn) => [['m', 'm'], ['pcs', 'pcs'], ['roll', 'rolls']].map(x => { const t = dayRows.filter(e => e.u === x[0]).reduce((a, e) => a + fn(e), 0); return t ? `<b>${sxN(t)}</b> ${x[1]}` : ''; }).filter(Boolean).join('<br>');
   const ft = ['', '<b>Total</b>', '', '', '', '', fsum(fq1), fsum(fq2), `<b>${sxN(dayRows.reduce((a, e) => a + fm2(e).a, 0))}</b> m&sup2;`, `<b>${sxN(dayRows.reduce((a, e) => a + fm2(e).b, 0))}</b> m&sup2;`, fsum(e => Number(e.qty) || 0)].concat(act ? [''] : []), ftOld = ['', '<b>Total</b>', '', '', '', '', (vm ? `<b>${sxN(vm)}</b> m` : '') + (vm && vr ? '<br>' : '') + (vr ? `<b>${sxN(vr)}</b> rolls` : '')].concat(adm ? [''] : []); void ftOld;
   h += sxFinDay(vis, m2bad, M2.filter(o => !o.x.ok).map(o => o.e)) + '<div class="card sxCard sxLg sxFitT">' + dayBar + sxTbl(cols, tb, ft, 'No entries on this day.') + '</div>' + sxFinHist();
