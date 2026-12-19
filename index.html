@@ -34129,7 +34129,7 @@ body.askKb #screen-ask .askBar{ margin:4px 0 8px; }
     stk_trk: 'Track page: yarn tracking by colour/supplier (where each yarn colour is used and its stock).',
     floor: 'Floor page: the machine floor with production, Day / Night / Both filter, RVF and SSTM layouts, PDF/Excel.',
     alert: 'Alert page: alerts for managers (items needing attention).',
-    sales: 'Sales page (Admin, or people given access): Polyspin orders step by step from quotation to delivery, customers, how it works. Each order keeps its steps, files, history and next follow-up; Quotation, Proforma invoice, Production approval, Packing list and Commercial invoice are prepared as PDF from the order.',
+    sales: 'Sales page (Admin, or people given access): Polyspin orders step by step from quotation to delivery, customers, Documents (a quotation, proforma invoice, commercial invoice or packing list prepared on its own, without an order), price, papers, how it works. Each order keeps its steps, files, history and next follow-up; Quotation, Proforma invoice, Production approval, Packing list and Commercial invoice are prepared as PDF from the order.',
     ship: 'Purchase & Shipping page (Admin, or people given access): suppliers, international purchases and shipments, with every paper kept in the record, next follow-up, history and the purchase order prepared as PDF.',
     psk: 'Polyspin Stock page (Admin, or people given access): stock of PP Chip, Masterbatch and Oil counted by the app from the machines that are running, machine Start/Stop, stock in/out/count, daily waste, orders to suppliers (Received adds the stock), suppliers with contacts, finished yarn stock, history, and Settings (use per machine per day, when to alert).',
     attendance: 'Attendance page (Admin): tabs Today, Daily, Salary month. Shows who is in today, late, missing punch; Link IDs connects device IDs to employees; Devices shows the fingerprint devices.',
@@ -37289,11 +37289,11 @@ const svg = (k, s) => `<svg width="${s || 16}" height="${s || 16}" viewBox="0 0 
 /* ---------- what each page holds ---------- */
 const PAGES = {
   sales: { name: 'Sales', eyebrow: 'Polyspin', sub: 'Customers and orders for Polyspin Yarn, step by step from quotation to delivery.',
-    tabs: [['over', 'over', 'Overview'], ['ord', 'ord', 'Orders'], ['cus', 'cus', 'Customers'], ['prc', 'calc', 'Price'], ['set', 'file', 'Papers'], ['rul', 'rul', 'How it works']] },
+    tabs: [['over', 'over', 'Overview'], ['ord', 'ord', 'Orders'], ['cus', 'cus', 'Customers'], ['doc', 'po', 'Documents'], ['prc', 'calc', 'Price'], ['set', 'file', 'Papers'], ['rul', 'rul', 'How it works']] },
   ship: { name: 'Purchase & Shipping', eyebrow: 'International', sub: 'Suppliers, international purchases and shipments, with every document kept in one place.',
     tabs: [['over', 'over', 'Overview'], ['po', 'po', 'Purchases'], ['shp', 'shp', 'Shipments'], ['sup', 'sup', 'Suppliers'], ['cus', 'cus', 'Customers'], ['rul', 'rul', 'How it works']] }
 };
-const KIND = { party: 'bz_party', ord: 'bz_ord', po: 'bz_po', shp: 'bz_shp' };
+const KIND = { party: 'bz_party', ord: 'bz_ord', po: 'bz_po', shp: 'bz_shp', doc: 'bz_doc' };
 const PAY_C = ['Cash', 'LC at sight', 'Usance LC', 'Cash + LC'];
 const PAY_O = ['Cash', 'LC at sight', 'Usance LC'];
 const PAY_S = ['Advance payment', 'LC at sight', 'Usance LC', 'Payment after Bill of Lading', 'Open account'];
@@ -37334,7 +37334,7 @@ const STAGES = {
 const RULES = {
   sales: {
     steps: ['Quotation: fix the payment method, negotiate the price and agree the delivery terms. Then send a copy to the Polyspin Department to check availability.', 'Waiting line (payment check): Cash, wait for the advance. LC, wait for the bank to verify the LC. This is not a step.', 'Approval: check PP chips, master batch and oil. The Boss signs the approval to start production. It shows product details and quantity only, no price.', 'Production: the factory makes the yarn.', 'Waiting line (dispatch clearance): Cash, wait for the full cash confirmation from Accounts. LC, no wait, because the LC is already verified.', 'Delivery: book the container, get the Bill of Lading, and prepare the packing list and the commercial invoice.'],
-    note: 'The Papers tab keeps our company, bank and signature details and the standard terms once, so every quotation, proforma invoice, commercial invoice and packing list is made the same way on the Admin letterhead. The Price tab works out the cost of 1 kg of yarn from the PP chip, master batch, oil, waste and factory costs, then gives the price to quote. "Make an order with this price" puts it straight into a new order, and the quotation, work order and other papers are made from that order. All Cash orders need 100% payment before delivery. For Usance LC orders (30 / 60 / 90 / 120 days after the payment or shipment cycle), longer credit days need a higher unit price to cover the delay in payment.',
+    note: 'The Documents tab is for preparing a quotation, proforma invoice, commercial invoice or packing list on its own, without an order: it is kept in the list, can be changed, copied and printed again. The Papers tab keeps our company, bank and signature details and the standard terms once, so every quotation, proforma invoice, commercial invoice and packing list is made the same way on the Admin letterhead. The Price tab works out the cost of 1 kg of yarn from the PP chip, master batch, oil, waste and factory costs, then gives the price to quote. "Make an order with this price" puts it straight into a new order, and the quotation, work order and other papers are made from that order. All Cash orders need 100% payment before delivery. For Usance LC orders (30 / 60 / 90 / 120 days after the payment or shipment cycle), longer credit days need a higher unit price to cover the delay in payment.',
     reorder: [['PP chips', 'Within 30 days', 'Order before 30 days of stock remains'], ['Master batch (colour)', '1 month', 'Order at least 1 month ahead'], ['Oil', '3 months', 'Order at least 3 months ahead']]
   },
   ship: {
@@ -37344,13 +37344,14 @@ const RULES = {
 };
 
 /* ---------- state ---------- */
-const BZ = { page: '', tab: { sales: 'over', ship: 'over' }, D: { party: [], ord: [], po: [], shp: [] }, got: {}, unsub: [], q: '', fl: '', co: '', m: null, ask: '', open: {}, cfg: { target: 4 }, form: null, pc: null, cp: null, pq: { ct: '1', mc: '', mb: '', mbP: '', mg: '', cr: '0', fr: '' }, psk: {}, pord: [] };
+const BZ = { page: '', tab: { sales: 'over', ship: 'over' }, D: { party: [], ord: [], po: [], shp: [], doc: [] }, got: {}, unsub: [], q: '', fl: '', co: '', m: null, ask: '', open: {}, cfg: { target: 4 }, form: null, pc: null, cp: null, pq: { ct: '1', mc: '', mb: '', mbP: '', mg: '', cr: '0', fr: '' }, psk: {}, pord: [] };
 window.__bz = BZ;
 
 /* ---------- the data ---------- */
 function bzWatchAll(){
   if(BZ.unsub.length || !window.__db || !window.__db.bzWatch) return;
   Object.keys(KIND).forEach(k => {
+    if(k === 'doc' && BZ.page !== 'sales') return;
     BZ.unsub.push(window.__db.bzWatch(KIND[k], (rows) => { BZ.D[k] = rows; BZ.got[k] = true; bzRefresh(); }));
   });
   BZ.unsub.push(window.__db.bzWatch('psk_ord', (rows) => { BZ.pord = rows; bzRefresh(); }));
@@ -37436,7 +37437,7 @@ function bzRender(){
   const page = BZ.page; if(!page) return; const P = PAGES[page], tab = BZ.tab[page];
   const tabs = $('bzTabs-' + page), body = $('bzBody-' + page); if(!tabs || !body) return;
   tabs.innerHTML = P.tabs.map(t => `<button type="button" data-bz="tab" data-v="${t[0]}" class="${tab === t[0] ? 'active' : ''}">${svg(t[1], 15)}<span class="hrLbl">${E(t[2])}</span></button>`).join('');
-  const need = tab === 'over' ? ['party', 'ord', 'po', 'shp'] : (tab === 'ord' ? ['ord', 'party'] : (tab === 'po' ? ['po', 'party'] : (tab === 'shp' ? ['shp', 'party', 'ord', 'po'] : ((tab === 'rul' || tab === 'prc' || tab === 'set') ? [] : ['party']))));
+  const need = tab === 'over' ? ['party', 'ord', 'po', 'shp'] : (tab === 'ord' ? ['ord', 'party'] : (tab === 'po' ? ['po', 'party'] : (tab === 'shp' ? ['shp', 'party', 'ord', 'po'] : (tab === 'doc' ? ['doc', 'party'] : ((tab === 'rul' || tab === 'prc' || tab === 'set') ? [] : ['party'])))));
   if(need.some(k => !BZ.got[k])){ body.innerHTML = '<div class="hrEmpty">Loading&hellip;</div>'; return; }
   let h = '';
   try{
@@ -37444,6 +37445,7 @@ function bzRender(){
     else if(tab === 'ord') h = viewRecs('ord');
     else if(tab === 'po') h = viewRecs('po');
     else if(tab === 'shp') h = viewRecs('shp');
+    else if(tab === 'doc') h = viewDocs();
     else if(tab === 'prc') h = viewPrice();
     else if(tab === 'set') h = viewPapers();
     else if(tab === 'cus') h = viewParties('cus');
@@ -37705,6 +37707,7 @@ function linesHtml(v){
   return `<div class="field wide"><label>Goods</label><div class="bzLines">${L.map((l, i) => `<div class="bzLn"><input placeholder="Item (e.g. Polyspin Yarn)" data-ln="${i}.item" value="${E(l.item || '')}"><input placeholder="Specification" data-ln="${i}.spec" value="${E(l.spec || '')}"><input placeholder="Qty" inputmode="decimal" data-ln="${i}.qty" value="${E(l.qty || '')}"><select data-ln="${i}.unit">${UNITS.map(u => `<option${(l.unit || 'kg') === u ? ' selected' : ''}>${u}</option>`).join('')}</select><input placeholder="Unit price" inputmode="decimal" data-ln="${i}.price" value="${E(l.price || '')}"><button type="button" class="iconBtn" data-bz="lndel" data-i="${i}" title="Remove">${svg('x', 14)}</button></div>`).join('')}<button type="button" class="btn btn-ghost btn-sm" data-bz="lnadd">${svg('plus', 13)} Add item</button></div></div>`;
 }
 function formHtml(){
+  if(BZ.form.t === 'doc') return docFormHtml();
   const F = BZ.form, v = F.v, t = F.t, isNew = !F.id;
   if(t === 'party'){
     const ty = v.type, C = v.contacts || [];
@@ -37731,6 +37734,7 @@ function openForm(t, id, pre){
   bzSheetRender();
 }
 async function saveForm(){
+  if(BZ.form.t === 'doc'){ const id = await saveDoc(); if(id){ BZ.form = null; bzClose(); } return; }
   const F = BZ.form, v = F.v, t = F.t; if(!requireDb()) return;
   if(t === 'party'){ if(!String(v.name || '').trim()){ toast('Please write the name'); return; } v.contacts = (v.contacts || []).filter(c => c.name || c.phone || c.email); }
   else {
@@ -37866,17 +37870,21 @@ function amtWords(v, cur){
   const r = Math.round(v * 100), w = Math.floor(r / 100), c = r % 100, nm = { SAR: ['SAR', 'HALALA'], USD: ['USD', 'CENTS'], EUR: ['EUR', 'CENTS'], INR: ['INR', 'PAISE'] }[cur] || [cur, 'CENTS'];
   return nm[0] + ' ' + numWords(w) + (c ? ' AND ' + numWords(c) + ' ' + nm[1] : '') + ' ONLY';
 }
-async function bzDoc(g){
-  const { t, id } = BZ.m, r = find(t, id); if(!r) return;
-  const C = ctxFor(t, r), src = C.ord; if(!src || !(src.lines || []).length){ toast('Link an order with goods first'); return; }
-  if(!find('ord', src.docId)) return bzGenerate(g);
+async function bzDoc(g, X){
+  let C, src;
+  if(X){ C = { ord: X.src, party: X.party, shp: X.shp }; src = X.src; }
+  else {
+    const { t, id } = BZ.m, r = find(t, id); if(!r) return;
+    C = ctxFor(t, r); src = C.ord; if(!src || !(src.lines || []).length){ toast('Link an order with goods first'); return; }
+    if(!find('ord', src.docId)) return bzGenerate(g);
+  }
   const CO = BZ.cp || CODEF, L = await pcLetterhead(), P = C.party || {}, S = C.shp || {}, cur = src.cur || 'USD', F = "font-family:'Inter',sans-serif";
   const dom = /saudi|ksa/i.test(P.country || ''), ct = (P.contacts || [])[0] || {}, vp = dom ? num(CO.vatPc) : 0, fx = num((BZ.pc || PDEF).fx) || 3.75;
   const pk = String(src.pack || 'Pallets'), pkT = /^\s*\d+\s*$/.test(String(S.pkgs || '')) ? S.pkgs + ' ' + pk.toLowerCase() : String(S.pkgs || '');
   let ciNo = src.ciNo, ciDate = src.ciDate;
   if((g === 'ci' || g === 'pl') && !ciNo){ ciNo = 'CI-' + String(Math.round(num(CO.ciNext)) || 1).padStart(3, '0'); ciDate = today(); }
-  const piNo = src.piNo || 'PI-' + String(src.no || '').replace(/^PS-/, '');
-  const docNo = g === 'quote' ? 'QT-' + String(src.no || '').replace(/^PS-/, '') : (g === 'pi' ? piNo : (g === 'ci' ? ciNo : 'PL-' + String(ciNo || '').replace(/^CI-/, '')));
+  const piNo = X ? (src.piNo || '') : src.piNo || 'PI-' + String(src.no || '').replace(/^PS-/, '');
+  const docNo = X ? X.no : g === 'quote' ? 'QT-' + String(src.no || '').replace(/^PS-/, '') : (g === 'pi' ? piNo : (g === 'ci' ? ciNo : 'PL-' + String(ciNo || '').replace(/^CI-/, '')));
   const dt = fmtDate((g === 'ci' || g === 'pl') ? (ciDate || today()) : (src.date || today()));
   const pay = (src.pay || '') + (/usance/i.test(src.pay || '') && src.credit ? ' ' + src.credit + ' days' : '');
   const lc = src.lcNo ? 'LC no. ' + src.lcNo + (src.lcDate ? ' dated ' + fmtDate(src.lcDate) : '') + ((src.lcBank || P.lcBank) ? ', ' + (src.lcBank || P.lcBank) : '') : '';
@@ -37898,7 +37906,7 @@ async function bzDoc(g){
     rows.push([['Port of loading', S.pol, 1], ['Port of discharge', S.pod || src.dest, 1], ['Vessel / carrier', S.vessel || S.line, 1], ['Bill of Lading / truck no.', S.blNo, 1]]);
     rows.push([['Booking no.', S.bkNo, 1], ['Container', S.cont ? S.cont + ' x ' + (S.size || '40') : src.cont, 1], ['Consignee', S.cons || P.notify || P.name, 2]]);
   }
-  if(g === 'ci') rows.push([['Reference proforma invoice', piNo + ' dated ' + fmtDate(src.date || today()), 2], ['Packing', pk, 2]]);
+  if(g === 'ci') rows.push((piNo ? [['Reference proforma invoice', piNo + (X ? '' : ' dated ' + fmtDate(src.date || today())), 2]] : []).concat([['Packing', pk, piNo ? 2 : 4]]));
   if(g === 'pi' || g === 'quote') rows.push([['Delivery time', CO.lead, 2], ['Packing', pk, 2]]);
   blocks.push(`<div style="${F};padding:2px 0 8px">${grid(rows)}</div>`);
   const sub = total(src), vat = sub * vp / 100, gr = sub + vat, grS = cur === 'SAR' ? gr : gr * fx;
@@ -37917,12 +37925,80 @@ async function bzDoc(g){
   blocks.push(`<div style="${F};padding:30px 0 0;display:flex"><div style="width:260px;border-top:1px solid #0f172a;padding-top:4px;font-size:11px;color:#0f172a"><b>${E(CO.signName)}</b><br><span style="color:#475569">${E(CO.signTitle)}, ${E(L.company)}</span><br><span style="color:#64748b;font-size:10px">Signature and company stamp</span></div></div>`);
   toast('Making the PDF…');
   const ok = await rvfMakePdf(blocks, (NAMES[g][1] + '-' + (docNo || 'doc')).toLowerCase() + '.pdf', { format: L.page.fmt, m: Math.max(4, L.page.mL) });
+  if(ok && X){
+    try{
+      await bzMut('doc', X.id, (x) => { x.gen = { at: Date.now(), by: me() }; });
+      const m = /^CI-(\d+)$/.exec(String(X.no || '')); if(g === 'ci' && m && Math.round(num(CO.ciNext)) <= +m[1]){ const o = Object.assign({}, CO, { ciNext: String(+m[1] + 1) }); await window.__db.saveConfigObject('bzCo', o); BZ.cp = o; }
+    }catch(e){ console.error(e); }
+    return;
+  }
   if(ok){
     try{
       await bzMut('ord', src.docId, (x) => { x.gen = x.gen || {}; x.gen[g] = { at: Date.now(), by: me() }; if(ciNo && !x.ciNo){ x.ciNo = ciNo; x.ciDate = ciDate; } addHist(x, NAMES[g][0].charAt(0) + NAMES[g][0].slice(1).toLowerCase() + ' ' + docNo + ' prepared'); });
       if(ciNo && !src.ciNo){ const o = Object.assign({}, CO, { ciNext: String((Math.round(num(CO.ciNext)) || 1) + 1) }); await window.__db.saveConfigObject('bzCo', o); BZ.cp = o; }
     }catch(e){ console.error(e); }
   }
+}
+
+
+/* ---------- Documents: prepare a quotation, proforma invoice, commercial invoice or packing list on its own, without an order ---------- */
+const DOCT = [['quote', 'Quotation'], ['pi', 'Proforma invoice'], ['ci', 'Commercial invoice'], ['pl', 'Packing list']];
+const docName = (g) => (DOCT.find(x => x[0] === g) || ['', 'Document'])[1];
+function docNum(g){
+  const CO = BZ.cp || CODEF, yy = String(new Date().getFullYear()).slice(2);
+  if(g === 'ci') return 'CI-' + String(Math.round(num(CO.ciNext)) || 1).padStart(3, '0');
+  const pre = { quote: 'QT', pi: 'PI', pl: 'PL' }[g] || 'DOC', re = new RegExp('^' + pre + '-' + yy + '-D(\\d+)$'); let mx = 0;
+  BZ.D.doc.forEach(r => { const m = re.exec(r.no || ''); if(m) mx = Math.max(mx, +m[1]); });
+  return pre + '-' + yy + '-D' + String(mx + 1).padStart(3, '0');
+}
+function docParty(r){ const P = r.party ? find('party', r.party) : null; return P || { name: r.pname || '', addr: r.paddr || '', city: '', country: r.pcountry || '', cr: r.pcr || '', vat: r.pvat || '', contacts: r.pcontact ? [{ name: r.pcontact, phone: '' }] : [] }; }
+function docX(v, id){
+  const src = Object.assign({}, v, { no: v.ref || '', piNo: v.pino || '', ciNo: (v.g === 'ci' || v.g === 'pl') ? v.no : '', ciDate: v.date, docId: id });
+  const shp = { pol: v.pol, pod: v.pod, vessel: v.vessel, blNo: v.blNo, bkNo: v.bkNo, cont: v.cont, size: v.size, cons: v.cons, pkgs: v.pkgs, net: v.net, gross: v.gross };
+  return { id, no: v.no, g: v.g, rec: find('doc', id), src, party: docParty(v), shp };
+}
+function viewDocs(){
+  const q = BZ.q.trim().toLowerCase();
+  const rows = BZ.D.doc.filter(r => (!BZ.fl || r.g === BZ.fl) && (!q || [r.no, docParty(r).name, r.ref, (r.lines || []).map(l => l.item).join(' ')].join(' ').toLowerCase().indexOf(q) >= 0)).sort((a, b) => (b.created || 0) - (a.created || 0));
+  let h = `<div class="hrNote">Prepare a quotation, proforma invoice, commercial invoice or packing list here on its own, without an order. Every paper uses the same standard format and the Admin letterhead. Keep it, change it, copy it, or make the PDF again at any time.</div>`
+    + `<div class="hrToolbar bzBar2"><div class="hrSearch">${svg('search', 15)}<input type="search" id="bzQ" placeholder="Search number, customer or item" value="${E(BZ.q)}"></div>`
+    + `<select class="bzSel" data-bz="fl"><option value="">All documents</option>${DOCT.map(d => `<option value="${d[0]}"${BZ.fl === d[0] ? ' selected' : ''}>${d[1]}</option>`).join('')}</select>`
+    + `<button type="button" class="btn btn-primary btn-sm bzAdd" data-bz="newdoc">${svg('plus', 14)} New document</button></div>`;
+  if(!rows.length) return h + `<div class="hrEmpty">${BZ.D.doc.length ? 'Nothing matches.' : 'No documents yet. Press "New document".'}</div>`;
+  return h + rows.map((r, i) => `<div class="hrRow clk bzRec" data-bz="opendoc" data-id="${r.docId}"><span class="bzN">${i + 1}</span><div class="hrBody"><div class="hrTitle">${E(r.no || '')} &middot; ${E(docName(r.g))} &middot; ${E(docParty(r).name || '-')}</div><div class="hrSub">${[linesQty(r), r.g !== 'pl' && total(r) ? E(r.cur || 'USD') + ' ' + money(total(r)) : '', fmtDate(r.date), r.gen ? 'PDF made ' + fmtDate(new Date(r.gen.at).toISOString().slice(0, 10)) : 'No PDF yet'].filter(Boolean).join(' &middot; ')}</div></div></div>`).join('');
+}
+function openDoc(id, copy){
+  let v;
+  if(id){ const r = find('doc', id); v = JSON.parse(JSON.stringify(r)); delete v.docId; delete v.gen; delete v.created; delete v.by; if(copy){ v.date = today(); v.no = docNum(v.g); id = null; } }
+  else { v = { g: 'quote', date: today(), cur: 'USD', pack: 'Pallets', lines: [{ item: 'Polyspin Yarn', spec: '', qty: '', unit: 'kg', price: '' }] }; v.no = docNum('quote'); }
+  BZ.form = { t: 'doc', id: id || null, v, back: null }; BZ.m = { form: 1 }; bzSheetRender();
+}
+function docFormHtml(){
+  const F = BZ.form, v = F.v, g = v.g, isNew = !F.id, ci = g === 'ci', pl = g === 'pl', CO = BZ.cp || CODEF;
+  const parties = BZ.D.party.filter(p => p.type === 'cus').sort((a, b) => String(a.name).localeCompare(String(b.name))).map(p => [p.docId, p.name]);
+  let b = fld('Document', sel('g', g, DOCT)) + fld('Number', inp('no', v.no)) + fld('Date', inp('date', v.date, 'date')) + fld('Our order reference', inp('ref', v.ref, 'text', 'Optional'))
+    + fld('Customer', sel('party', v.party, parties, 'Not in the list (write below)'), 1);
+  if(!v.party) b += fld('Buyer name', inp('pname', v.pname), 1) + fld('Address', inp('paddr', v.paddr), 1) + fld('Country', inp('pcountry', v.pcountry)) + fld('Contact person', inp('pcontact', v.pcontact)) + fld('Buyer CR number', inp('pcr', v.pcr, 'text', 'Saudi buyers')) + fld('Buyer VAT number', inp('pvat', v.pvat, 'text', 'Saudi buyers'));
+  if(ci) b += fld('Proforma invoice no.', inp('pino', v.pino, 'text', 'Optional'));
+  if(!pl) b += fld('Currency', sel('cur', v.cur || 'USD', CUR)) + fld('Payment', sel('pay', v.pay, PAY_O, 'Choose')) + fld('Credit days', sel('credit', v.credit, ['30', '60', '90', '120'], 'Not needed'));
+  b += fld('Delivery terms', sel('inco', v.inco, TERMS, 'Not set')) + fld('Port / place', inp('dest', v.dest, 'text', 'e.g. Jeddah')) + fld('Packing', sel('pack', v.pack || 'Pallets', ['Pallets', 'Cartons', 'Bags', 'Rolls'])) + fld('HS code', inp('hs', v.hs, 'text', String(CO.hs || '')));
+  if(g === 'pi' || ci) b += fld('LC number', inp('lcNo', v.lcNo, 'text', 'LC orders only')) + fld('LC date', inp('lcDate', v.lcDate, 'date')) + fld('LC issuing bank', inp('lcBank', v.lcBank));
+  b += linesHtml(v);
+  if(ci || pl) b += fld('Port of loading', inp('pol', v.pol)) + fld('Port of discharge', inp('pod', v.pod)) + fld('Vessel / carrier', inp('vessel', v.vessel)) + fld('Bill of Lading / truck no.', inp('blNo', v.blNo)) + fld('Booking no.', inp('bkNo', v.bkNo)) + fld('Container no.', inp('cont', v.cont)) + fld('Container size', sel('size', v.size || '40', ['20', '40', '40HC', 'LCL'])) + fld('Consignee', inp('cons', v.cons)) + fld('Packages', inp('pkgs', v.pkgs, 'text', 'e.g. 20 pallets')) + fld('Net weight (kg)', inp('net', v.net, 'number')) + fld('Gross weight (kg)', inp('gross', v.gross, 'number'));
+  const foot = `<div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="docpdf">Make PDF</button><button type="button" class="btn btn-ghost btn-sm" data-bz="save">Save</button>${isNew ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-bz="doccopy">Copy</button><button type="button" class="btn btn-ghost btn-sm" data-bz="docdel">Delete</button>'}<button type="button" class="btn btn-ghost btn-sm" data-bz="formx">Close</button></div>`;
+  return head((isNew ? 'New ' : '') + docName(g).toLowerCase().replace(/^./, c => c.toUpperCase()), 'Saved here on its own. It is not linked to any order.') + `<div class="hrForm">${b}</div>${foot}`;
+}
+async function saveDoc(){
+  const F = BZ.form, v = F.v; if(!requireDb()) return null;
+  if(!v.party && !String(v.pname || '').trim()){ toast('Please choose or write the customer'); return null; }
+  if(!String(v.no || '').trim()){ toast('Please write the number'); return null; }
+  v.lines = (v.lines || []).filter(l => l.item || l.qty); if(!v.lines.length){ toast('Please add the goods'); return null; }
+  try{
+    let id = F.id;
+    if(id) await bzMut('doc', id, (x) => { const keep = { gen: x.gen, created: x.created, by: x.by }; Object.keys(x).forEach(k => delete x[k]); Object.assign(x, v, keep); });
+    else id = await bzSave('doc', Object.assign({}, v, { created: Date.now(), by: me() }));
+    F.id = id; toast('Saved'); return id;
+  }catch(e){ console.error(e); toast('Could not save. Check your connection.'); return null; }
 }
 
 /* ---------- seed customers from the file ---------- */
@@ -37974,6 +38050,9 @@ const ACT = {
   gen(el){ const g = el.dataset.g; if(g === 'quote' || g === 'pi' || g === 'ci' || g === 'pl') bzDoc(g); else bzGenerate(g); },
   async cosave(){ const o = Object.assign({}, BZ.cp); document.querySelectorAll('#screen-bz-sales [data-co]').forEach(i => { o[i.dataset.co] = i.value.trim(); }); try{ await window.__db.saveConfigObject('bzCo', o); BZ.cp = o; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } },
   gopsk(){ goTo('psk'); },
+  newdoc(){ openDoc(null); }, opendoc(el){ openDoc(el.dataset.id); }, doccopy(){ openDoc(BZ.form.id, true); },
+  async docpdf(){ const id = await saveDoc(); if(!id) return; await bzDoc(BZ.form.v.g, docX(BZ.form.v, id)); },
+  async docdel(){ const F = BZ.form, r = find('doc', F.id); if(!r || !confirm('Delete ' + r.no + ' for good? This cannot be undone.')) return; try{ await window.__db.bzDel(F.id); BZ.form = null; bzClose(); toast('Deleted'); }catch(e){ toast('Could not delete. Check your connection.'); } },
   async pcsave(){ const o = Object.assign({}, BZ.pc); document.querySelectorAll('#screen-bz-sales [data-ps]').forEach(i => { o[i.dataset.ps] = i.value === '' ? 0 : num(i.value); }); try{ await window.__db.saveConfigObject('bzPrice', o); BZ.pc = o; toast('Saved'); bzRender(); }catch(e){ toast('Could not save. Check your connection.'); } },
   pcord(){ const c = pcCalc(BZ.pc, BZ.pq); if(!c.price){ toast('Check the numbers first'); return; } const pr = String(Math.round(c.price / c.fx * 100) / 100); const ct = String(Math.max(1, Math.round(num(BZ.pq.ct)) || 1)); openForm('ord', null, { cont: ct, cur: 'USD', credit: BZ.pq.cr !== '0' ? BZ.pq.cr : '', pay: BZ.pq.cr !== '0' ? 'Usance LC' : '', lines: [{ item: 'Polyspin Yarn', spec: '', qty: String(Math.round(c.qty)), unit: 'kg', price: pr }] }); },
   async fu(){ const { t, id } = BZ.m, d = $('bzFuD').value, tx = $('bzFuT').value.trim(); try{ await bzMut(t, id, (x) => { x.fu = d ? { d, t: tx } : null; addHist(x, d ? 'Follow-up set for ' + fmtDate(d) + (tx ? ': ' + tx : '') : 'Follow-up cleared'); }); toast('Saved'); }catch(e){ toast('Could not save. Check your connection.'); } },
@@ -37994,7 +38073,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target; if(!el.closest) return;
   if(el.matches('select[data-bz]') && el.closest('#screen-bz-sales, #screen-bz-ship')){ const fn = ACT[el.dataset.bz]; if(fn) fn(el, e); return; }
-  if(!BZ.form || !el.closest('#bzModal')) return; bzInput(el); if(el.matches('select')){ if(/^(party)$/.test(el.dataset.f || '')){} }
+  if(!BZ.form || !el.closest('#bzModal')) return; bzInput(el); if(el.matches('select') && BZ.form.t === 'doc'){ const f = el.dataset.f; if(f === 'g' && !BZ.form.id) BZ.form.v.no = docNum(BZ.form.v.g); if(f === 'g' || f === 'party') bzSheetRender(); }
 });
 document.addEventListener('input', (e) => {
   const el = e.target; if(!el.closest) return;
