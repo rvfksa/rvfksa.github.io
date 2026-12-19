@@ -2378,6 +2378,7 @@ button.a2RvB{ border:0; background:none; padding:0; margin-top:2px; font:inherit
   .bzHT{ font-size:16px; font-weight:700; color:var(--text-strong); }
   .bzSheet{ max-width:640px; } .bzSheet.bzWide{ max-width:1420px; width:97vw; }
   .bzDocWrap{ display:grid; grid-template-columns:minmax(0,4fr) minmax(0,7fr); gap:16px; align-items:start; } .bzDocPrev{ position:sticky; top:0; min-width:0; } .bzPrevBox{ background:#e8ebf1; border-radius:12px; padding:10px; overflow:hidden; } .bzPaper{ background:#fff; width:812px; min-height:1148px; padding:22px 26px; box-sizing:border-box; transform-origin:top left; box-shadow:0 1px 6px rgba(15,23,42,.18); }
+  .bzDocCards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin:4px 0 16px; } .bzDocCard{ display:flex; flex-direction:column; align-items:flex-start; gap:6px; text-align:left; padding:18px 18px 16px; border:1px solid var(--line); border-radius:16px; background:var(--panel); cursor:pointer; font:inherit; color:var(--text-strong); } .bzDocCard:hover{ border-color:#4f46e5; box-shadow:0 4px 16px rgba(79,70,229,.12); } .bzDocCard .ic{ width:42px; height:42px; border-radius:12px; background:#eef2ff; color:#4f46e5; display:flex; align-items:center; justify-content:center; } .bzDocCard b{ font-size:16px; } .bzDocCard span.d{ font-size:12.5px; color:var(--muted); line-height:1.4; } .bzDocCard span.go{ margin-top:6px; font-size:12px; font-weight:700; color:#4f46e5; letter-spacing:.04em; text-transform:uppercase; }
   .bzTpl{ display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; margin-bottom:6px; } .bzTpl b{ flex:1; min-width:0; font-size:12.5px; } .bzTpl span{ font-size:11px; color:var(--muted); }
   @media (max-width:900px){ .bzDocWrap{ grid-template-columns:minmax(0,1fr); } .bzDocPrev{ position:static; } }
   .bzFu{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:var(--panel-2); border-radius:12px; padding:8px 10px; margin-bottom:10px; }
@@ -37986,11 +37987,11 @@ function docX(v, id){
 function viewDocs(){
   const q = BZ.q.trim().toLowerCase();
   const rows = BZ.D.doc.filter(r => !r.tpl && (!BZ.fl || r.g === BZ.fl) && (!q || [r.no, docParty(r).name, r.ref, (r.lines || []).map(l => l.item).join(' ')].join(' ').toLowerCase().indexOf(q) >= 0)).sort((a, b) => (b.created || 0) - (a.created || 0));
-  let h = `<div class="hrNote">Prepare a quotation, proforma invoice, commercial invoice or packing list here on its own, without an order. Every paper uses the same standard format and the Admin letterhead. Keep it, change it, copy it, or make the PDF again at any time.</div>`
-    + `<div class="hrToolbar bzBar2"><div class="hrSearch">${svg('search', 15)}<input type="search" id="bzQ" placeholder="Search number, customer or item" value="${E(BZ.q)}"></div>`
-    + `<select class="bzSel" data-bz="fl"><option value="">All documents</option>${DOCT.map(d => `<option value="${d[0]}"${BZ.fl === d[0] ? ' selected' : ''}>${d[1]}</option>`).join('')}</select>`
-    + `<button type="button" class="btn btn-primary btn-sm bzAdd" data-bz="newdoc">${svg('plus', 14)} New document</button></div>`;
-  if(!rows.length) return h + `<div class="hrEmpty">${BZ.D.doc.filter(r => !r.tpl).length ? 'Nothing matches.' : 'No documents yet. Press "New document".'}</div>` + tplList();
+  const CARDS = [['quote', 'Quotation', 'Offer the price and terms to a customer.'], ['pi', 'Proforma invoice', 'After the customer sends the PO: ask for the advance payment.'], ['ci', 'Commercial invoice', 'For the shipment, with weights and the Bill of Lading.'], ['pl', 'Packing list', 'Packages and weights for the shipment.']];
+  let h = `<div class="hrLabel" style="margin-top:4px">Choose the document to prepare</div><div class="bzDocCards">${CARDS.map(c => `<button type="button" class="bzDocCard" data-bz="newdoc" data-g="${c[0]}"><span class="ic">${svg('file', 22)}</span><b>${c[1]}</b><span class="d">${c[2]}</span><span class="go">Prepare &rarr;</span></button>`).join('')}</div>`
+    + `<div class="hrLabel">Prepared documents</div><div class="hrToolbar bzBar2"><div class="hrSearch">${svg('search', 15)}<input type="search" id="bzQ" placeholder="Search number, customer or item" value="${E(BZ.q)}"></div>`
+    + `<select class="bzSel" data-bz="fl"><option value="">All documents</option>${DOCT.map(d => `<option value="${d[0]}"${BZ.fl === d[0] ? ' selected' : ''}>${d[1]}</option>`).join('')}</select></div>`;
+  if(!rows.length) return h + `<div class="hrEmpty">${BZ.D.doc.filter(r => !r.tpl).length ? 'Nothing matches.' : 'No documents yet. Choose a document above.'}</div>` + tplList();
   return h + rows.map((r, i) => `<div class="hrRow clk bzRec" data-bz="opendoc" data-id="${r.docId}"><span class="bzN">${i + 1}</span><div class="hrBody"><div class="hrTitle">${E(r.no || '')} &middot; ${E(docName(r.g))} &middot; ${E(docParty(r).name || '-')}</div><div class="hrSub">${[linesQty(r), r.g !== 'pl' && total(r) ? E(r.cur || 'USD') + ' ' + money(total(r)) : '', fmtDate(r.date), r.gen ? 'PDF made ' + fmtDate(new Date(r.gen.at).toISOString().slice(0, 10)) : 'No PDF yet'].filter(Boolean).join(' &middot; ')}</div></div></div>`).join('') + tplList();
 }
 function tplList(){
@@ -38004,10 +38005,10 @@ function applyTpl(id){
   TPLK.forEach(k => { if(t[k] !== undefined) v[k] = JSON.parse(JSON.stringify(t[k])); });
   if(!BZ.form.id) v.no = docNum(v.g); v.tplFrom = id;
 }
-function openDoc(id, copy){
+function openDoc(id, copy, gg){
   let v; BZ.lhc = null;
   if(id){ const r = find('doc', id); v = JSON.parse(JSON.stringify(r)); delete v.docId; delete v.gen; delete v.created; delete v.by; if(copy){ v.date = today(); v.no = docNum(v.g); id = null; } }
-  else { v = { g: 'quote', date: today(), cur: 'USD', pack: 'Pallets', tol: '5', lines: [{ item: 'Polyspin Yarn', spec: '', qty: '', unit: 'kg', price: '' }] }; v.no = docNum('quote'); }
+  else { v = { g: gg || 'quote', date: today(), cur: 'USD', pack: 'Pallets', tol: '5', lines: [{ item: 'Polyspin Yarn', spec: '', qty: '', unit: 'kg', price: '' }] }; v.no = docNum(v.g); }
   BZ.form = { t: 'doc', id: id || null, v, back: null }; BZ.m = { form: 1 }; bzSheetRender();
 }
 function docFormHtml(){
@@ -38016,7 +38017,7 @@ function docFormHtml(){
   const ta = (f, ph, val) => `<textarea data-f="${f}" rows="2" placeholder="${E(ph || '')}">${E(val == null ? '' : val)}</textarea>`;
   const TP = BZ.D.doc.filter(x => x.tpl);
   let b = (isNew && TP.length ? fld('Start from a template', sel('tplFrom', v.tplFrom, TP.map(x => [x.docId, x.tname + ' (' + docName(x.g) + ')']), 'Blank'), 1) : '')
-    + fld('Document', sel('g', g, DOCT)) + fld('Number', inp('no', v.no)) + fld('Date', inp('date', v.date, 'date')) + fld('Customer', sel('party', v.party, parties, 'Not in the list (write below)'));
+    + fld('Number', inp('no', v.no)) + fld('Date', inp('date', v.date, 'date')) + fld('Customer', sel('party', v.party, parties, 'Not in the list (write below)'), 1);
   if(!v.party) b += fld('Buyer name', inp('pname', v.pname), 1) + fld('Address', inp('paddr', v.paddr), 1) + fld('Country', inp('pcountry', v.pcountry), 1);
   b += linesHtml(v);
   if(!pl) b += fld('Currency', sel('cur', v.cur || 'USD', CUR)) + fld('Payment', sel('pay', v.pay, PAY_O, 'Choose'));
@@ -38033,7 +38034,7 @@ function docFormHtml(){
   if(ci || pl) m += fld('Port of loading', inp('pol', v.pol)) + fld('Port of discharge', inp('pod', v.pod)) + fld('Vessel / carrier', inp('vessel', v.vessel)) + fld('Bill of Lading / truck no.', inp('blNo', v.blNo)) + fld('Booking no.', inp('bkNo', v.bkNo)) + fld('Container no.', inp('cont', v.cont)) + fld('Container size', sel('size', v.size || '40', ['20', '40', '40HC', 'LCL'])) + fld('Consignee', inp('cons', v.cons));
   m += fld('Shipping marks', ta('marks', 'One line for each mark', v.marks), 1) + fld('Remarks', ta('rem', '', v.rem), 1);
   b += `<div class="field wide"><button type="button" class="btn btn-ghost btn-sm" data-bz="docmore" style="width:100%">${more ? 'Hide' : 'More details'} <span style="color:var(--muted);font-weight:400">&nbsp;(optional: buyer details, packing, marks, remarks)</span></button></div>` + (more ? m : '');
-  const foot = `<div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="docpdf">Make PDF</button><button type="button" class="btn btn-ghost btn-sm" data-bz="save">Save</button><button type="button" class="btn btn-ghost btn-sm" data-bz="doctpl">Save as template</button>${isNew ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-bz="doccopy">Copy</button><button type="button" class="btn btn-ghost btn-sm" data-bz="docdel">Delete</button>'}<button type="button" class="btn btn-ghost btn-sm" data-bz="formx">Close</button></div>`;
+  const foot = `<div class="bzFoot"><button type="button" class="btn btn-primary btn-sm" data-bz="docpdf">Download PDF</button><button type="button" class="btn btn-ghost btn-sm" data-bz="save">Save</button><button type="button" class="btn btn-ghost btn-sm" data-bz="doctpl">Save as template</button>${isNew ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-bz="doccopy">Copy</button><button type="button" class="btn btn-ghost btn-sm" data-bz="docdel">Delete</button>'}<button type="button" class="btn btn-ghost btn-sm" data-bz="formx">Close</button></div>`;
   return head((isNew ? 'New ' : '') + docName(g).toLowerCase().replace(/^./, c => c.toUpperCase()), 'Saved here on its own. It is not linked to any order.') + `<div class="bzDocWrap"><div><div class="hrForm">${b}</div>${foot}</div><div class="bzDocPrev"><div class="hrLabel" style="margin-top:0;display:flex;align-items:center;justify-content:space-between"><span>Preview of the document (A4)</span><button type="button" class="btn btn-ghost btn-sm" data-bz="prevfull">View full size</button></div><div class="bzPrevBox" id="bzPrevBox"><div class="hrEmpty">Loading&hellip;</div></div></div></div>`;
 }
 let dpT = 0, dpN = 0;
@@ -38113,7 +38114,7 @@ const ACT = {
   gopsk(){ goTo('psk'); },
   docmore(){ BZ.docMore = !BZ.docMore; bzSheetRender(); },
   prevfull(){ const B = BZ.prevBlocks; if(!B){ toast('The preview is not ready'); return; } const old = $('bzFull'); if(old) old.remove(); const d = document.createElement('div'); d.id = 'bzFull'; d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.65);overflow:auto;padding:14px'; const sc = Math.min(1.15, (window.innerWidth - 28) / 812); d.innerHTML = `<div style="width:${Math.round(812 * sc)}px;margin:0 auto;position:relative"><button type="button" id="bzFullX" class="btn btn-primary btn-sm" style="position:sticky;top:0;float:right;z-index:2">Close</button><div style="clear:both;overflow:hidden" id="bzFullW"><div class="bzPaper" id="bzFullP" style="transform:scale(${sc})">${B.map(x => typeof x === 'string' ? x : (x.outerHTML || '')).join('')}</div></div></div>`; document.body.appendChild(d); const pp = $('bzFullP'); $('bzFullW').style.height = Math.round(pp.offsetHeight * sc) + 'px'; d.addEventListener('click', (e) => { if(e.target === d || e.target.id === 'bzFullX') d.remove(); }); },
-  newdoc(){ openDoc(null); }, tpluse(el){ openDoc(null); applyTpl(el.dataset.id); bzSheetRender(); },
+  newdoc(el){ openDoc(null, false, el && el.dataset.g); }, tpluse(el){ openDoc(null); applyTpl(el.dataset.id); bzSheetRender(); },
   async doctpl(){ const v = BZ.form.v, nm = (prompt('Name of the template', docName(v.g)) || '').trim(); if(!nm) return; if(!requireDb()) return; const o = { tpl: true, tname: nm, created: Date.now(), by: me() }; TPLK.forEach(k => { if(v[k] !== undefined) o[k] = JSON.parse(JSON.stringify(v[k])); }); try{ await bzSave('doc', o); toast('Template saved'); }catch(e){ console.error(e); toast('Could not save. Check your connection.'); } },
   async tpldel(el){ const t = find('doc', el.dataset.id); if(!t || !confirm('Delete the template "' + t.tname + '"? Documents made from it are not changed.')) return; try{ await window.__db.bzDel(el.dataset.id); toast('Deleted'); }catch(e){ toast('Could not delete. Check your connection.'); } }, opendoc(el){ openDoc(el.dataset.id); }, doccopy(){ openDoc(BZ.form.id, true); },
   async docpdf(){ const v0 = BZ.form.v; if(v0.g !== 'pl' && !v0.pay){ toast('Choose the payment method first'); return; } if(!v0.inco){ toast('Choose the delivery terms first'); return; } const id = await saveDoc(); if(!id) return; await bzDoc(BZ.form.v.g, docX(BZ.form.v, id)); },
