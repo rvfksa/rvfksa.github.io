@@ -25921,7 +25921,7 @@ const a2Decide = (u) => !!(a2JoinWhy(u) || /^left after/.test(a2ExitWhy(u)));   
 const a2Kept = (u) => { const d = a2Doc(); return !!(d && d.keep && d.keep[u.loginId]); };
 const a2ExitOld = () => (A2.ym || '') < acYmShift(acYmNow(), -1);   // sheets older than last month are history: nobody is taken out of them
 const a2Gate = (u) => (isExitedEmployee(u) || a2JoinWhy(u) || a2OtherWhy(u)) ? !a2ExitOld() : a2Live();
-const a2OffWhy = (u) => a2OtherWhy(u) || ((a2Kept(u) && (a2Decide(u) || isExitedEmployee(u))) ? '' : (a2JoinWhy(u) || a2ExitWhy(u) || (a2VacWhole(u) ? 'is on vacation the whole salary month' : '')));
+const a2OffWhy = (u) => a2OtherWhy(u) || ((a2Kept(u) && (a2Decide(u) || isExitedEmployee(u) || a2VacWhole(u))) ? '' : (a2JoinWhy(u) || a2ExitWhy(u) || (a2VacWhole(u) ? 'is on vacation the whole salary month' : '')));
 const a2Off = (u) => !!a2OffWhy(u);
 function a2JoinRefresh(d){   // the joining date on the profile counts at once
   let ch = false; const sec = d.sec;
@@ -26081,11 +26081,17 @@ function a2JoinSet(r, base){
   a2JoinSet0(r, base);
   r.vd = 0; r.vded = 0;
   { const ym = A2.jym || A2.ym, u = (state.users || []).find(x => x.loginId === r.id);
+    if(OVV.loaded && ym && u && a2Kept(u) && a2VacWhole(u) && a2VacAbs(u, ym).days === 0){   // on vacation, no dates recorded: nothing is paid, nobody guesses
+      const tt = a2VacAbs(u, ym).total, fx0 = a2FixedBase(r), pv0 = a2PartCalc(fx0, tt, tt);
+      r.vd = pv0.a; r.vded = pv0.ded; r.jded = acR2(acNum(r.jded) + pv0.ded);
+      r.jdt = [r.jdt, 'On vacation \u00B7 ' + pv0.div + '-' + pv0.a + '=' + pv0.w + 'W'].filter(Boolean).join(', ');
+      r.jdl = [r.jdl, 'On vacation the whole salary month, no days worked. 1 day = ' + acMoney(fx0) + ' / ' + pv0.div + ' (' + acMoney(pv0.ded) + ' SAR deducted)'].filter(Boolean).join('. ');
+    } else
     if(OVV.loaded && ym && u){ const ab = a2VacAbs(u, ym);
-      if(ab.days > 0 && ab.days < ab.total){
+      if(ab.days > 0 && (ab.days < ab.total || a2Kept(u))){
         const fx = a2FixedBase(r), pv = a2PartCalc(fx, ab.days, ab.total), ded = pv.ded, f = ab.list[0], sh = (x) => fmtDate(x).slice(0, 6).replace(/^0/, '');
         r.vd = pv.a; r.vded = ded; r.jded = acR2(acNum(r.jded) + ded);
-        r.jdt = [r.jdt, 'Vacation from ' + sh(a2AddD(f.lw, 1)) + ' \u00B7 ' + pv.div + '-' + pv.a + '=' + pv.w + 'W'].filter(Boolean).join(', ');
+        r.jdt = [r.jdt, 'Vacation from ' + sh(ab.days >= ab.total ? f.s : a2AddD(f.lw, 1)) + ' \u00B7 ' + pv.div + '-' + pv.a + '=' + pv.w + 'W'].filter(Boolean).join(', ');
         r.jdl = [r.jdl, 'Last working day ' + fmtDate(f.lw) + (a2D8(f.v.to) ? ', back ' + fmtDate(f.v.to) : '') + '. ' + ab.days + ' of the ' + ab.total + ' days of the salary month on vacation, not paid. 1 day = ' + acMoney(fx) + ' / ' + pv.div + ' (' + acMoney(ded) + ' SAR deducted)'].filter(Boolean).join('. ');
       } } }
   const il = a2InstFor(r, A2.jym || A2.ym), sum = acR2(il.reduce((a, x) => a + x.a, 0));
@@ -29519,7 +29525,7 @@ function a2VacNote(){ const l = a2VacList(); return l.length ? `<div class="hrNo
 function a2OtherNote(){ const o = a2OtherList(); return o.length ? `<div class="hrNote a2VacN" style="margin:8px 0;"><b>Not in this sheet, paid another way (Pay desk):</b> ${o.map(acEsc).join(', ')}.</div>` : ''; }
 function a2NtRows(){
   const it = a2HItems(), rows = [];
-  it.vac.forEach(x => { if(!a2Hid('vac', x.id)) rows.push(`<div class="ntRow"><span class="ntTag v">On vacation</span><span class="ntTx">${acEsc(x.t)}</span><span class="ntAct">${a2HBtn('vac', x.id, 'On vacation: ' + x.t)}</span></div>`); });
+  it.vac.forEach(x => { const kp = a2Doc() && a2Doc().keep && a2Doc().keep[x.id] === 1; if(kp || !a2Hid('vac', x.id)) rows.push(`<div class="ntRow"><span class="ntTag v">On vacation${kp ? ' \u00B7 in sheet' : ''}</span><span class="ntTx">${acEsc(x.t)}${kp ? ' <i>(paid only the days he worked)</i>' : ''}</span><span class="ntAct">${acCanEdit() ? (kp ? `<button type="button" class="ntAdd" data-a2x="takeout" data-id="${acEsc(x.id)}">Take out of sheet</button>` : `<button type="button" class="ntAdd" data-a2x="keep" data-id="${acEsc(x.id)}">Add to sheet</button>`) : ''}${kp ? '' : a2HBtn('vac', x.id, 'On vacation: ' + x.t)}</span></div>`); });
   it.oth.forEach(x => { if(!a2Hid('oth', x.id)) rows.push(`<div class="ntRow"><span class="ntTag o">Paid another way</span><span class="ntTx">${acEsc(x.t)} <i>(Pay desk)</i></span><span class="ntAct">${a2HBtn('oth', x.id, 'Paid another way: ' + x.t)}</span></div>`); });
   it.dec.forEach(x => { if(!a2Hid('dec', x.id)) rows.push(`<div class="ntRow"><span class="ntTag d">Decide</span><span class="ntTx">${acEsc(x.t)}</span><span class="ntAct">${acCanEdit() ? `<button type="button" class="ntAdd" data-a2x="keep" data-id="${acEsc(x.id)}">Add to sheet</button>` : ''}${a2HBtn('dec', x.id, 'After the salary month: ' + x.t)}</span></div>`); });
   return rows;
